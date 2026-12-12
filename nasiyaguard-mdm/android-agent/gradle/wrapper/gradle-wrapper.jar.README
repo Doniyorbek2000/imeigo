@@ -1,0 +1,25 @@
+gradle-wrapper.jar — bu Gradle'ning binary bootstrap JAR fayli.
+Git repozitoriyasida binary fayllar saqlanmasligi sababli bu fayl
+qo'lda yuklab olinishi kerak.
+
+Yuklab olish usullari:
+──────────────────────────────────────────────────────
+
+1. Android Studio orqali (tavsiya etiladi):
+   Android Studio'da proektni oching → "Gradle Sync" bosing →
+   IDE avtomatik ravishda to'g'ri gradle-wrapper.jar'ni yuklab oladi.
+
+2. Terminaldan (gradlew skripti mavjud bo'lsa):
+   ./gradlew wrapper --gradle-version=8.7
+   Bu buyruq gradle-wrapper.jar'ni avtomatik yaratadi.
+
+3. Gradle'ni global o'rnatilgan bo'lsa:
+   gradle wrapper --gradle-version=8.7
+
+4. Qo'lda:
+   https://raw.githubusercontent.com/gradle/gradle/v8.7.0/gradle/wrapper/gradle-wrapper.jar
+   adresidan yuklab olib, shu papkaga joylashtiring.
+
+──────────────────────────────────────────────────────
+Gradle versiyasi: 8.7 (gradle-wrapper.properties'da belgilangan)
+Fayl hajmi taxminan: ~60 KB

@@ -1,0 +1,261 @@
+"use client";
+
+import React, { useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import {
+  Check,
+  ChevronDown,
+  Globe,
+  LogIn,
+  ShieldCheck,
+  ShieldAlert,
+  Search,
+  Bell,
+  Smartphone,
+  Store,
+  Sun,
+  Moon,
+  Menu,
+  X,
+} from "lucide-react";
+import { useApp } from "./AppProvider";
+import { LOCALE_OPTIONS } from "@/lib/i18n";
+import { BRAND_MARK_DATA_URI } from "@/lib/brand-mark";
+
+// App screens that draw their own top bar (kit: back button + title), so the brand bar steps aside.
+const OWN_HEADER_PATHS = ["/history", "/profile", "/settings", "/notifications"];
+
+export function Navbar() {
+  const pathname = usePathname();
+  const { locale, setLocale, t, theme, toggleTheme } = useApp();
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [langOpen, setLangOpen] = useState(false);
+  const langRef = useRef<HTMLDivElement>(null);
+  const hasOwnHeader = OWN_HEADER_PATHS.some((p) => pathname.startsWith(p));
+  // Installed app: the bar names the current screen, as in the kit; home shows the wordmark.
+  const appTitles: Record<string, string> = { "/check": t.app.tabs.check, "/my-phones": t.myPhones.navLink, "/report": t.report.navLink };
+  const appTitle = appTitles[pathname];
+
+  // Public nav: buyers check, installment stores go to their cabinet. Admin is reached via /admin directly.
+  const navItems = [
+    { href: "/", label: t.nav.home, icon: Search },
+    { href: "/my-phones", label: t.myPhones.navLink, icon: Smartphone },
+    { href: "/report", label: t.report.navLink, icon: ShieldAlert },
+    { href: "/partner", label: t.nav.partner, icon: Store },
+    { href: "/b2b", label: "B2B API", icon: ShieldCheck },
+  ];
+
+  const locales = LOCALE_OPTIONS;
+  const currentLocale = locales.find((l) => l.code === locale) ?? locales[0];
+
+  // Close the mobile menu on navigation (including back/forward) and on Escape.
+  useEffect(() => setMobileOpen(false), [pathname]);
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setMobileOpen(false);
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [mobileOpen]);
+
+  useEffect(() => {
+    if (!langOpen) return;
+    const onPointer = (e: PointerEvent) => {
+      if (!langRef.current?.contains(e.target as Node)) setLangOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setLangOpen(false);
+    document.addEventListener("pointerdown", onPointer);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onPointer);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [langOpen]);
+
+  return (
+    <header className={`sticky top-0 z-40 standalone:pt-[env(safe-area-inset-top)] ${hasOwnHeader ? "standalone:hidden" : ""} border-b border-slate-200/80 bg-white/90 backdrop-blur-md dark:border-slate-800 dark:bg-slate-950/90`}>
+      <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3 standalone:py-2 sm:px-6">
+        <Link href="/" aria-label={t.brandName} className="flex min-w-0 items-center gap-2">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={BRAND_MARK_DATA_URI} alt="" width={40} height={40} className="h-10 w-10 shrink-0 standalone:h-9 standalone:w-9" />
+          <div className="min-w-0">
+            {/* Wordmark as in the logo: IME in ink, GO in brand blue. */}
+            {appTitle && <div className="hidden truncate text-lg font-bold text-slate-950 standalone:block dark:text-white">{appTitle}</div>}
+            <div aria-hidden className={`font-display text-lg font-extrabold leading-none tracking-wide text-slate-950 dark:text-white ${appTitle ? "standalone:hidden" : ""}`}>
+              IME<span className="text-blue-600 dark:text-blue-400">GO</span>
+            </div>
+            {/* lg only: below it the bar is too narrow, from xl the nav links take the room (the container stops at 6xl). */}
+            <div className="mt-1 hidden whitespace-nowrap text-[11px] text-slate-500 lg:block xl:hidden dark:text-slate-400">
+              {t.brandTagline}
+            </div>
+          </div>
+        </Link>
+
+        {/* Desktop Nav */}
+        <nav aria-label={t.nav.mainLabel} className="hidden shrink-0 items-center gap-1 xl:flex standalone:hidden">
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            const active = pathname === item.href;
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                aria-current={active ? "page" : undefined}
+                className={`flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
+                  active
+                    ? "bg-blue-50 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300"
+                    : "text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800/70 dark:hover:text-white"
+                }`}
+              >
+                <Icon aria-hidden className="h-4 w-4" />
+                {item.label}
+              </Link>
+            );
+          })}
+        </nav>
+
+        {/* Controls */}
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+          {/* One entry for every role: /login lets the visitor pick user, partner or installment store. */}
+          <Link
+            href="/login"
+            aria-label={t.nav.login}
+            aria-current={pathname === "/login" ? "page" : undefined}
+            className="flex h-10 items-center gap-1.5 rounded-lg bg-blue-600 px-3 text-sm font-semibold text-white transition-colors hover:bg-blue-500 standalone:hidden"
+          >
+            <LogIn aria-hidden className="h-4 w-4" />
+            <span className="hidden min-[400px]:inline">{t.nav.login}</span>
+          </Link>
+          {/* App: notifications; language and theme live on the Settings screen. */}
+          <Link
+            href="/notifications"
+            aria-label={t.app.home.notifications}
+            className="hidden h-11 w-11 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-800 active:bg-slate-100 standalone:flex dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:active:bg-slate-800"
+          >
+            <Bell aria-hidden className="h-5 w-5" />
+          </Link>
+          <div ref={langRef} className="relative standalone:hidden">
+            <button
+              type="button"
+              onClick={() => setLangOpen((o) => !o)}
+              aria-haspopup="menu"
+              aria-expanded={langOpen}
+              aria-label={`${t.nav.settings}: Til / Язык / Language`}
+              className="flex h-10 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
+            >
+              <Globe aria-hidden className="h-4 w-4" />
+              <span className="flex items-center gap-1.5">
+                {currentLocale.label}
+                <ChevronDown aria-hidden className={`hidden h-3.5 w-3.5 transition-transform min-[400px]:block ${langOpen ? "rotate-180" : ""}`} />
+              </span>
+            </button>
+            {langOpen && (
+              <div
+                role="menu"
+                className="absolute right-0 top-full z-50 mt-2 w-44 origin-top-right animate-fade-up overflow-hidden rounded-xl border border-slate-200 bg-white p-1 shadow-xl shadow-slate-900/10 dark:border-slate-800 dark:bg-slate-900"
+              >
+                {locales.map((loc) => (
+                  <button
+                    key={loc.code}
+                    type="button"
+                    role="menuitemradio"
+                    aria-checked={locale === loc.code}
+                    onClick={() => {
+                      setLocale(loc.code);
+                      setLangOpen(false);
+                    }}
+                    className={`flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-sm transition-colors ${
+                      locale === loc.code
+                        ? "bg-blue-50 font-semibold text-blue-700 dark:bg-blue-500/15 dark:text-blue-300"
+                        : "text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
+                    }`}
+                  >
+                    {loc.name}
+                    {locale === loc.code && <Check aria-hidden className="h-4 w-4" />}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <button
+            type="button"
+            onClick={toggleTheme}
+            aria-label={t.nav.themeToggle}
+            aria-pressed={theme === "dark"}
+            className="flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 transition-colors hover:bg-slate-100 standalone:hidden dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
+          >
+            {theme === "dark" ? (
+              <Sun aria-hidden className="h-4 w-4 text-amber-400" />
+            ) : (
+              <Moon aria-hidden className="h-4 w-4" />
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setMobileOpen((o) => !o)}
+            aria-label={t.nav.menuToggle}
+            aria-expanded={mobileOpen}
+            aria-controls="mobile-nav"
+            className="flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 transition-colors hover:bg-slate-100 xl:hidden standalone:hidden dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+          >
+            {mobileOpen ? <X aria-hidden className="h-5 w-5" /> : <Menu aria-hidden className="h-5 w-5" />}
+          </button>
+        </div>
+      </div>
+
+      {/* Mobile Menu */}
+      {mobileOpen && (
+        <nav
+          id="mobile-nav"
+          aria-label={t.nav.mainLabel}
+          className="animate-fade-in border-t border-slate-200 bg-white px-4 py-3 xl:hidden dark:border-slate-800 dark:bg-slate-950"
+        >
+          <div className="flex flex-col gap-1">
+            {navItems.map((item) => {
+              const Icon = item.icon;
+              const active = pathname === item.href;
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  onClick={() => setMobileOpen(false)}
+                  aria-current={active ? "page" : undefined}
+                  className={`flex min-h-11 items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm font-medium ${
+                    active
+                      ? "bg-blue-50 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300"
+                      : "text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
+                  }`}
+                >
+                  <Icon aria-hidden className="h-4 w-4" />
+                  {item.label}
+                </Link>
+              );
+            })}
+          </div>
+        </nav>
+      )}
+    </header>
+  );
+}
+
+export function Footer() {
+  const { t } = useApp();
+  return (
+    <footer className="mt-16 standalone:hidden border-t border-slate-200 bg-white/70 py-8 text-xs text-slate-500 dark:border-slate-800 dark:bg-slate-950/70 dark:text-slate-400">
+      <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+        <p>{t.footer.legal}</p>
+        <Link href="/install" className="inline-flex min-h-11 items-center font-semibold text-blue-700 hover:underline sm:min-h-0 dark:text-blue-300">
+          {t.install.pageTitle}
+        </Link>
+        <Link href="/privacy" className="inline-flex min-h-11 items-center hover:underline sm:min-h-0">
+          {t.footer.privacy}
+        </Link>
+        <p className="font-medium text-slate-600 dark:text-slate-300">
+          {t.footer.uzimeiNote}
+        </p>
+      </div>
+    </footer>
+  );
+}

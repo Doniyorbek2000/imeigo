@@ -1,0 +1,188 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  USER
+  PARTNER
+  ADMIN
+}
+
+enum ImeiStatus {
+  CLEAN
+  INSTALLMENT
+  STOLEN
+  LOST
+  MDM_LOCKED
+  PAID_OFF
+}
+
+enum ModerationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum CheckChannel {
+  WEB
+  TELEGRAM
+  PARTNER_API
+}
+
+model User {
+  id           String        @id @default(cuid())
+  email        String        @unique
+  name         String
+  phone        String?
+  // Phone owners log in with `email` = "tel:998…"; this optional real email is a second login for them.
+  // shortcut: uniqueness is checked in code (a @unique on an existing table blocks `db push`); add it via a migration if ever needed.
+  ownerEmail   String?
+  passwordHash String
+  role         UserRole      @default(USER)
+  // Telegram bot management: chat bound via t.me/<bot>?start=u_<token>; indexed, not unique, so db push needs no data-loss flag.
+  telegramChatId    String?
+  telegramLinkToken String?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  partnerStore PartnerStore?
+  imeiRecords  ImeiRecord[]  @relation("SubmittedByUser")
+  ownedPhones  OwnedPhone[]
+
+  @@index([ownerEmail])
+  @@index([telegramChatId])
+  @@index([telegramLinkToken])
+}
+
+// "Mening telefonlarim": an owner saves their own phone's IMEIs while it is still in hand,
+// so a theft report later needs one tap instead of a remembered IMEI.
+// One-time SMS code for owner sign-up / password reset. Rows older than an hour are pruned per phone on each send.
+model PhoneOtp {
+  id         String    @id @default(cuid())
+  phone      String // 998XXXXXXXXX
+  purpose    String // REGISTER | RESET
+  codeHash   String
+  attempts   Int       @default(0)
+  expiresAt  DateTime
+  consumedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([phone, createdAt])
+}
+
+model OwnedPhone {
+  id             String   @id @default(cuid())
+  userId         String
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  imei           String
+  imei2          String?
+  serialNumber   String?
+  label          String?
+  brand          String?
+  model          String?
+  reportRecordId String? // the owner's STOLEN/LOST ImeiRecord while a report is open
+  createdAt      DateTime @default(now())
+
+  @@index([userId])
+  @@index([imei])
+}
+
+model PartnerStore {
+  id           String       @id @default(cuid())
+  userId       String       @unique
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  storeName    String
+  legalName    String?
+  city         String       @default("Toshkent")
+  address      String?
+  phone        String
+  taxId        String? // STIR (9 digits) or PINFL (14) — admin checks it before verifying
+  telegramChatId    String? // store owner's chat for "your installment phone was just checked" alerts
+  telegramLinkToken String? // one-time token for t.me/<bot>?start=link_<token>; 128-bit random, indexed not unique so db push needs no data-loss flag
+  verified     Boolean      @default(false)
+  verifiedAt   DateTime?
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  imeiRecords  ImeiRecord[]
+
+  @@index([telegramLinkToken])
+}
+
+model ImeiRecord {
+  id               String           @id @default(cuid())
+  imei             String
+  imeiSha256       String? // lowercase hex sha256(imei) for the Zero-PII B2B lookup
+  imei2            String? // second SIM slot IMEI: a dual-SIM phone must be found by either one
+  imei2Sha256      String?
+  serialNumber     String? // uppercase A-Z0-9; survives an IMEI rewrite, so buyers can search by it
+  externalRef     String?          @unique // e.g. "MDM:<deviceId>" — upsert key for integrations
+  tac              String
+  brand            String?
+  model            String?
+  status           ImeiStatus       @default(INSTALLMENT)
+  moderationStatus ModerationStatus @default(PENDING)
+  sourceType       String           @default("COMMUNITY") // PARTNER | COMMUNITY | MDM
+  storeName        String?
+  contactInfo      String?
+  description      String?
+  proofUrl         String?
+  contractNumber   String?
+  reportedDate     DateTime         @default(now())
+  paidOffAt        DateTime?
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+
+  partnerStoreId   String?
+  partnerStore     PartnerStore?    @relation(fields: [partnerStoreId], references: [id], onDelete: SetNull)
+
+  submittedById    String?
+  submittedBy      User?            @relation("SubmittedByUser", fields: [submittedById], references: [id], onDelete: SetNull)
+
+  checkLogs        CheckLog[]
+
+  @@index([imei])
+  @@index([imeiSha256])
+  @@index([imei2])
+  @@index([imei2Sha256])
+  @@index([serialNumber])
+  @@index([status])
+  @@index([moderationStatus])
+  @@index([partnerStoreId])
+}
+
+model CheckLog {
+  id            String       @id @default(cuid())
+  imei          String
+  tac           String?
+  luhnValid     Boolean
+  resultStatus  String
+  channel       CheckChannel @default(WEB)
+  clientIpHash  String?
+  telegramUser  String?
+  imeiRecordId  String?
+  imeiRecord    ImeiRecord?  @relation(fields: [imeiRecordId], references: [id], onDelete: SetNull)
+  createdAt     DateTime     @default(now())
+
+  @@index([imei])
+  @@index([createdAt])
+}
+
+// A phone owner disputes a record (e.g. "already paid", "wrong IMEI"). Admin reviews it.
+model Dispute {
+  id           String    @id @default(cuid())
+  imei         String
+  imeiRecordId String?
+  phone        String
+  message      String
+  status       String    @default("OPEN") // OPEN | RESOLVED
+  createdAt    DateTime  @default(now())
+  resolvedAt   DateTime?
+
+  @@index([status])
+}

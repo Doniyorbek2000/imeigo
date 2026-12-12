@@ -1,0 +1,571 @@
+"use client";
+
+import React, { useCallback, useEffect, useState } from "react";
+import {
+  LogOut,
+  CheckCircle2,
+  Clock,
+  Plus,
+  Layers,
+  Eye,
+  BadgeCheck,
+  Trash2,
+  Hash,
+  FileText,
+  Loader2,
+  AlertTriangle,
+  Smartphone,
+  Store,
+  LockKeyhole,
+  ArrowRight,
+} from "lucide-react";
+import { useApp } from "@/components/AppProvider";
+import { PartnerAlerts } from "@/components/PartnerAlerts";
+import { PartnerAuth } from "@/components/auth/PartnerAuth";
+import { AuthField } from "@/components/auth/AuthFields";
+import { StatusBadge } from "@/components/StatusBadge";
+import { validateImeiLuhn } from "@/lib/luhn";
+import type { SeedImeiStatus } from "@/lib/seed-data";
+import type { StoreAlert } from "@/lib/partner-alerts";
+
+interface PartnerStoreInfo {
+  id: string;
+  storeName: string;
+  city: string;
+  phone: string;
+  address: string | null;
+  verified: boolean;
+}
+
+interface PartnerRecord {
+  id: string;
+  imei: string;
+  imei2?: string | null;
+  serialNumber?: string | null;
+  brand: string | null;
+  model: string | null;
+  status: SeedImeiStatus;
+  moderationStatus: string;
+  contractNumber: string | null;
+  description: string | null;
+  reportedDate: string;
+  paidOffAt: string | null;
+  checkCount: number;
+}
+
+type Notice = { tone: "ok" | "error"; text: string };
+
+const ADDABLE_STATUSES: SeedImeiStatus[] = ["INSTALLMENT", "MDM_LOCKED", "STOLEN"];
+
+const CONTROL =
+  "w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-900 outline-none transition " +
+  "hover:border-slate-400 focus:border-blue-500 focus:ring-4 focus:ring-blue-500/15 dark:border-slate-700 dark:bg-slate-950 " +
+  "dark:text-white dark:hover:border-slate-600 dark:focus:border-blue-400";
+
+// Kit card: white surface, hairline border, 16px radius.
+const CARD = "rounded-2xl border border-slate-200 bg-white p-4 sm:p-6 dark:border-slate-800 dark:bg-slate-900";
+const ICON_TILE = "flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600 dark:bg-blue-500/15 dark:text-blue-400";
+const SECTION_TITLE = "flex items-center gap-2.5 text-base font-semibold text-slate-900 dark:text-white";
+
+export default function PartnerDashboardPage() {
+  const { t } = useApp();
+  const p = t.partnerPage;
+  const [loading, setLoading] = useState(true);
+  const [store, setStore] = useState<PartnerStoreInfo | null>(null);
+  const [records, setRecords] = useState<PartnerRecord[]>([]);
+  const [totalChecks, setTotalChecks] = useState(0);
+  const [alerts, setAlerts] = useState<StoreAlert[]>([]);
+  const [telegram, setTelegram] = useState({ linked: false, available: false });
+
+  // Add IMEI state
+  const [singleImei, setSingleImei] = useState("");
+  const [singleImei2, setSingleImei2] = useState("");
+  const [singleSerial, setSingleSerial] = useState("");
+  const [singleStatus, setSingleStatus] = useState<SeedImeiStatus>("INSTALLMENT");
+  const [singleContract, setSingleContract] = useState("");
+  const [singleDesc, setSingleDesc] = useState("");
+  const [bulkText, setBulkText] = useState("");
+  const [notice, setNotice] = useState<Notice | null>(null);
+  const [savingForm, setSavingForm] = useState<"single" | "bulk" | null>(null);
+  const [busyRecordId, setBusyRecordId] = useState<string | null>(null);
+
+  const loadDashboard = useCallback(async () => {
+    try {
+      const res = await fetch("/api/partner/records");
+      if (!res.ok) {
+        setStore(null);
+        setRecords([]);
+        return;
+      }
+      const data = await res.json();
+      setStore(data.store);
+      setRecords(data.records || []);
+      setTotalChecks(data.totalChecks || 0);
+      setAlerts(data.alerts || []);
+      setTelegram({ linked: Boolean(data.telegramLinked), available: Boolean(data.telegramAvailable) });
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadDashboard();
+  }, [loadDashboard]);
+
+  const postRecords = async (body: unknown) => {
+    const res = await fetch("/api/partner/records", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    return { res, data: await res.json().catch(() => ({})) };
+  };
+
+  const handleLogout = async () => {
+    await fetch("/api/auth/logout", { method: "POST" });
+    setStore(null);
+    setRecords([]);
+  };
+
+  const handleAddSingle = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setNotice(null);
+    const check = validateImeiLuhn(singleImei);
+    if (!check.isValid) {
+      setNotice({ tone: "error", text: t.hero.luhnInvalid });
+      return;
+    }
+    setSavingForm("single");
+    try {
+      const { res, data } = await postRecords({
+        imei: check.normalized,
+        imei2: singleImei2,
+        serialNumber: singleSerial,
+        status: singleStatus,
+        contractNumber: singleContract,
+        description: singleDesc,
+      });
+      if (!res.ok) {
+        setNotice({ tone: "error", text: data.error || p.actionFailed });
+        return;
+      }
+      setSingleImei("");
+      setSingleImei2("");
+      setSingleSerial("");
+      setSingleContract("");
+      setSingleDesc("");
+      setNotice({ tone: "ok", text: data.autoApproved ? p.addedActive : p.addedPending });
+      await loadDashboard();
+    } catch {
+      setNotice({ tone: "error", text: t.auth.errGeneric });
+    } finally {
+      setSavingForm(null);
+    }
+  };
+
+  const handleAddBulk = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setNotice(null);
+    const lines = bulkText
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter(Boolean);
+    if (lines.length === 0) return;
+
+    // "IMEI, [IMEI2], contract, notes": the 2nd field counts as IMEI2 only when it is a valid IMEI.
+    const entries = lines.map((line) => {
+      const parts = line.split(",").map((part) => part.trim());
+      const hasImei2 = validateImeiLuhn(parts[1] || "").isValid;
+      const rest = hasImei2 ? parts.slice(2) : parts.slice(1);
+      return {
+        imei: parts[0] || "",
+        imei2: hasImei2 ? parts[1] : "",
+        contractNumber: rest[0] || "",
+        description: rest.slice(1).join(", "),
+      };
+    });
+
+    setSavingForm("bulk");
+    try {
+      const { res, data } = await postRecords({ status: "INSTALLMENT", entries });
+      if (!res.ok) {
+        setNotice({ tone: "error", text: data.error || p.actionFailed });
+        return;
+      }
+      setBulkText("");
+      setNotice({
+        tone: data.errorCount > 0 ? "error" : "ok",
+        text: p.bulkResult
+          .replace("{created}", String(data.createdCount ?? 0))
+          .replace("{errors}", String(data.errorCount ?? 0)),
+      });
+      await loadDashboard();
+    } catch {
+      setNotice({ tone: "error", text: t.auth.errGeneric });
+    } finally {
+      setSavingForm(null);
+    }
+  };
+
+  /** Runs a row action; a failure is shown instead of silently doing nothing. */
+  const runRecordAction = async (id: string, request: () => Promise<Response>) => {
+    setBusyRecordId(id);
+    try {
+      const res = await request();
+      if (!res.ok) {
+        setNotice({ tone: "error", text: p.actionFailed });
+        return;
+      }
+      await loadDashboard();
+    } catch {
+      setNotice({ tone: "error", text: t.auth.errGeneric });
+    } finally {
+      setBusyRecordId(null);
+    }
+  };
+
+  const handleMarkPaidOff = (id: string) =>
+    runRecordAction(id, () => fetch(`/api/partner/records/${id}/payoff`, { method: "PATCH" }));
+
+  const handleDelete = (id: string) => {
+    if (!window.confirm(p.deleteConfirm)) return;
+    void runRecordAction(id, () => fetch(`/api/partner/records/${id}`, { method: "DELETE" }));
+  };
+
+  if (loading) {
+    return (
+      <div role="status" aria-busy="true" aria-label={p.title} className="mx-auto max-w-6xl animate-pulse space-y-4 px-4 py-8 standalone:py-4 sm:space-y-6 sm:px-6">
+        <div className="h-20 rounded-3xl bg-slate-200 dark:bg-slate-800" />
+        <div className="grid grid-cols-2 gap-2 sm:gap-4 md:grid-cols-4">
+          {[0, 1, 2, 3].map((i) => (
+            <div key={i} className="h-24 rounded-2xl bg-slate-200 dark:bg-slate-800" />
+          ))}
+        </div>
+        <div className="h-64 rounded-2xl bg-slate-200 dark:bg-slate-800" />
+      </div>
+    );
+  }
+
+  if (!store) {
+    return <PartnerAuth onAuthenticated={loadDashboard} />;
+  }
+
+  const activeCount = records.filter((r) => r.status === "INSTALLMENT").length;
+  const paidOffCount = records.filter((r) => r.status === "PAID_OFF").length;
+  const stats = [
+    { label: p.statsTotal, value: records.length, tone: "text-blue-600 dark:text-blue-400", icon: Smartphone },
+    { label: p.statsActive, value: activeCount, tone: "text-amber-700 dark:text-amber-400", icon: Clock },
+    { label: p.statsPaidOff, value: paidOffCount, tone: "text-emerald-700 dark:text-emerald-400", icon: CheckCircle2 },
+    { label: p.statsChecks, value: totalChecks, tone: "text-blue-600 dark:text-blue-400", icon: Eye },
+  ];
+  const StoreStateIcon = store.verified ? BadgeCheck : Clock;
+
+  return (
+    <div className="mx-auto max-w-6xl px-4 py-8 standalone:pt-0 standalone:pb-6 sm:px-6">
+      {/* Retailer header: deep-navy bar (kit screen 9); full-bleed in the app shell. */}
+      <header className="flex flex-wrap items-center justify-between gap-3 rounded-3xl bg-slate-950 px-4 py-5 text-white sm:px-6 dark:border dark:border-slate-800 dark:bg-slate-900 standalone:-mx-4 standalone:rounded-none standalone:sm:-mx-6 standalone:dark:border-x-0 standalone:dark:border-t-0">
+        <div className="flex min-w-0 items-center gap-3">
+          <span aria-hidden className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-blue-600 text-white">
+            <Store className="h-5 w-5" />
+          </span>
+          <div className="min-w-0">
+            <div className="flex items-center gap-1.5">
+              <h1 className="truncate text-base font-semibold sm:text-xl">{store.storeName}</h1>
+              <StoreStateIcon
+                aria-hidden
+                className={`h-4 w-4 shrink-0 sm:h-5 sm:w-5 ${store.verified ? "text-emerald-400" : "text-amber-300"}`}
+              />
+            </div>
+            <p className="mt-0.5 text-xs text-slate-300">
+              <span className={`font-semibold ${store.verified ? "text-emerald-300" : "text-amber-200"}`}>
+                {store.verified ? p.verifiedBadge : p.pendingBadge}
+              </span>
+              {" · "}
+              {[store.city, store.phone, store.address].filter(Boolean).join(" · ")}
+            </p>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={handleLogout}
+          className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-white/10 px-4 text-xs font-semibold text-white transition-colors hover:bg-white/20 focus-visible:outline-white"
+        >
+          <LogOut aria-hidden className="h-4 w-4" />
+          {p.logoutBtn}
+        </button>
+      </header>
+
+      {/* KPI tiles */}
+      <dl className="mt-4 grid grid-cols-2 gap-2 sm:mt-6 sm:gap-4 md:grid-cols-4">
+        {stats.map(({ label, value, tone, icon: Icon }) => (
+          <div
+            key={label}
+            className="flex flex-col gap-1 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900"
+          >
+            <dt className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-400">
+              <Icon aria-hidden className={`h-4 w-4 shrink-0 ${tone}`} />
+              {label}
+            </dt>
+            <dd className="font-display text-xl font-bold tabular-nums text-slate-900 sm:text-2xl dark:text-white">{value}</dd>
+          </div>
+        ))}
+      </dl>
+
+      {/* One store account: installment sales (NasiyaGuard MDM, a separate app under /mdm) open from here without a second login. */}
+      <section
+        aria-labelledby="mdm-card-title"
+        className="mt-4 flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 sm:mt-6 sm:flex-row sm:items-center sm:justify-between sm:p-5 dark:border-slate-800 dark:bg-slate-900"
+      >
+        <div className="flex items-start gap-3">
+          <span aria-hidden className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300">
+            <LockKeyhole className="h-5 w-5" />
+          </span>
+          <div>
+            <h2 id="mdm-card-title" className="text-base font-semibold text-slate-900 dark:text-white">{p.mdmCardTitle}</h2>
+            <p className="mt-0.5 text-sm leading-relaxed text-slate-600 dark:text-slate-400">{p.mdmCardText}</p>
+          </div>
+        </div>
+        <a
+          href="/api/auth/mdm-sso"
+          className="inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-blue-700"
+        >
+          {p.mdmCardBtn}
+          <ArrowRight aria-hidden className="h-4 w-4" />
+        </a>
+      </section>
+
+      {notice && (
+        <div
+          role={notice.tone === "error" ? "alert" : "status"}
+          className={`mt-4 flex animate-fade-in items-start gap-2 rounded-xl border px-4 py-3 text-sm font-semibold ${
+            notice.tone === "error"
+              ? "border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300"
+              : "border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300"
+          }`}
+        >
+          {notice.tone === "error" ? (
+            <AlertTriangle aria-hidden className="mt-0.5 h-4 w-4 shrink-0" />
+          ) : (
+            <CheckCircle2 aria-hidden className="mt-0.5 h-4 w-4 shrink-0" />
+          )}
+          {notice.text}
+        </div>
+      )}
+
+      {/* Add Single & Bulk Forms */}
+      <div className="mt-4 grid gap-4 sm:mt-6 sm:gap-6 lg:grid-cols-2">
+        <form onSubmit={handleAddSingle} aria-labelledby="add-single-title" className={CARD}>
+          <h2 id="add-single-title" className={SECTION_TITLE}>
+            <span aria-hidden className={ICON_TILE}>
+              <Plus className="h-5 w-5" />
+            </span>
+            {p.addSingleTitle}
+          </h2>
+          <div className="mt-4 grid gap-4 sm:grid-cols-2">
+            <AuthField
+              label={p.imeiLabel}
+              icon={Smartphone}
+              required
+              inputMode="numeric"
+              autoComplete="off"
+              maxLength={15}
+              value={singleImei}
+              onChange={(e) => setSingleImei(e.target.value.replace(/\D/g, ""))}
+              placeholder={p.imeiPlaceholder}
+              className="sm:col-span-2 [&_input]:font-mono [&_input]:tracking-wider"
+            />
+            <AuthField
+              label={p.imei2Placeholder}
+              inputMode="numeric"
+              autoComplete="off"
+              maxLength={15}
+              value={singleImei2}
+              onChange={(e) => setSingleImei2(e.target.value.replace(/\D/g, ""))}
+              className="[&_input]:font-mono"
+            />
+            <AuthField
+              label={p.serialPlaceholder}
+              autoCapitalize="characters"
+              autoComplete="off"
+              spellCheck={false}
+              maxLength={20}
+              value={singleSerial}
+              onChange={(e) => setSingleSerial(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""))}
+              className="[&_input]:font-mono"
+            />
+            <div>
+              <label htmlFor="single-status" className="mb-1.5 block text-xs font-semibold text-slate-900 dark:text-slate-200">
+                {p.statusLabel}
+              </label>
+              <select
+                id="single-status"
+                value={singleStatus}
+                onChange={(e) => setSingleStatus(e.target.value as SeedImeiStatus)}
+                className={CONTROL}
+              >
+                {ADDABLE_STATUSES.map((s) => (
+                  <option key={s} value={s}>
+                    {t.statusLabels[s]}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <AuthField
+              label={p.contractLabel}
+              icon={Hash}
+              autoComplete="off"
+              value={singleContract}
+              onChange={(e) => setSingleContract(e.target.value)}
+            />
+            <AuthField
+              label={p.noteLabel}
+              icon={FileText}
+              autoComplete="off"
+              value={singleDesc}
+              onChange={(e) => setSingleDesc(e.target.value)}
+              placeholder={p.notePlaceholder}
+              className="sm:col-span-2"
+            />
+          </div>
+          <button
+            type="submit"
+            disabled={savingForm === "single"}
+            aria-busy={savingForm === "single"}
+            className="mt-6 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-6 text-sm font-semibold text-white transition duration-150 hover:bg-blue-700 active:scale-[0.99] disabled:cursor-wait disabled:opacity-80"
+          >
+            {savingForm === "single" ? <Loader2 aria-hidden className="h-4 w-4 animate-spin" /> : <Plus aria-hidden className="h-4 w-4" />}
+            {p.addBtn}
+          </button>
+        </form>
+
+        <form onSubmit={handleAddBulk} aria-labelledby="add-bulk-title" className={`flex flex-col ${CARD}`}>
+          <h2 id="add-bulk-title" className={SECTION_TITLE}>
+            <span aria-hidden className={ICON_TILE}>
+              <Layers className="h-5 w-5" />
+            </span>
+            {p.bulkTitle}
+          </h2>
+          <p id="bulk-hint" className="mt-2 text-xs leading-relaxed text-slate-600 dark:text-slate-400">
+            {p.bulkHint}
+          </p>
+          <textarea
+            rows={7}
+            required
+            aria-labelledby="add-bulk-title"
+            aria-describedby="bulk-hint"
+            spellCheck={false}
+            value={bulkText}
+            onChange={(e) => setBulkText(e.target.value)}
+            placeholder={"358912440192831, NS-101, 12 oy nasiya\n352678901122334, 352678901122342, NS-102, 6 oy"}
+            className={`mt-4 flex-1 resize-y font-mono text-xs leading-relaxed placeholder:text-slate-500 ${CONTROL}`}
+          />
+          {/* Secondary action: outlined surface with a blue glyph, like the kit's "Xavfsizlik tekshiruvi" tile. */}
+          <button
+            type="submit"
+            disabled={savingForm === "bulk"}
+            aria-busy={savingForm === "bulk"}
+            className="mt-6 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-6 text-sm font-semibold text-slate-900 transition duration-150 hover:border-blue-400 hover:bg-blue-50 active:scale-[0.99] disabled:cursor-wait disabled:opacity-80 dark:border-slate-700 dark:bg-slate-950 dark:text-white dark:hover:border-blue-400 dark:hover:bg-blue-500/10 [&_svg]:text-blue-600 dark:[&_svg]:text-blue-400"
+          >
+            {savingForm === "bulk" ? <Loader2 aria-hidden className="h-4 w-4 animate-spin" /> : <Layers aria-hidden className="h-4 w-4" />}
+            {p.bulkBtn}
+          </button>
+        </form>
+      </div>
+
+      <PartnerAlerts alerts={alerts} telegramLinked={telegram.linked} telegramAvailable={telegram.available} />
+
+      {/* Store Records Table */}
+      {/* Records list (kit "So'nggi savdolar" card): title row, hairline-divided rows, status pill. */}
+      <section aria-labelledby="records-title" className={`mt-4 sm:mt-6 ${CARD}`}>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 id="records-title" className="text-base font-semibold text-slate-900 dark:text-white">
+            {p.recordsTitle}
+          </h2>
+          {records.length > 0 && (
+            <span className="text-xs font-semibold tabular-nums text-blue-700 dark:text-blue-400">
+              {p.statsTotal}: {records.length}
+            </span>
+          )}
+        </div>
+        {records.length === 0 ? (
+          <div className="mt-4 flex flex-col items-center gap-3 rounded-2xl border border-dashed border-slate-300 bg-slate-50 px-6 py-10 text-center dark:border-slate-700 dark:bg-slate-950">
+            <span aria-hidden className={ICON_TILE}>
+              <Smartphone className="h-5 w-5" />
+            </span>
+            <p className="max-w-sm text-sm text-slate-600 dark:text-slate-400">{p.recordsEmpty}</p>
+          </div>
+        ) : (
+          <div className="mt-2 overflow-x-auto">
+            <table className="stack-table w-full min-w-[40rem] text-left text-xs">
+              <thead>
+                <tr className="border-b border-slate-200 text-slate-600 dark:border-slate-800 dark:text-slate-400">
+                  <th scope="col" className="py-3 pr-4 font-semibold">IMEI</th>
+                  <th scope="col" className="py-3 pr-4 font-semibold">{p.colModel}</th>
+                  <th scope="col" className="py-3 pr-4 font-semibold">{p.colContract}</th>
+                  <th scope="col" className="py-3 pr-4 font-semibold">{p.colStatus}</th>
+                  <th scope="col" className="py-3 pr-4 text-right font-semibold">{p.colChecks}</th>
+                  <th scope="col" className="py-3 text-right font-semibold">{p.colAction}</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+                {records.map((rec) => {
+                  const isBusy = busyRecordId === rec.id;
+                  return (
+                    <tr key={rec.id} className={`align-middle transition-opacity ${isBusy ? "opacity-60" : ""}`}>
+                      <td data-full className="py-3.5 pr-4 font-mono text-[13px] font-semibold tabular-nums text-slate-900 dark:text-white">
+                        {rec.imei}
+                        {rec.imei2 && <div className="font-medium text-slate-600 dark:text-slate-400">{rec.imei2}</div>}
+                        {rec.serialNumber && (
+                          <div className="font-medium text-slate-600 dark:text-slate-400">S/N {rec.serialNumber}</div>
+                        )}
+                      </td>
+                      <td data-label={p.colModel} className="py-3.5 pr-4 text-sm font-semibold text-slate-900 dark:text-white">
+                        {[rec.brand, rec.model].filter(Boolean).join(" ") || "—"}
+                      </td>
+                      <td data-label={p.colContract} className="py-3.5 pr-4 font-mono text-[13px] text-slate-600 dark:text-slate-400">{rec.contractNumber || "—"}</td>
+                      <td data-label={p.colStatus} className="py-3.5 pr-4">
+                        <StatusBadge status={rec.status} />
+                      </td>
+                      <td data-label={p.colChecks} className="py-3.5 pr-4 text-right font-mono text-[13px] font-semibold tabular-nums text-slate-900 dark:text-white">{rec.checkCount}</td>
+                      <td data-full className="py-2.5 text-right">
+                        <div className="flex items-center justify-end gap-2">
+                          {rec.status === "INSTALLMENT" ? (
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() => void handleMarkPaidOff(rec.id)}
+                              className="inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-xl bg-blue-600 px-4 text-xs font-semibold text-white transition-colors duration-150 hover:bg-blue-700 disabled:cursor-wait"
+                            >
+                              <CheckCircle2 aria-hidden className="h-4 w-4" />
+                              {p.markPaidOff}
+                            </button>
+                          ) : rec.status === "PAID_OFF" ? (
+                            <span className="inline-flex items-center gap-1 whitespace-nowrap font-semibold text-emerald-700 dark:text-emerald-400">
+                              <CheckCircle2 aria-hidden className="h-4 w-4" />
+                              {p.paidOffLabel}
+                            </span>
+                          ) : null}
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() => handleDelete(rec.id)}
+                            aria-label={`${p.deleteRecord} ${rec.imei}`}
+                            title={p.deleteRecord}
+                            className="inline-flex h-11 w-11 items-center justify-center rounded-xl text-slate-500 transition-colors duration-150 hover:bg-rose-50 hover:text-rose-600 disabled:cursor-wait dark:text-slate-400 dark:hover:bg-rose-500/10 dark:hover:text-rose-400"
+                          >
+                            <Trash2 className="h-4 w-4" aria-hidden />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}

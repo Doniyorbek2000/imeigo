@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#020617">
+<title>Internet yo'q — IMEGO</title>
+<style>
+  :root { color-scheme: light dark; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+    padding: 24px; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: #f8fafc; color: #0f172a; -webkit-tap-highlight-color: transparent;
+  }
+  main { width: 100%; max-width: 360px; text-align: center; }
+  .icon {
+    width: 72px; height: 72px; margin: 0 auto 20px; border-radius: 20px; display: grid; place-items: center;
+    background: linear-gradient(135deg, #3b82f6, #1d4ed8); color: #fff; box-shadow: 0 8px 20px rgb(15 23 42 / .12);
+  }
+  h1 { margin: 0 0 8px; font-size: 22px; line-height: 1.25; }
+  p { margin: 0 0 6px; font-size: 15px; line-height: 1.5; color: #475569; }
+  p.alt { font-size: 13px; color: #64748b; }
+  button {
+    margin-top: 24px; width: 100%; min-height: 52px; border: 0; border-radius: 16px; font: inherit; font-weight: 700;
+    font-size: 16px; color: #fff; background: #2563eb; cursor: pointer; transition: transform .15s, background .15s;
+  }
+  button:active { transform: scale(.98); background: #1d4ed8; }
+  button:focus-visible { outline: 2px solid #2563eb; outline-offset: 3px; }
+  @media (prefers-color-scheme: dark) {
+    body { background: #020617; color: #f1f5f9; }
+    p { color: #cbd5e1; }
+    p.alt { color: #94a3b8; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <div class="icon" aria-hidden="true">
+    <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h.01"/><path d="M8.5 16.43a5 5 0 0 1 7 0"/><path d="M5 12.86a10 10 0 0 1 5.17-2.69"/><path d="M19 12.86a10 10 0 0 0-2-1.43"/><path d="M2 8.82a15 15 0 0 1 4.18-2.65"/><path d="M22 8.82a15 15 0 0 0-11.29-3.76"/><path d="m2 2 20 20"/></svg>
+  </div>
+  <h1>Internet aloqasi yo'q</h1>
+  <p>IMEI tekshiruvi uchun internet kerak. Aloqani tekshirib, qayta urinib ko'ring.</p>
+  <p class="alt">Нет подключения к интернету · You are offline</p>
+  <button type="button" onclick="location.href='https://imei.temdon.uz/'">Qayta urinish</button>
+</main>
+<script>window.addEventListener("online", function () { location.href = "https://imei.temdon.uz/"; });</script>
+</body>
+</html>

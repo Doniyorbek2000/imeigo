@@ -1,0 +1,153 @@
+import type { Metadata } from "next";
+import { ShieldCheck } from "lucide-react";
+import { SITE_NAME } from "@/lib/seo";
+
+// Linked from the Play Store / App Store listings; keep it in step with what the app really collects.
+const CONTACT_EMAIL = "victorucbot@gmail.com";
+const UPDATED = "2026-12-09";
+
+export const metadata: Metadata = {
+  title: "Maxfiylik siyosati / Privacy Policy",
+  description: `${SITE_NAME} ilovasi va sayti qanday ma'lumot to'plashi, nima uchun va qanday o'chirish mumkinligi.`,
+  alternates: { canonical: "/privacy" },
+};
+
+type Section = { title: string; items: string[] };
+
+const UZ: Section[] = [
+  {
+    title: "Kim javobgar",
+    items: [`${SITE_NAME} (imei.temdon.uz va Android/iOS ilovasi) — T GROUP. Savollar uchun: ${CONTACT_EMAIL}.`],
+  },
+  {
+    title: "Qanday ma'lumot to'playmiz",
+    items: [
+      "IMEI tekshiruvi: siz kiritgan IMEI yoki seriya raqami. Ro'yxatdan o'tish shart emas, xaridor haqida shaxsiy ma'lumot so'ralmaydi.",
+      "\"Mening telefonlarim\" akkaunti: telefon raqamingiz, ismingiz, parolingiz (faqat xesh ko'rinishida), ixtiyoriy email va siz saqlagan telefonlarning IMEI/seriya raqamlari.",
+      "O'g'irlik/yo'qotish xabari: IMEI, holat tavsifi va bog'lanish uchun telefon raqami. Raqamingizni faqat admin ko'radi.",
+      "Nasiya do'konlari: do'kon nomi, manzil, telefon, STIR/JSHSHIR, shartnoma raqami va telefon IMEI'lari.",
+      "Texnik ma'lumot: suiiste'molga qarshi so'rovlar sonini cheklash uchun IP manzil (vaqtincha, xotirada), kirish sessiyasi cookie'si, til va mavzu sozlamasi (qurilmangizda).",
+    ],
+  },
+  {
+    title: "Kamera",
+    items: [
+      "Kamera faqat IMEI shtrix-kodini skanerlash uchun, siz \"Skaner\"ni bosganingizda ishlaydi. Tasvir qurilmangizda tahlil qilinadi va serverga yuborilmaydi.",
+    ],
+  },
+  {
+    title: "Nima uchun ishlatamiz",
+    items: [
+      "IMEI bo'yicha nasiya, o'g'irlik va blok holatini ko'rsatish; akkauntingizga kirish; o'g'irlik xabarlarini admin tekshiruvi; SMS orqali tasdiqlash kodlarini yuborish.",
+      "Ma'lumotlarni sotmaymiz, reklama uchun ishlatmaymiz va uchinchi shaxslarga bermaymiz. SMS kodlar Eskiz.uz orqali yuboriladi (faqat telefon raqami va kod).",
+    ],
+  },
+  {
+    title: "Saqlash va xavfsizlik",
+    items: [
+      "Barcha ulanishlar HTTPS orqali shifrlangan. Parollar bcrypt xeshi ko'rinishida saqlanadi.",
+      "Ma'lumotlar akkauntingiz mavjud ekan saqlanadi. SMS kodlar 5 daqiqa amal qiladi va bir martalik.",
+    ],
+  },
+  {
+    title: "Akkauntni o'chirish",
+    items: [
+      "Ilovada yoki saytda: \"Telefonlarim\" → \"Akkauntni o'chirish\" → parolni kiriting. Akkaunt, saqlangan telefonlar va kirish ma'lumotlari darhol butunlay o'chiriladi.",
+      "E'lon qilingan o'g'irlik xabarlari xaridorlarni ogohlantirish uchun muallifsiz saqlanib qoladi.",
+      `Ilovaga kira olmasangiz, ${CONTACT_EMAIL} manziliga telefon raqamingizni yozing — 30 kun ichida o'chiramiz.`,
+    ],
+  },
+  {
+    title: "Bolalar",
+    items: ["Xizmat 18 yoshdan kattalar uchun mo'ljallangan va bolalardan ataylab ma'lumot to'plamaydi."],
+  },
+];
+
+const EN: Section[] = [
+  {
+    title: "Who we are",
+    items: [`${SITE_NAME} (imei.temdon.uz and the Android/iOS app) is operated by T GROUP. Contact: ${CONTACT_EMAIL}.`],
+  },
+  {
+    title: "What we collect",
+    items: [
+      "IMEI checks: the IMEI or serial number you enter. No account is needed and no buyer personal data is requested.",
+      "\"My phones\" account: phone number, name, password (stored only as a hash), optional email, and the IMEI/serial numbers of phones you save.",
+      "Theft/loss reports: IMEI, a description and a contact phone number, visible only to our administrators.",
+      "Installment stores: store name, address, phone, tax ID, contract number and device IMEIs.",
+      "Technical data: IP address held briefly in memory for rate limiting, a sign-in session cookie, and language/theme preferences stored on your device.",
+    ],
+  },
+  {
+    title: "Camera",
+    items: [
+      "The camera is used only to scan an IMEI barcode when you tap \"Scan\". Frames are processed on your device and are never uploaded.",
+    ],
+  },
+  {
+    title: "How we use it",
+    items: [
+      "To show installment, theft and lock status for an IMEI, sign you in, review theft reports, and send SMS verification codes.",
+      "We do not sell your data, use it for advertising, or share it with third parties. SMS codes are delivered through Eskiz.uz (phone number and code only).",
+    ],
+  },
+  {
+    title: "Storage and security",
+    items: [
+      "All traffic is encrypted with HTTPS. Passwords are stored as bcrypt hashes.",
+      "Data is kept while your account exists. SMS codes expire after 5 minutes and work only once.",
+    ],
+  },
+  {
+    title: "Deleting your account",
+    items: [
+      "In the app or on the website: \"My phones\" → \"Delete account\" → enter your password. Your account, saved phones and sign-in data are deleted immediately and permanently.",
+      "Published theft reports remain without your name so buyers are still warned.",
+      `If you cannot sign in, email ${CONTACT_EMAIL} with your phone number and we will delete the account within 30 days.`,
+    ],
+  },
+  {
+    title: "Children",
+    items: ["The service is intended for adults (18+) and does not knowingly collect data from children."],
+  },
+];
+
+function PolicySections({ sections }: { sections: Section[] }) {
+  return (
+    <div className="space-y-6">
+      {sections.map((s) => (
+        <section key={s.title}>
+          <h3 className="text-base font-bold text-slate-900 dark:text-white">{s.title}</h3>
+          <ul className="mt-2 list-disc space-y-1.5 pl-5 text-sm leading-relaxed text-slate-700 dark:text-slate-300">
+            {s.items.map((item) => (
+              <li key={item}>{item}</li>
+            ))}
+          </ul>
+        </section>
+      ))}
+    </div>
+  );
+}
+
+export default function PrivacyPage() {
+  return (
+    <div className="mx-auto max-w-3xl px-4 py-8 standalone:py-5 sm:px-6 sm:py-12">
+      <h1 className="flex items-center gap-2 text-2xl font-extrabold text-slate-900 sm:text-3xl dark:text-white">
+        <ShieldCheck aria-hidden className="h-7 w-7 text-blue-600 dark:text-blue-400" />
+        Maxfiylik siyosati
+      </h1>
+      <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">Yangilangan / Updated: {UPDATED}</p>
+
+      <div className="mt-6 rounded-3xl border border-slate-200 bg-white p-5 sm:p-8 dark:border-slate-800 dark:bg-slate-900">
+        <PolicySections sections={UZ} />
+      </div>
+
+      <h2 id="en" lang="en" className="mt-10 text-xl font-extrabold text-slate-900 dark:text-white">
+        Privacy Policy (English)
+      </h2>
+      <div lang="en" className="mt-4 rounded-3xl border border-slate-200 bg-white p-5 sm:p-8 dark:border-slate-800 dark:bg-slate-900">
+        <PolicySections sections={EN} />
+      </div>
+    </div>
+  );
+}

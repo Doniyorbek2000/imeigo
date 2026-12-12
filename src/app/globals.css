@@ -1,0 +1,290 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+/*
+ * Installed app: native app shell instead of the website chrome. Matches the home-screen PWA,
+ * Play Store TWA (display-mode: standalone) and a store wrapper (Capacitor) whose WebView
+ * marks <html> with .native-app (see PREPAINT_SCRIPT in layout.tsx).
+ */
+@custom-variant standalone {
+  @media (display-mode: standalone) {
+    @slot;
+  }
+  &:where(.native-app, .native-app *) {
+    @slot;
+  }
+}
+
+/*
+ * Design system (2026-12 teal kit, uzimei_design_system.md): the stock Tailwind families the pages already use are
+ * re-pointed at the brand palette, so every screen follows it without per-class rewrites.
+ *   slate   = cool teal-tinted neutrals (50 = canvas #F6FAF9, 900 = ink #181C1C, 950 = dark canvas #101414)
+ *   blue    = Deep Teal primary (600 #00696A buttons, 700 #005F5E links/brand)
+ *   sky     = real blue, the kit's "info" tone (IMEI lookup tile, metrics)
+ *   violet  = stock, the kit's store accent
+ *   emerald / amber / rose = success / warning (installment) / error (stolen)
+ */
+@theme {
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-source-code-pro), ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --color-slate-50: #f6faf9;
+  --color-slate-100: #ebefee;
+  --color-slate-200: #d9e5e4;
+  --color-slate-300: #bdc9c8;
+  --color-slate-400: #879392;
+  /* Kit outline #6E7978; one step darker keeps 4.5:1 for secondary text on white. */
+  --color-slate-500: #636e6d;
+  --color-slate-600: #4b5655;
+  --color-slate-700: #3e4948;
+  --color-slate-800: #262b2a;
+  --color-slate-900: #181c1c;
+  --color-slate-950: #101414;
+
+  --color-blue-50: #eaf6f5;
+  --color-blue-100: #c6e9e7;
+  --color-blue-200: #97dcd9;
+  --color-blue-300: #7ad6d3;
+  --color-blue-400: #3fb8b4;
+  --color-blue-500: #0b8a87;
+  --color-blue-600: #00696a;
+  --color-blue-700: #005f5e;
+  --color-blue-800: #00504e;
+  --color-blue-900: #003736;
+  --color-blue-950: #002120;
+
+  --color-sky-50: #eff6ff;
+  --color-sky-100: #dbeafe;
+  --color-sky-200: #bfdbfe;
+  --color-sky-300: #93c5fd;
+  --color-sky-400: #60a5fa;
+  --color-sky-500: #3b82f6;
+  --color-sky-600: #2563eb;
+  --color-sky-700: #1d4ed8;
+  --color-sky-800: #1e40af;
+  --color-sky-900: #1e3a8a;
+  --color-sky-950: #172554;
+
+  --color-emerald-50: #f0fdf4;
+  --color-emerald-100: #dcfce7;
+  --color-emerald-200: #bbf7d0;
+  --color-emerald-300: #86efac;
+  --color-emerald-400: #4ade80;
+  --color-emerald-500: #22c55e;
+  --color-emerald-600: #16a34a;
+  --color-emerald-700: #15803d;
+  --color-emerald-800: #166534;
+  --color-emerald-900: #14532d;
+  --color-emerald-950: #052e16;
+
+  --color-amber-50: #fff7ed;
+  --color-amber-100: #ffedd5;
+  --color-amber-200: #fed7aa;
+  --color-amber-300: #fdba74;
+  --color-amber-400: #fb923c;
+  --color-amber-500: #f59e0b;
+  --color-amber-600: #d97706;
+  --color-amber-700: #b45309;
+  --color-amber-800: #92400e;
+  --color-amber-900: #7c2d12;
+  --color-amber-950: #451a03;
+
+  --color-rose-50: #fff8f7;
+  --color-rose-100: #ffdad6;
+  --color-rose-200: #ffb4ab;
+  --color-rose-300: #ff897d;
+  --color-rose-400: #f2675b;
+  --color-rose-500: #de3730;
+  --color-rose-600: #ba1a1a;
+  --color-rose-700: #93000a;
+  --color-rose-800: #690005;
+  --color-rose-900: #410002;
+  --color-rose-950: #2d0001;
+
+  /* Kit radii: 12px buttons (xl), 16px tiles/list cards (2xl), 20px hero/result cards (3xl). */
+  --radius-3xl: 1.25rem;
+
+  /* Tonal surfaces + hairlines carry the hierarchy; the one shadow is the kit's soft teal ambient. */
+  --shadow-sm: 0 1px 4px rgb(0 95 94 / 0.05);
+  --shadow-md: 0 2px 10px rgb(0 95 94 / 0.06);
+  --shadow-lg: 0 4px 14px -4px rgb(0 95 94 / 0.1);
+  --shadow-xl: 0 8px 20px -10px rgb(0 95 94 / 0.14);
+  --shadow-2xl: 0 16px 32px -16px rgb(0 95 94 / 0.2);
+
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+
+  --animate-fade-up: fade-up 0.5s var(--ease-out-expo) both;
+  --animate-fade-in: fade-in 0.3s ease-out both;
+  --animate-shake: shake 0.4s ease-in-out;
+  --animate-float: float 6s ease-in-out infinite;
+  --animate-pulse-ring: pulse-ring 2.4s ease-out infinite;
+  --animate-scan-sweep: scan-sweep 2.2s ease-in-out infinite alternate;
+
+  @keyframes fade-up {
+    from { opacity: 0; transform: translateY(12px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes fade-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  @keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    20%, 60% { transform: translateX(-6px); }
+    40%, 80% { transform: translateX(6px); }
+  }
+  @keyframes float {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-10px); }
+  }
+  /* App scan button: the line travels the viewfinder (7rem box, 0.75rem inset each side). */
+  @keyframes scan-sweep {
+    from { transform: translateY(0); }
+    to { transform: translateY(5.375rem); }
+  }
+  @keyframes pulse-ring {
+    0% { transform: scale(0.9); opacity: 0.55; }
+    100% { transform: scale(1.6); opacity: 0; }
+  }
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    /* Keeps anchored / scrolled-to content clear of the sticky header. */
+    scroll-padding-top: 5rem;
+    color-scheme: light;
+  }
+
+  html.dark {
+    color-scheme: dark;
+  }
+
+  body {
+    @apply bg-slate-50 text-slate-900 antialiased transition-colors duration-200 dark:bg-slate-950 dark:text-slate-100;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    letter-spacing: -0.01em;
+  }
+
+  /* IMEI codes and so'm amounts line up digit for digit. */
+  .font-mono {
+    font-variant-numeric: tabular-nums;
+  }
+
+  ::selection {
+    background-color: rgb(0 105 106 / 0.18);
+  }
+
+  .dark ::selection {
+    background-color: rgb(122 214 211 / 0.3);
+  }
+
+  input,
+  textarea {
+    caret-color: var(--color-blue-600);
+  }
+
+  .dark input,
+  .dark textarea {
+    caret-color: var(--color-blue-400);
+  }
+
+  /* Chrome paints autofilled fields light-blue/gray; keep the field's own surface in dark mode. */
+  .dark input:-webkit-autofill,
+  .dark input:-webkit-autofill:hover,
+  .dark input:-webkit-autofill:focus {
+    -webkit-text-fill-color: var(--color-white);
+    transition: background-color 9999s ease-in-out 0s;
+  }
+
+  /* One focus ring for every control that does not draw its own. */
+  :focus-visible {
+    outline: 2px solid var(--color-blue-600);
+    outline-offset: 2px;
+  }
+
+  .dark :focus-visible {
+    outline-color: var(--color-blue-400);
+  }
+
+  /* App shell: no grey tap flash, no pull-to-refresh bounce, no long-press callouts on chrome. */
+  @variant standalone {
+    html {
+      -webkit-tap-highlight-color: transparent;
+      overscroll-behavior-y: none;
+      scroll-padding-top: 4rem;
+    }
+    a,
+    button {
+      -webkit-touch-callout: none;
+    }
+  }
+}
+
+/*
+ * Wide data tables become one card per row below 1024px (phones, tablets): the first cell is the title,
+ * other cells show their column name from data-label, data-full cells span the row.
+ * Unlayered on purpose so it beats the table's min-w-* / text-right utilities.
+ */
+@media (max-width: 63.99rem) {
+  .stack-table {
+    display: block;
+    min-width: 0;
+  }
+  .stack-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .stack-table tbody {
+    display: block;
+  }
+  .stack-table tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem 1rem;
+    padding-block: 1rem;
+  }
+  .stack-table td {
+    display: block;
+    min-width: 0;
+    padding: 0;
+    text-align: left;
+    overflow-wrap: anywhere;
+  }
+  .stack-table td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 0.125rem;
+    font-size: 0.6875rem;
+    font-weight: 600;
+    color: var(--color-slate-500);
+  }
+  .stack-table td[data-full] {
+    grid-column: 1 / -1;
+  }
+  .stack-table td[data-full] > div {
+    justify-content: flex-start;
+  }
+}
+
+/* Motion is decoration here: people who ask for less get none of it. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

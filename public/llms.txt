@@ -1,0 +1,40 @@
+# IMEGO
+
+> Free IMEI check for phones sold in Uzbekistan. Before buying a used phone, a buyer enters its 15-digit IMEI and sees whether an admin-verified installment (nasiya) store or pawnshop has reported it as on unpaid installment, stolen, lost or MDM-locked. No sign-up, no personal data requested. Interface in Uzbek (default), Russian and English.
+
+Site: https://imei.temdon.uz
+
+## What a check returns
+
+- Clean ("Toza"): no active installment, block or theft record in the database. The buyer should still run the 5-point physical checklist.
+- On installment ("Nasiyada"): a store reported an unpaid installment plan; the phone can be locked remotely until it is paid off. Do not buy until it is closed.
+- Danger ("Xavfli"): reported stolen, lost or MDM-locked. Do not buy.
+- Paid off ("To'langan"): was on installment, fully paid and closed. No risk from that record.
+
+Every check also validates the IMEI with the Luhn algorithm and decodes the first 8 digits (TAC) to the phone brand and model.
+
+## Where the data comes from
+
+Only installment stores and pawnshops verified by an admin can add records. Stores using the NasiyaGuard MDM panel appear the moment they register a phone sold on installment, and flip to clean when it is paid off. There is no direct access to the closed databases of banks or private installment companies, so a clean result is not a guarantee.
+
+## How to find a phone's IMEI
+
+- Dial *#06# on the phone; IMEI 1 (and IMEI 2 on dual-SIM phones) appears on screen.
+- iPhone: Settings → General → About. Android: Settings → About phone → Status / IMEI.
+- The IMEI on screen should match the box and the SIM tray. Check both IMEIs on dual-SIM phones.
+
+## Buyer checklist before paying
+
+1. Signed out of iCloud / Google / Mi Account and factory reset.
+2. No MDM or installment lock profile (iPhone: Settings → General → VPN & Device Management; Android: no PayJoy, KG State or store control apps).
+3. IMEI on screen matches the box.
+
+## Wrong record?
+
+The phone's owner can file a dispute under the result ("Bu telefon menikimi va qayd noto'g'rimi?"). An admin checks with the store and contacts them.
+
+## Pages
+
+- [IMEI check (home)](https://imei.temdon.uz/): check by IMEI or serial number, with FAQ.
+- [B2B Zero-PII API](https://imei.temdon.uz/b2b): installment platforms check whether a device is on active credit without exposing customer name, phone or debt amount.
+- Deep link: https://imei.temdon.uz/?imei=<15-digit IMEI> runs the check directly.

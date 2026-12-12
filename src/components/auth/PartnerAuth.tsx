@@ -1,0 +1,304 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import {
+  ArrowRight,
+  BadgeCheck,
+  Building2,
+  Hash,
+  Lock,
+  Mail,
+  MapPin,
+  Phone,
+  ShieldCheck,
+  Store,
+  User,
+} from "lucide-react";
+import { useApp } from "@/components/AppProvider";
+import { AuthError, AuthField, PasswordField, SubmitButton, authErrorMessage } from "./AuthFields";
+
+type Mode = "login" | "register";
+type Props = { onAuthenticated: () => Promise<void> };
+
+const LEGEND =
+  "mb-3 flex w-full items-center gap-2 border-b border-slate-200 pb-2 text-xs font-semibold uppercase tracking-wide " +
+  "text-slate-600 dark:border-slate-800 dark:text-slate-400 [&_svg]:text-blue-600 dark:[&_svg]:text-blue-400";
+
+const EMPTY_REGISTER ={ storeName: "", name: "", city: "Toshkent", phone: "", address: "", taxId: "", email: "", password: "" };
+
+/** Sign-in / store sign-up for installment stores: brand panel + animated tabbed form, fully responsive. */
+export function PartnerAuth({ onAuthenticated }: Props) {
+  const { t } = useApp();
+  const a = t.auth;
+  const p = t.partnerPage;
+  const [mode, setMode] = useState<Mode>("login");
+  const [login, setLogin] = useState({ email: "", password: "" });
+  const [reg, setReg] = useState(EMPTY_REGISTER);
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<{ message: string; nonce: number } | null>(null);
+
+  // The /login role chooser links here with ?mode=register.
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("mode") === "register") setMode("register");
+  }, []);
+
+  const fail = (message: string) => setError((prev) => ({ message, nonce: (prev?.nonce ?? 0) + 1 }));
+  const switchMode = (next: Mode) => {
+    setMode(next);
+    setError(null);
+  };
+
+  const post = async (url: string, body: unknown) => {
+    const res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    return { res, data: await res.json().catch(() => ({})) };
+  };
+
+  const handleLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsLoading(true);
+    try {
+      const { res, data } = await post("/api/auth/login", login);
+      if (!res.ok) return fail(authErrorMessage(res.status, a));
+      if (!data.partnerStore) return fail(a.errNotPartner);
+      setError(null);
+      await onAuthenticated();
+    } catch {
+      fail(a.errGeneric);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleRegister = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (reg.taxId.length !== 9 && reg.taxId.length !== 14) return fail(a.errTaxId);
+    setIsLoading(true);
+    try {
+      const { res } = await post("/api/auth/register", reg);
+      if (!res.ok) return fail(authErrorMessage(res.status, a));
+      setError(null);
+      await onAuthenticated();
+    } catch {
+      fail(a.errGeneric);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const setRegField = (key: keyof typeof EMPTY_REGISTER) => (e: React.ChangeEvent<HTMLInputElement>) =>
+    setReg((r) => ({ ...r, [key]: key === "taxId" ? e.target.value.replace(/\D/g, "") : e.target.value }));
+
+  const isLogin = mode === "login";
+
+  return (
+    <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-10 lg:py-14 standalone:p-0">
+      {/* Kit screen 34: flat white sheet with hairline border; edge-to-edge in the app shell. */}
+      <div className="grid overflow-hidden rounded-3xl border border-slate-200 bg-white lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] dark:border-slate-800 dark:bg-slate-900 standalone:rounded-none standalone:border-0">
+        <BrandPanel title={a.panelTitle} text={a.panelText} benefits={a.benefits} mdmHint={p.mdmHint} />
+
+        <div className="relative p-4 sm:p-8 lg:p-10">
+          <Tabs mode={mode} onChange={switchMode} loginLabel={p.loginTab} registerLabel={p.registerTab} />
+
+          <div key={mode} id={`auth-panel-${mode}`} role="tabpanel" aria-labelledby={`auth-tab-${mode}`} className="animate-fade-up">
+            <h1 className="mt-6 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl dark:text-white">
+              {isLogin ? a.loginTitle : a.registerTitle}
+            </h1>
+            <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
+              {isLogin ? a.loginSubtitle : a.registerSubtitle}
+            </p>
+
+            {isLogin ? (
+              <form onSubmit={handleLogin} className="mt-6 space-y-4">
+                {process.env.NODE_ENV !== "production" && (
+                  <button
+                    type="button"
+                    onClick={() => setLogin({ email: "malika@smartstore.uz", password: "Partner123!" })}
+                    className="min-h-11 w-full rounded-xl border border-dashed border-slate-300 bg-slate-50 px-4 py-2 text-left font-mono text-[11px] text-slate-600 transition-colors hover:border-blue-400 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-400"
+                  >
+                    {p.demoCredentials} malika@smartstore.uz / Partner123!
+                  </button>
+                )}
+                <AuthField
+                  label={p.email}
+                  icon={Mail}
+                  type="email"
+                  required
+                  autoComplete="email"
+                  inputMode="email"
+                  value={login.email}
+                  onChange={(e) => setLogin((l) => ({ ...l, email: e.target.value }))}
+                  placeholder="do'kon@example.uz"
+                />
+                <PasswordField
+                  label={p.password}
+                  icon={Lock}
+                  required
+                  autoComplete="current-password"
+                  value={login.password}
+                  onChange={(e) => setLogin((l) => ({ ...l, password: e.target.value }))}
+                  showLabel={a.showPassword}
+                  hideLabel={a.hidePassword}
+                />
+                <AuthError message={error?.message ?? null} nonce={error?.nonce ?? 0} />
+                <SubmitButton isLoading={isLoading} label={p.loginBtn} loadingLabel={a.submitting} icon={ArrowRight} />
+                <SwitchLine text={a.noAccount} action={p.registerTab} onClick={() => switchMode("register")} />
+              </form>
+            ) : (
+              <form onSubmit={handleRegister} className="mt-6 space-y-6">
+                <fieldset className="space-y-4">
+                  <legend className={LEGEND}>
+                    <Store aria-hidden className="h-3.5 w-3.5" />
+                    {a.sectionStore}
+                  </legend>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <AuthField label={p.storeName} icon={Building2} required autoComplete="organization" value={reg.storeName} onChange={setRegField("storeName")} className="sm:col-span-2" />
+                    <AuthField label={p.name} icon={User} required autoComplete="name" value={reg.name} onChange={setRegField("name")} />
+                    <AuthField label={p.phone} icon={Phone} type="tel" required autoComplete="tel" inputMode="tel" placeholder="+998 90 123 45 67" value={reg.phone} onChange={setRegField("phone")} />
+                    <AuthField label={p.city} icon={MapPin} required autoComplete="address-level2" value={reg.city} onChange={setRegField("city")} />
+                    <AuthField label={p.address} icon={MapPin} autoComplete="street-address" value={reg.address} onChange={setRegField("address")} />
+                    <AuthField
+                      label={p.taxId}
+                      icon={Hash}
+                      required
+                      inputMode="numeric"
+                      pattern="\d{9}|\d{14}"
+                      maxLength={14}
+                      value={reg.taxId}
+                      onChange={setRegField("taxId")}
+                      hint={a.taxIdHint}
+                      aria-invalid={reg.taxId.length > 0 && reg.taxId.length !== 9 && reg.taxId.length !== 14 ? true : undefined}
+                      className="sm:col-span-2 [&_input]:font-mono [&_input]:tracking-wider"
+                    />
+                  </div>
+                </fieldset>
+
+                <fieldset className="space-y-4">
+                  <legend className={LEGEND}>
+                    <Lock aria-hidden className="h-3.5 w-3.5" />
+                    {a.sectionAccount}
+                  </legend>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <AuthField label={p.email} icon={Mail} type="email" required autoComplete="email" inputMode="email" value={reg.email} onChange={setRegField("email")} />
+                    <PasswordField
+                      label={p.password}
+                      icon={Lock}
+                      required
+                      minLength={6}
+                      autoComplete="new-password"
+                      value={reg.password}
+                      onChange={setRegField("password")}
+                      hint={a.passwordHint}
+                      showLabel={a.showPassword}
+                      hideLabel={a.hidePassword}
+                    />
+                  </div>
+                </fieldset>
+
+                <p className="flex gap-2 rounded-xl border border-dashed border-blue-300 bg-blue-50 p-4 text-xs leading-relaxed text-blue-900 dark:border-blue-500/40 dark:bg-blue-500/10 dark:text-blue-200">
+                  <ShieldCheck aria-hidden className="mt-0.5 h-4 w-4 shrink-0" />
+                  {a.reviewNote}
+                </p>
+                <AuthError message={error?.message ?? null} nonce={error?.nonce ?? 0} />
+                <SubmitButton isLoading={isLoading} label={p.registerBtn} loadingLabel={a.submitting} icon={ArrowRight} />
+                <SwitchLine text={a.haveAccount} action={p.loginTab} onClick={() => switchMode("login")} />
+              </form>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+type TabsProps = { mode: Mode; onChange: (m: Mode) => void; loginLabel: string; registerLabel: string };
+
+/** Segmented control with a sliding pill; arrow keys move between the two tabs. */
+function Tabs({ mode, onChange, loginLabel, registerLabel }: TabsProps) {
+  const tabs: Array<[Mode, string]> = [["login", loginLabel], ["register", registerLabel]];
+  const onKey = (e: React.KeyboardEvent) => {
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+    const next = mode === "login" ? "register" : "login";
+    onChange(next);
+    document.getElementById(`auth-tab-${next}`)?.focus();
+  };
+  return (
+    <div role="tablist" aria-orientation="horizontal" onKeyDown={onKey} className="relative grid grid-cols-2 rounded-xl bg-slate-100 p-1 dark:bg-slate-950">
+      <span
+        aria-hidden
+        className={`absolute inset-y-1 left-1 w-[calc(50%-0.25rem)] rounded-lg border border-slate-200 bg-white transition-transform duration-200 ease-out dark:border-slate-700 dark:bg-slate-800 ${
+          mode === "register" ? "translate-x-full" : "translate-x-0"
+        }`}
+      />
+      {tabs.map(([id, label]) => (
+        <button
+          key={id}
+          id={`auth-tab-${id}`}
+          type="button"
+          role="tab"
+          aria-selected={mode === id}
+          aria-controls={`auth-panel-${id}`}
+          tabIndex={mode === id ? 0 : -1}
+          onClick={() => onChange(id)}
+          className={`relative z-10 min-h-11 rounded-lg text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-blue-600 ${
+            mode === id ? "text-blue-700 dark:text-white" : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200"
+          }`}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function SwitchLine({ text, action, onClick }: { text: string; action: string; onClick: () => void }) {
+  return (
+    <p className="text-center text-sm text-slate-600 dark:text-slate-400">
+      {text}{" "}
+      <button type="button" onClick={onClick} className="inline-flex min-h-11 items-center font-bold text-blue-700 underline-offset-4 hover:underline dark:text-blue-400">
+        {action}
+      </button>
+    </p>
+  );
+}
+
+type BrandProps = { title: string; text: string; benefits: string[]; mdmHint: string };
+
+/** Left (top on mobile) panel: the "why", on the kit's deep-navy retailer surface. */
+function BrandPanel({ title, text, benefits, mdmHint }: BrandProps) {
+  return (
+    <aside className="bg-slate-950 p-4 text-white sm:p-8 lg:p-10 dark:border-b dark:border-slate-800 lg:dark:border-r lg:dark:border-b-0">
+      <div className="flex items-center gap-3 lg:block">
+        <div aria-hidden className="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-blue-600 lg:h-16 lg:w-16 lg:rounded-2xl">
+          <Store className="h-6 w-6 lg:h-8 lg:w-8" />
+          <ShieldCheck className="absolute -bottom-1.5 -right-1.5 h-6 w-6 rounded-full bg-emerald-600 p-1 text-white ring-2 ring-slate-950 lg:h-7 lg:w-7" />
+        </div>
+        <div className="lg:mt-8">
+          <h2 className="text-base font-semibold leading-snug sm:text-xl lg:text-3xl lg:font-bold">{title}</h2>
+          <p className="mt-2 hidden text-sm leading-relaxed text-slate-300 sm:block lg:text-base">{text}</p>
+        </div>
+      </div>
+
+      <ul className="mt-8 hidden space-y-3 lg:block">
+        {benefits.map((b, i) => (
+          <li key={b} className="flex animate-fade-up items-start gap-3 text-sm text-slate-200" style={{ animationDelay: `${150 + i * 90}ms` }}>
+            <BadgeCheck aria-hidden className="mt-0.5 h-5 w-5 shrink-0 text-emerald-400" />
+            {b}
+          </li>
+        ))}
+      </ul>
+
+      {/* MDM is a separate Next app mounted at /mdm, so a plain anchor (not next/link). */}
+      <a
+        href="/mdm/dashboard"
+        className="mt-4 inline-flex min-h-11 items-center gap-1.5 rounded-full bg-white/10 px-4 text-xs font-semibold text-white transition-colors duration-150 hover:bg-white/20 focus-visible:outline-white sm:text-sm lg:mt-8"
+      >
+        {mdmHint}
+        <ArrowRight aria-hidden className="h-4 w-4" />
+      </a>
+    </aside>
+  );
+}

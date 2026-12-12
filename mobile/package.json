@@ -1,0 +1,21 @@
+{
+  "name": "imei-uz-mobile",
+  "private": true,
+  "version": "1.0.0",
+  "description": "IMEI UZ native shell (Android APK / iOS) around https://imei.temdon.uz",
+  "scripts": {
+    "sync": "cap sync",
+    "apk:debug": "cap sync android && cd android && gradlew.bat assembleDebug",
+    "apk:release": "cap sync android && cd android && gradlew.bat bundleRelease"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.1.1",
+    "@capacitor/app": "^9.0.2",
+    "@capacitor/core": "^9.1.1",
+    "@capacitor/ios": "^9.1.1",
+    "@capacitor/splash-screen": "^9.0.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.1.1"
+  }
+}

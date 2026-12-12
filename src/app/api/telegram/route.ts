@@ -1,0 +1,37 @@
+import { NextRequest, NextResponse } from "next/server";
+import { webhookCallback } from "grammy";
+import { getTelegramBot } from "@/lib/telegram-bot";
+
+export async function GET() {
+  const configured = Boolean(process.env.TELEGRAM_BOT_TOKEN?.trim());
+  return NextResponse.json({
+    ok: true,
+    botConfigured: configured,
+    endpoint: "/api/telegram",
+    commands: ["/start", "/menu", "<15-digit IMEI>"],
+  });
+}
+
+export async function POST(request: NextRequest) {
+  const bot = getTelegramBot();
+  if (!bot) {
+    return NextResponse.json(
+      {
+        error: "TELEGRAM_BOT_TOKEN_MISSING",
+        message: "Set TELEGRAM_BOT_TOKEN in .env to handle Telegram webhooks.",
+      },
+      { status: 503 }
+    );
+  }
+
+  const secret = process.env.TELEGRAM_WEBHOOK_SECRET?.trim();
+  if (secret) {
+    const headerSecret = request.headers.get("x-telegram-bot-api-secret-token");
+    if (headerSecret !== secret) {
+      return NextResponse.json({ error: "Invalid webhook secret" }, { status: 401 });
+    }
+  }
+
+  const handleUpdate = webhookCallback(bot, "std/http");
+  return handleUpdate(request);
+}

@@ -1,0 +1,199 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { normalizeImei } from "../src/lib/imei";
+import { toRegistryStatus } from "../src/lib/registry-sync";
+import {
+  authenticateMdmUser,
+  enrollDevice,
+  findDeviceById,
+  issueCommand,
+  markPaymentPaid,
+  retryPendingSyncs,
+  setScheduleStatusManually,
+  withDb,
+} from "../src/lib/store";
+import * as fs from "fs";
+import * as path from "path";
+
+function randomImei(): string {
+  const first14 = `35693803${String(Math.floor(Math.random() * 1_000_000)).padStart(6, "0")}`;
+  for (let d = 0; d <= 9; d++) {
+    if (normalizeImei(first14 + d)) return first14 + d;
+  }
+  throw new Error("unreachable");
+}
+
+test("IMEI Luhn validation", () => {
+  assert.equal(normalizeImei("35-693803-564380-9"), "356938035643809");
+  assert.equal(normalizeImei("356938035643808"), null);
+  assert.equal(normalizeImei("12345"), null);
+});
+
+test("device status maps to registry status", () => {
+  assert.equal(toRegistryStatus("ACTIVE"), "INSTALLMENT");
+  assert.equal(toRegistryStatus("WARNING"), "INSTALLMENT");
+  assert.equal(toRegistryStatus("LOCKED"), "MDM_LOCKED");
+  assert.equal(toRegistryStatus("PAID_OFF"), "PAID_OFF");
+});
+
+test("login requires the real password (demo store too)", async () => {
+  assert.ok(await authenticateMdmUser("malika@nasiyaguard.uz", "Store123!"));
+  assert.equal(await authenticateMdmUser("malika@nasiyaguard.uz", "wrong"), null);
+});
+
+test("failed registry sync is remembered and retried", async () => {
+  process.env.IMEI_REGISTRY_URL = "http://127.0.0.1:1";
+  process.env.IMEI_REGISTRY_API_KEY = "k";
+  try {
+    const device = await enrollDevice({
+      imei: randomImei(),
+      serialNumber: "SN-RETRY",
+      model: "Test Phone",
+      platform: "ANDROID",
+      customerName: "Test",
+      customerPhone: "+998900000000",
+      totalDebt: 1_000_000,
+      storeId: "store-001",
+    });
+    assert.ok(device);
+    assert.equal((await findDeviceById(device.id))?.registrySynced, false);
+  } finally {
+    delete process.env.IMEI_REGISTRY_URL;
+    delete process.env.IMEI_REGISTRY_API_KEY;
+  }
+  // Registry not configured counts as "nothing left to push", so the retry clears the flag.
+  assert.ok((await retryPendingSyncs()) >= 1);
+  assert.equal(await retryPendingSyncs(), 0);
+});
+
+test("payment is applied once per transaction and full payment unlocks as PAID_OFF", async () => {
+  const device = await enrollDevice({
+    imei: randomImei(),
+    serialNumber: "SN-TEST",
+    model: "Test Phone",
+    platform: "ANDROID",
+    customerName: "Test",
+    customerPhone: "+998900000000",
+    totalDebt: 1_000_000,
+    storeId: "store-001",
+  });
+  assert.ok(device);
+  assert.equal(await enrollDevice({ ...device, storeId: "store-001" }), null, "duplicate IMEI rejected");
+
+  await issueCommand({ deviceId: device.id, command: "LOCK", issuedBy: "test" });
+
+  const tx = `TEST:${device.id}`;
+  const first = await markPaymentPaid({ transactionId: tx, deviceId: device.id, amount: 1_000_000, provider: "CLICK" });
+  assert.equal(first.outcome, "APPLIED");
+  assert.equal(first.device?.status, "PAID_OFF");
+
+  const again = await markPaymentPaid({ transactionId: tx, deviceId: device.id, amount: 1_000_000, provider: "CLICK" });
+  assert.equal(again.outcome, "DUPLICATE");
+  assert.equal(again.device?.paidAmount, 1_000_000);
+
+  await issueCommand({ deviceId: device.id, command: "UNLOCK", issuedBy: "test" });
+  const unlocked = await markPaymentPaid({ transactionId: tx, deviceId: device.id, amount: 1, provider: "CLICK" });
+  assert.equal(unlocked.device?.status, "PAID_OFF", "UNLOCK of a fully paid device keeps PAID_OFF");
+});
+
+test("registry withdraw: DISABLED without config, FAILED when the registry is unreachable", async () => {
+  const { withdrawFromImeiRegistry } = await import("../src/lib/registry-sync");
+  const saved = { url: process.env.IMEI_REGISTRY_URL, key: process.env.IMEI_REGISTRY_API_KEY };
+  try {
+    delete process.env.IMEI_REGISTRY_URL;
+    delete process.env.IMEI_REGISTRY_API_KEY;
+    assert.equal(await withdrawFromImeiRegistry("dev-1"), "DISABLED");
+    process.env.IMEI_REGISTRY_URL = "http://127.0.0.1:9"; // discard port: connection refused
+    process.env.IMEI_REGISTRY_API_KEY = "k";
+    assert.equal(await withdrawFromImeiRegistry("dev-1"), "FAILED");
+  } finally {
+    if (saved.url === undefined) delete process.env.IMEI_REGISTRY_URL;
+    else process.env.IMEI_REGISTRY_URL = saved.url;
+    if (saved.key === undefined) delete process.env.IMEI_REGISTRY_API_KEY;
+    else process.env.IMEI_REGISTRY_API_KEY = saved.key;
+  }
+});
+
+test("manual PAID moves the paid total, reaches PAID_OFF, and reverting reopens the debt", async () => {
+  const device = await enrollDevice({
+    imei: randomImei(),
+    serialNumber: "SN-MANUAL",
+    model: "Test Phone",
+    platform: "ANDROID",
+    customerName: "Test",
+    customerPhone: "+998900000000",
+    totalDebt: 500_000,
+    storeId: "store-001",
+  });
+  assert.ok(device);
+  await issueCommand({ deviceId: device.id, command: "LOCK", issuedBy: "test" });
+
+  // Demo-DB only (tests run without Postgres): add two schedule entries the way the POST route does.
+  const ids = await withDb(
+    async () => {
+      throw new Error("tests expect the demo DB");
+    },
+    (db) => {
+      const make = (n: number) => ({
+        id: `sch-${device.id}-${n}`,
+        deviceId: device.id,
+        dueDate: new Date(2027, n, 1).toISOString(),
+        amount: 250_000,
+        status: "PENDING" as const,
+        paidAt: null,
+        provider: null,
+        transactionId: null,
+      });
+      db.paymentSchedules.push(make(1), make(2));
+      fs.writeFileSync(path.join(process.cwd(), ".local-demo-db.json"), JSON.stringify(db, null, 2), "utf8");
+      return [make(1).id, make(2).id];
+    }
+  );
+
+  const first = await setScheduleStatusManually({ deviceId: device.id, scheduleId: ids[0], status: "PAID" });
+  assert.equal(first.outcome, "UPDATED");
+  if (first.outcome !== "UPDATED") return;
+  assert.equal(first.previousDeviceStatus, "LOCKED", "route uses this to send UNLOCK");
+  assert.equal(first.device.paidAmount, 250_000);
+  assert.equal(first.device.status, "LOCKED", "lock state is cleared by the UNLOCK command, not here");
+  assert.equal(first.schedule.provider, "MANUAL");
+
+  const again = await setScheduleStatusManually({ deviceId: device.id, scheduleId: ids[0], status: "PAID" });
+  assert.equal(again.outcome === "UPDATED" && again.device.paidAmount, 250_000, "re-marking PAID does not double count");
+
+  const second = await setScheduleStatusManually({ deviceId: device.id, scheduleId: ids[1], status: "PAID" });
+  assert.equal(second.outcome === "UPDATED" && second.device.status, "PAID_OFF");
+
+  const reverted = await setScheduleStatusManually({ deviceId: device.id, scheduleId: ids[1], status: "PENDING" });
+  assert.equal(reverted.outcome === "UPDATED" && reverted.device.status, "ACTIVE");
+  assert.equal(reverted.outcome === "UPDATED" && reverted.device.paidAmount, 250_000);
+
+  assert.equal(
+    (await setScheduleStatusManually({ deviceId: "other-device", scheduleId: ids[0], status: "PAID" })).outcome,
+    "NOT_FOUND",
+    "an entry is only reachable through its own device"
+  );
+});
+
+test("gateway-paid entries cannot be reverted by hand", async () => {
+  const device = await enrollDevice({
+    imei: randomImei(),
+    serialNumber: "SN-GW",
+    model: "Test Phone",
+    platform: "ANDROID",
+    customerName: "Test",
+    customerPhone: "+998900000000",
+    totalDebt: 1_000_000,
+    storeId: "store-001",
+  });
+  assert.ok(device);
+  await markPaymentPaid({ transactionId: `CLICK:${device.id}`, deviceId: device.id, amount: 100_000, provider: "CLICK" });
+  const scheduleId = await withDb(
+    async () => {
+      throw new Error("tests expect the demo DB");
+    },
+    (db) => db.paymentSchedules.find((s) => s.transactionId === `CLICK:${device.id}`)!.id
+  );
+  const res = await setScheduleStatusManually({ deviceId: device.id, scheduleId, status: "PENDING" });
+  assert.equal(res.outcome, "GATEWAY_PAID");
+});

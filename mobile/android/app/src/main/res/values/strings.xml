@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">IMEGO</string>
+    <string name="title_activity_main">IMEGO</string>
+    <string name="package_name">uz.temdon.imei</string>
+    <string name="custom_url_scheme">uz.temdon.imei</string>
+</resources>

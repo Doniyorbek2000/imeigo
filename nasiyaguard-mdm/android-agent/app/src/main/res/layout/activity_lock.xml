@@ -1,0 +1,142 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/lock_background"
+    tools:context=".ui.LockActivity">
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:fillViewport="true">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:gravity="center_horizontal"
+            android:paddingHorizontal="32dp"
+            android:paddingTop="80dp"
+            android:paddingBottom="60dp">
+
+            <!-- Lock icon -->
+            <ImageView
+                android:layout_width="80dp"
+                android:layout_height="80dp"
+                android:src="@android:drawable/ic_lock_idle_lock"
+                android:contentDescription="Bloklangan"
+                android:colorFilter="@color/lock_text"
+                android:layout_marginBottom="24dp"/>
+
+            <!-- Title -->
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/lock_title"
+                android:textSize="26sp"
+                android:textStyle="bold"
+                android:textColor="@color/lock_text"
+                android:layout_marginBottom="24dp"/>
+
+            <!-- Divider -->
+            <View
+                android:layout_width="60dp"
+                android:layout_height="2dp"
+                android:background="#80FFFFFF"
+                android:layout_marginBottom="24dp"/>
+
+            <!-- Lock message card -->
+            <com.google.android.material.card.MaterialCardView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                app:cardCornerRadius="16dp"
+                app:cardElevation="0dp"
+                app:cardBackgroundColor="#33FFFFFF"
+                android:layout_marginBottom="32dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:padding="20dp">
+
+                    <!-- Dynamic message from server -->
+                    <TextView
+                        android:id="@+id/tvLockMessage"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:textSize="15sp"
+                        android:textColor="@color/lock_text"
+                        android:lineSpacingMultiplier="1.5"
+                        tools:text="Hurmatli mijoz!\n\nTelefoningiz to'lov muddati o'tganligi sababli vaqtincha bloklangan.\n\nTo'lovni amalga oshirish uchun do'kon bilan bog'laning.\n\nTo'lov qilganingizdan keyin telefon avtomatik ochilib qoladi."/>
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <!-- Store phone (if available) -->
+            <LinearLayout
+                android:id="@+id/layoutStorePhone"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center"
+                android:layout_marginBottom="32dp"
+                android:visibility="gone">
+
+                <ImageView
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
+                    android:src="@android:drawable/ic_menu_call"
+                    android:colorFilter="@color/lock_text"
+                    android:layout_marginEnd="8dp"/>
+
+                <TextView
+                    android:id="@+id/tvStorePhone"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:textSize="18sp"
+                    android:textStyle="bold"
+                    android:textColor="@color/lock_text"
+                    tools:text="+998 90 123 45 67"/>
+            </LinearLayout>
+
+            <!-- Call store button -->
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnCallStore"
+                android:layout_width="match_parent"
+                android:layout_height="56dp"
+                android:text="@string/lock_contact_button"
+                android:textSize="16sp"
+                android:textColor="@color/lock_button_text"
+                android:backgroundTint="@color/lock_button_bg"
+                app:cornerRadius="14dp"
+                android:layout_marginBottom="12dp"
+                android:visibility="gone"/>
+
+            <!-- Payment button -->
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnPayment"
+                android:layout_width="match_parent"
+                android:layout_height="56dp"
+                android:text="@string/lock_payment_button"
+                android:textSize="16sp"
+                android:textColor="@color/lock_button_text"
+                android:backgroundTint="@color/lock_button_bg"
+                app:cornerRadius="14dp"
+                android:layout_marginBottom="24dp"/>
+
+            <!-- Footer note -->
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/lock_cannot_exit"
+                android:textSize="12sp"
+                android:textColor="#80FFFFFF"
+                android:gravity="center"/>
+
+        </LinearLayout>
+    </ScrollView>
+
+</FrameLayout>

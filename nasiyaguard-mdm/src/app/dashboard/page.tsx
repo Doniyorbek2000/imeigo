@@ -1,0 +1,484 @@
+"use client";
+
+import { useState, useEffect, useCallback } from "react";
+import { Calendar, ClipboardList, Clock, Loader2, Lock, Plus, QrCode, RefreshCw, Smartphone } from "lucide-react";
+import { BASE_PATH } from "@/lib/base-path";
+import { StoreAuthCard } from "@/components/StoreAuthCard";
+import {
+  DEVICE_STATUS, FullScreenLoader, Modal, NoticeBar, WrongRole,
+  errorText, logout, type DeviceStatus, type Notice, type SessionUser,
+} from "@/components/ui";
+import { PanelSection, PanelShell, SectionMessage, StatTiles, type PanelNavItem } from "@/components/PanelShell";
+import { DevicesTable } from "@/components/dashboard/DevicesTable";
+import { ScheduleTable } from "@/components/dashboard/ScheduleTable";
+import { DeviceDetailModal } from "@/components/dashboard/DeviceDetailModal";
+import { RecentCommands } from "@/components/dashboard/RecentCommands";
+import {
+  formatMoney, type CommandLog, type DashboardData, type Device, type DeviceCommand, type PaymentSchedule,
+} from "@/components/dashboard/model";
+
+type QrData = { qrBase64: string; enrollmentCode: string; json: object };
+
+const DEFAULT_LOCK_MESSAGE = "To'lov muddati o'tdi! Iltimos, do'kon bilan bog'laning.";
+const EMPTY_ENROLL = {
+  imei: "", imei2: "", serialNumber: "", model: "", platform: "ANDROID",
+  fcmToken: "", customerName: "", customerPhone: "", totalDebt: "",
+};
+const IMEI_PATTERN = "\\d{15}";
+
+const ENROLL_FIELDS: Array<{
+  key: keyof typeof EMPTY_ENROLL;
+  label: string;
+  placeholder: string;
+  optional?: boolean;
+  props?: React.InputHTMLAttributes<HTMLInputElement>;
+}> = [
+  { key: "imei", label: "IMEI (15 raqam)", placeholder: "356938035643809", props: { inputMode: "numeric", pattern: IMEI_PATTERN, maxLength: 15, title: "15 ta raqam" } },
+  { key: "imei2", label: "IMEI 2 (ikkinchi SIM, ixtiyoriy)", placeholder: "356938035643817", optional: true, props: { inputMode: "numeric", pattern: IMEI_PATTERN, maxLength: 15, title: "15 ta raqam" } },
+  { key: "serialNumber", label: "Seriya raqami", placeholder: "SN-001" },
+  { key: "model", label: "Model", placeholder: "Samsung Galaxy A54" },
+  { key: "customerName", label: "Mijoz ismi", placeholder: "Jasur Toshmatov", props: { autoComplete: "off" } },
+  { key: "customerPhone", label: "Mijoz telefoni", placeholder: "+998 90 123 45 67", props: { type: "tel", inputMode: "tel", autoComplete: "off" } },
+  { key: "totalDebt", label: "Nasiya summasi (so'm)", placeholder: "4500000", props: { inputMode: "numeric", pattern: "\\d+", title: "Faqat raqam" } },
+];
+
+export default function DashboardPage() {
+  const [session, setSession] = useState<SessionUser | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [data, setData] = useState<DashboardData | null>(null);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [notice, setNotice] = useState<Notice>(null);
+  const [qrData, setQrData] = useState<QrData | null>(null);
+  const [showEnrollForm, setShowEnrollForm] = useState(false);
+  const [enrollForm, setEnrollForm] = useState(EMPTY_ENROLL);
+  const [enrollError, setEnrollError] = useState("");
+  const [isEnrolling, setIsEnrolling] = useState(false);
+  const [lockTarget, setLockTarget] = useState<Device | null>(null);
+  const [lockText, setLockText] = useState(DEFAULT_LOCK_MESSAGE);
+  const [detailDevice, setDetailDevice] = useState<Device | null>(null);
+  const [detailPayments, setDetailPayments] = useState<PaymentSchedule[]>([]);
+  const [detailCommands, setDetailCommands] = useState<CommandLog[]>([]);
+  const [isLoadingDetail, setIsLoadingDetail] = useState(false);
+
+  useEffect(() => {
+    fetch(`${BASE_PATH}/api/auth/me`)
+      .then((r) => r.json())
+      .then((d: { user?: SessionUser }) => setSession(d.user ?? null))
+      .catch(() => setSession(null))
+      .finally(() => setLoading(false));
+  }, []);
+
+  const loadData = useCallback(async () => {
+    if (!session?.storeId) return;
+    setIsRefreshing(true);
+    try {
+      const res = await fetch(`${BASE_PATH}/api/dashboard`);
+      if (!res.ok) {
+        setNotice({ tone: "error", text: `Ma'lumot yuklanmadi: ${await errorText(res)}` });
+        return;
+      }
+      setData((await res.json()) as DashboardData);
+    } catch {
+      setNotice({ tone: "error", text: "Server bilan aloqa yo'q. Qayta urinib ko'ring." });
+    } finally {
+      setIsRefreshing(false);
+    }
+  }, [session]);
+
+  useEffect(() => {
+    void loadData();
+  }, [loadData]);
+
+  async function handleLogout() {
+    await logout();
+    setSession(null);
+    setData(null);
+    setNotice(null);
+  }
+
+  /** Cash paid at the counter: marks the entry PAID; the server also unlocks a locked device. */
+  async function markPaid(device: Device, schedule: PaymentSchedule) {
+    if (!confirm(`${device.customerName}: ${formatMoney(schedule.amount)} to'lov qabul qilinganini tasdiqlaysizmi?`)) return;
+    setBusyId(schedule.id);
+    try {
+      const res = await fetch(`${BASE_PATH}/api/device/${encodeURIComponent(device.id)}/payments`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ scheduleId: schedule.id, status: "PAID" }),
+      });
+      if (!res.ok) {
+        setNotice({ tone: "error", text: `To'lov qayd etilmadi: ${await errorText(res)}` });
+        return;
+      }
+      const result = (await res.json()) as { schedule: PaymentSchedule; device: { status: string }; unlocked: boolean };
+      const extra = result.unlocked
+        ? " Qurilma blokdan chiqarildi."
+        : result.device.status === "PAID_OFF"
+        ? " Nasiya to'liq yopildi."
+        : "";
+      setNotice({ tone: "ok", text: `${device.customerName}: ${formatMoney(schedule.amount)} to'lov qayd etildi.${extra}` });
+      setDetailPayments((list) => list.map((p) => (p.id === result.schedule.id ? result.schedule : p)));
+      await loadData();
+    } catch {
+      setNotice({ tone: "error", text: "Server bilan aloqa yo'q. To'lov qayd etilmadi." });
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function sendCommand(device: Device, command: DeviceCommand, lockMessage?: string) {
+    setBusyId(device.id);
+    try {
+      const res = await fetch(`${BASE_PATH}/api/device/command`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ deviceId: device.id, command, lockMessage }),
+      });
+      if (!res.ok) {
+        setNotice({ tone: "error", text: `Buyruq yuborilmadi: ${await errorText(res)}` });
+        return;
+      }
+      setNotice({
+        tone: "ok",
+        text:
+          command === "LOCK"
+            ? `${device.customerName} qurilmasiga bloklash buyrug'i yuborildi.`
+            : command === "UNLOCK"
+            ? `${device.customerName} qurilmasi blokdan chiqarildi.`
+            : command === "SEND_REMINDER"
+            ? `${device.customerName} uchun to'lov eslatmasi yuborildi.`
+            : `${device.customerName} qurilmasidan joylashuv so'raldi.`,
+      });
+      await loadData();
+    } catch {
+      setNotice({ tone: "error", text: "Server bilan aloqa yo'q. Buyruq yuborilmadi." });
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function generateQr(deviceId: string) {
+    setBusyId(deviceId);
+    try {
+      const res = await fetch(`${BASE_PATH}/api/provisioning/qr?deviceId=${encodeURIComponent(deviceId)}`);
+      const d = (await res.json().catch(() => ({}))) as Partial<QrData> & { error?: string };
+      if (!res.ok || !d.qrBase64 || !d.enrollmentCode || !d.json) {
+        setNotice({ tone: "error", text: `QR yaratib bo'lmadi: ${d.error ?? `HTTP ${res.status}`}` });
+        return;
+      }
+      setQrData({ qrBase64: d.qrBase64, enrollmentCode: d.enrollmentCode, json: d.json });
+    } catch {
+      setNotice({ tone: "error", text: "Server bilan aloqa yo'q. QR yaratilmadi." });
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function handleEnroll(e: React.FormEvent) {
+    e.preventDefault();
+    setEnrollError("");
+    setIsEnrolling(true);
+    try {
+      const res = await fetch(`${BASE_PATH}/api/dashboard`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...enrollForm, totalDebt: Number(enrollForm.totalDebt) }),
+      });
+      const d = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string; device?: { id: string; platform: string } };
+      if (!d.ok || !d.device) {
+        setEnrollError(d.error ?? `Qo'shib bo'lmadi (HTTP ${res.status})`);
+        return;
+      }
+      setNotice({ tone: "ok", text: "Qurilma qo'shildi va IMEI reestrida \"nasiyada\" deb belgilandi." });
+      setShowEnrollForm(false);
+      setEnrollForm(EMPTY_ENROLL);
+      await loadData();
+      if (d.device.platform === "ANDROID") await generateQr(d.device.id);
+    } catch {
+      setEnrollError("Server bilan aloqa yo'q. Qayta urinib ko'ring.");
+    } finally {
+      setIsEnrolling(false);
+    }
+  }
+
+  function openLockDialog(device: Device) {
+    setLockText(device.lockMessage || DEFAULT_LOCK_MESSAGE);
+    setLockTarget(device);
+  }
+
+  async function openDetail(device: Device) {
+    setDetailDevice(device);
+    setIsLoadingDetail(true);
+    try {
+      const [paymentsRes, commandsRes] = await Promise.all([
+        fetch(`${BASE_PATH}/api/device/${encodeURIComponent(device.id)}/payments`),
+        fetch(`${BASE_PATH}/api/dashboard`),
+      ]);
+      if (paymentsRes.ok) {
+        const pd = (await paymentsRes.json()) as { schedules: PaymentSchedule[] };
+        setDetailPayments(pd.schedules);
+      }
+      if (commandsRes.ok) {
+        const cd = (await commandsRes.json()) as DashboardData;
+        setDetailCommands(cd.commands.filter((c) => c.deviceId === device.id));
+      }
+    } catch {
+      // non-fatal — modal still shows static device info
+    } finally {
+      setIsLoadingDetail(false);
+    }
+  }
+
+  async function deleteDevice(device: Device) {
+    if (!confirm(`${device.customerName} qurilmasini o'chirishni tasdiqlaysizmi?\nBu amalni ortga qaytarib bo'lmaydi.`)) return;
+    setBusyId(device.id);
+    try {
+      const res = await fetch(`${BASE_PATH}/api/device/${encodeURIComponent(device.id)}`, { method: "DELETE" });
+      if (!res.ok) {
+        setNotice({ tone: "error", text: `O'chirib bo'lmadi: ${await errorText(res)}` });
+        return;
+      }
+      setNotice({ tone: "ok", text: `${device.customerName} qurilmasi o'chirildi.` });
+      setDetailDevice(null);
+      await loadData();
+    } catch {
+      setNotice({ tone: "error", text: "Server bilan aloqa yo'q." });
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  function confirmLock(e: React.FormEvent) {
+    e.preventDefault();
+    if (!lockTarget) return;
+    const target = lockTarget;
+    setLockTarget(null);
+    void sendCommand(target, "LOCK", lockText.trim() || DEFAULT_LOCK_MESSAGE);
+  }
+
+  if (loading) return <FullScreenLoader />;
+
+  if (!session) return <StoreAuthCard onLoggedIn={setSession} />;
+
+  if (!session.storeId) {
+    return (
+      <WrongRole
+        email={session.email}
+        need="do'kon administratori"
+        otherHref="/super-admin"
+        otherLabel="Super Admin panelga o'tish"
+        onLogout={() => void handleLogout()}
+      />
+    );
+  }
+
+  // Until the dashboard loads, assume verified so the button does not flicker for normal stores.
+  const isPendingApproval = data?.store ? !data.store.isVerified : false;
+  const devices = data?.devices ?? [];
+  const schedules = data?.schedules ?? [];
+  const commands = data?.commands ?? [];
+  const countBy = (s: DeviceStatus) => devices.filter((d) => d.status === s).length;
+  const stats = [
+    { label: "Jami", value: data ? devices.length : undefined },
+    ...(Object.keys(DEVICE_STATUS) as DeviceStatus[]).map((s) => ({
+      label: DEVICE_STATUS[s].label,
+      value: data ? countBy(s) : undefined,
+      tone: DEVICE_STATUS[s].text,
+    })),
+  ];
+  const nav: PanelNavItem[] = [
+    { href: "#devices", label: "Qurilmalar", icon: Smartphone },
+    { href: "#schedule", label: "To'lov jadvali", icon: Calendar },
+    ...(commands.length > 0 ? [{ href: "#commands", label: "So'nggi buyruqlar", icon: ClipboardList }] : []),
+  ];
+
+  return (
+    <PanelShell
+      caption="Do'kon paneli"
+      title="Do'kon paneli"
+      subtitle="Nasiya qurilmalari, to'lovlar va buyruqlar"
+      email={session.email}
+      nav={nav}
+      onLogout={() => void handleLogout()}
+      actions={
+        <>
+          <button type="button" onClick={() => void loadData()} disabled={isRefreshing} className="btn-secondary">
+            <RefreshCw aria-hidden className={`h-4 w-4 ${isRefreshing ? "animate-spin" : ""}`} />
+            Yangilash
+          </button>
+          <button
+            type="button"
+            onClick={() => { setEnrollError(""); setShowEnrollForm(true); }}
+            disabled={isPendingApproval}
+            title={isPendingApproval ? "Do'kon tasdiqlangach ochiladi" : undefined}
+            className="btn-primary"
+          >
+            <Plus aria-hidden className="h-4 w-4" />
+            Yangi qurilma qo&apos;shish
+          </button>
+        </>
+      }
+    >
+      <NoticeBar notice={notice} onClose={() => setNotice(null)} />
+
+      {isPendingApproval && (
+        <div role="status" className="flex items-start gap-3 rounded-2xl border border-warn/30 bg-warn-soft px-4 py-3 text-sm text-warn-ink">
+          <Clock aria-hidden className="mt-0.5 h-5 w-5 shrink-0" />
+          <div>
+            <p className="font-semibold">{data?.store?.name}: tasdiqlash kutilmoqda</p>
+            <p className="mt-1 leading-5">
+              Administrator do&apos;koningizni tekshirib tasdiqlaydi. Shundan keyin nasiyaga sotilgan telefonlarni qo&apos;sha
+              olasiz. Sahifani &quot;Yangilash&quot; tugmasi bilan tekshirib turing.
+            </p>
+          </div>
+        </div>
+      )}
+
+      <StatTiles label="Qurilmalar holati" stats={stats} />
+
+      {showEnrollForm && (
+        <Modal title="Yangi qurilma qo'shish" icon={Plus} onClose={() => setShowEnrollForm(false)}>
+          <form onSubmit={handleEnroll} className="space-y-4">
+            <div className="grid gap-4 sm:grid-cols-2">
+              {ENROLL_FIELDS.map(({ key, label, placeholder, optional, props }) => (
+                <div key={key}>
+                  <label htmlFor={`enroll-${key}`} className="field-label">{label}</label>
+                  <input
+                    id={`enroll-${key}`}
+                    className={`input-field ${props?.inputMode === "numeric" ? "font-mono" : ""}`}
+                    placeholder={placeholder}
+                    value={enrollForm[key]}
+                    onChange={(e) => setEnrollForm((p) => ({ ...p, [key]: e.target.value }))}
+                    required={!optional}
+                    {...props}
+                  />
+                </div>
+              ))}
+              <div>
+                <label htmlFor="enroll-platform" className="field-label">Platforma</label>
+                <select
+                  id="enroll-platform"
+                  className="input-field"
+                  value={enrollForm.platform}
+                  onChange={(e) => setEnrollForm((p) => ({ ...p, platform: e.target.value }))}
+                >
+                  <option value="ANDROID">Android</option>
+                  <option value="IOS">iOS</option>
+                </select>
+              </div>
+            </div>
+            {enrollError && <p role="alert" className="text-sm font-medium text-bad">{enrollError}</p>}
+            <div className="flex gap-3 pt-2">
+              <button type="submit" disabled={isEnrolling} aria-busy={isEnrolling} className="btn-primary flex-1">
+                {isEnrolling && <Loader2 aria-hidden className="h-4 w-4 animate-spin" />}
+                Qo&apos;shish
+              </button>
+              <button type="button" onClick={() => setShowEnrollForm(false)} className="btn-secondary flex-1">
+                Bekor qilish
+              </button>
+            </div>
+          </form>
+        </Modal>
+      )}
+
+      {lockTarget && (
+        <Modal title="Qurilmani bloklash" icon={Lock} onClose={() => setLockTarget(null)} size="max-w-md">
+          <form onSubmit={confirmLock} className="space-y-4">
+            <p className="text-sm leading-5 text-muted">
+              <span className="font-semibold text-ink">{lockTarget.customerName}</span> ({lockTarget.model}) qurilmasi
+              bloklanadi. Mijoz ekranda quyidagi xabarni ko&apos;radi:
+            </p>
+            <div>
+              <label htmlFor="lock-message" className="field-label">Ekrandagi xabar</label>
+              <textarea
+                id="lock-message"
+                className="input-field resize-y"
+                rows={3}
+                maxLength={300}
+                value={lockText}
+                onChange={(e) => setLockText(e.target.value)}
+              />
+              <p className="mt-1 text-right font-mono text-xs text-muted">{lockText.length}/300</p>
+            </div>
+            <div className="flex gap-3">
+              <button type="submit" className="btn-danger flex-1">
+                <Lock aria-hidden className="h-4 w-4" />
+                Bloklash
+              </button>
+              <button type="button" onClick={() => setLockTarget(null)} className="btn-secondary flex-1">
+                Bekor qilish
+              </button>
+            </div>
+          </form>
+        </Modal>
+      )}
+
+      {qrData && (
+        <Modal title="Android provisioning QR" icon={QrCode} onClose={() => setQrData(null)} size="max-w-md">
+          <div className="space-y-4 text-center">
+            {/* eslint-disable-next-line @next/next/no-img-element -- data: URL from the API */}
+            <img src={qrData.qrBase64} alt="Qurilmani ro'yxatdan o'tkazish uchun QR kod" className="mx-auto rounded-2xl border border-line bg-white p-2" width={280} height={280} />
+            <div className="space-y-2 text-sm text-muted">
+              <p>Enrollment kodi: <span className="font-mono font-semibold text-accent-ink">{qrData.enrollmentCode}</span></p>
+              <p className="text-xs leading-5">
+                Zavod holatiga qaytarilgan Android qurilmada <strong className="text-ink">Wi-Fi ulanish ekranida</strong> QR kodni skanerlang.
+              </p>
+            </div>
+            <details className="text-left text-xs text-muted">
+              <summary className="flex min-h-11 cursor-pointer items-center hover:text-ink">JSON payloadni ko&apos;rish</summary>
+              <pre className="mt-2 overflow-x-auto rounded-xl bg-surface-2 p-3 font-mono text-xs text-ink">{JSON.stringify(qrData.json, null, 2)}</pre>
+            </details>
+          </div>
+        </Modal>
+      )}
+
+      <PanelSection id="devices" title={`Qurilmalar (${devices.length})`} icon={Smartphone}>
+        {!data ? (
+          <SectionMessage isLoading>Yuklanmoqda...</SectionMessage>
+        ) : devices.length === 0 ? (
+          <SectionMessage>Hali qurilma qo&apos;shilmagan. &quot;Yangi qurilma qo&apos;shish&quot; tugmasini bosing.</SectionMessage>
+        ) : (
+          <DevicesTable
+            devices={devices}
+            schedules={schedules}
+            busyId={busyId}
+            onDetail={(d) => void openDetail(d)}
+            onQr={(id) => void generateQr(id)}
+            onCommand={(d, command) => void sendCommand(d, command)}
+            onLock={openLockDialog}
+          />
+        )}
+      </PanelSection>
+
+      {detailDevice && (
+        <DeviceDetailModal
+          device={detailDevice}
+          payments={detailPayments}
+          commands={detailCommands}
+          isLoading={isLoadingDetail}
+          busyId={busyId}
+          onMarkPaid={(p) => void markPaid(detailDevice, p)}
+          onDelete={() => void deleteDevice(detailDevice)}
+          onClose={() => setDetailDevice(null)}
+        />
+      )}
+
+      <PanelSection id="schedule" title="To'lov jadvali" icon={Calendar}>
+        {!data ? (
+          <SectionMessage isLoading>Yuklanmoqda...</SectionMessage>
+        ) : schedules.length === 0 ? (
+          <SectionMessage>To&apos;lov jadvali mavjud emas.</SectionMessage>
+        ) : (
+          <ScheduleTable schedules={schedules} devices={devices} busyId={busyId} onMarkPaid={(d, s) => void markPaid(d, s)} />
+        )}
+      </PanelSection>
+
+      {commands.length > 0 && (
+        <PanelSection id="commands" title="So'nggi buyruqlar" icon={ClipboardList}>
+          <RecentCommands commands={commands} devices={devices} />
+        </PanelSection>
+      )}
+    </PanelShell>
+  );
+}

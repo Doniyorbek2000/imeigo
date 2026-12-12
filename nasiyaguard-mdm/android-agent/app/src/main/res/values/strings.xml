@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- App Name -->
+    <string name="app_name">NasiyaGuard</string>
+    
+    <!-- Enrollment Screen -->
+    <string name="enrollment_title">Qurilmani Ro\'yxatdan O\'tkazish</string>
+    <string name="enrollment_subtitle">Nasiya to\'lovini ta\'minlash uchun bu telefon xavfsizligi ta\'minlanmoqda</string>
+    <string name="enrollment_code_label">Ro\'yxatdan o\'tkazish kodi</string>
+    <string name="enrollment_code_hint">ENC-XXXXXXXXXXXX</string>
+    <string name="enrollment_button_activate">Faollashtirish</string>
+    <string name="enrollment_button_scan_qr">QR Kod Skanerlash</string>
+    <string name="enrollment_instructions">Do\'kon xodimi tomonidan taqdim etilgan QR kodni skanerlang yoki ro\'yxatdan o\'tkazish kodini kiriting.</string>
+    
+    <!-- Lock Screen -->
+    <string name="lock_title">To\'lov Eslatmasi</string>
+    <string name="lock_default_message">Hurmatli mijoz!\n\nTelefoningiz to\'lov muddati o\'tganligi sababli vaqtincha bloklangan.\n\nTo\'lovni amalga oshirish uchun do\'kon bilan bog\'laning:\n%s\n\nTo\'lov qilganingizdan keyin telefon avtomatik ochilib qoladi.</string>
+    <string name="lock_contact_button">Do\'kon Bilan Bog\'lanish</string>
+    <string name="lock_payment_button">To\'lov Qilish</string>
+    <string name="lock_cannot_exit">Xavfsizlik: Bu ekrandan chiqib bo\'lmaydi</string>
+    
+    <!-- Status Messages -->
+    <string name="status_active">Faol</string>
+    <string name="status_warning">Ogohlantirish: To\'lov muddati yaqinlashmoqda</string>
+    <string name="status_locked">Bloklangan</string>
+    <string name="status_paid_off">To\'langan</string>
+    <string name="status_syncing">Serverga ulanmoqda…</string>
+    <string name="status_connected">Ulangan</string>
+    <string name="status_offline">Offline</string>
+    
+    <!-- Notifications -->
+    <string name="notification_channel_heartbeat">Xizmat Holati</string>
+    <string name="notification_channel_heartbeat_desc">Qurilma holati monitoring</string>
+    <string name="notification_channel_commands">Buyruqlar</string>
+    <string name="notification_channel_commands_desc">MDM serveri buyriqlar</string>
+    
+    <string name="notification_heartbeat_title">NasiyaGuard Faol</string>
+    <string name="notification_heartbeat_text">Qurilma holati monitoring qilinmoqda</string>
+    
+    <string name="notification_payment_reminder_title">To\'lov Eslatmasi</string>
+    <string name="notification_payment_reminder_text">To\'lov sanasi: %s. Iltimos, o\'z vaqtida to\'lang.</string>
+    
+    <string name="notification_locked_title">Qurilma Bloklangan</string>
+    <string name="notification_locked_text">To\'lov qilish uchun do\'kon bilan bog\'laning</string>
+    
+    <!-- Errors -->
+    <string name="error_invalid_code">Noto\'g\'ri ro\'yxatdan o\'tkazish kodi</string>
+    <string name="error_network">Tarmoq xatosi. Internetga ulaning.</string>
+    <string name="error_server">Server xatosi. Keyinroq urinib ko\'ring.</string>
+    <string name="error_imei_mismatch">IMEI mos kelmadi. Bu qurilma uchun kod emas.</string>
+    <string name="error_already_enrolled">Bu qurilma allaqachon ro\'yxatdan o\'tgan</string>
+    <string name="error_permission_denied">Ruxsat rad etildi</string>
+    <string name="error_device_admin_required">Qurilma administrator ruxsati talab qilinadi</string>
+    
+    <!-- Permissions -->
+    <string name="permission_location_rationale">NasiyaGuard joylashuvni kuzatish uchun lokatsiya ruxsati kerak (faqat nasiya muddati davomida).</string>
+    <string name="permission_location_denied">Lokatsiya ruxsati kerak. Sozlamalarda yoqing.</string>
+    
+    <!-- Device Admin -->
+    <string name="device_admin_description">NasiyaGuard nasiya to\'lovini ta\'minlash uchun qurilmani masofadan boshqaradi. Faollashtirish orqali:\n\n• To\'lov muddati o\'tganda qurilmani bloklash\n• To\'lov bajarilganda avtomatik ochish\n• Lokatsiyani kuzatish (faqat nasiya muddati)\n• O\'g\'irlangan qurilmani himoyalash\n\nMa\'lumotlaringiz xavfsiz va faqat to\'lov maqsadida ishlatiladi.</string>
+    <string name="device_admin_disable_warning">Diqqat: NasiyaGuard o\'chirish qurilmani bloklashi mumkin.</string>
+    
+    <!-- General -->
+    <string name="ok">OK</string>
+    <string name="cancel">Bekor qilish</string>
+    <string name="retry">Qayta urinish</string>
+    <string name="settings">Sozlamalar</string>
+    <string name="close">Yopish</string>
+</resources>

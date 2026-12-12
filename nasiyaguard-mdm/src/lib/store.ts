@@ -1,0 +1,1063 @@
+/**
+ * NasiyaGuard MDM — dual-mode data store
+ * Uses PostgreSQL (Prisma) when available; in development (or ENABLE_DEMO_FALLBACK=true)
+ * falls back to a local JSON demo store. In production without the flag, DB errors are thrown.
+ */
+
+import * as net from "net";
+import * as fs from "fs";
+import * as path from "path";
+import * as crypto from "crypto";
+import bcrypt from "bcryptjs";
+import { prisma } from "./prisma";
+import { syncToImeiRegistry } from "./registry-sync";
+import type { NewStoreInput } from "./new-store";
+
+// ─── Types ───────────────────────────────────────────────────────────────────
+
+export type DeviceStatus = "ACTIVE" | "LOCKED" | "WARNING" | "PAID_OFF";
+export type DevicePlatform = "ANDROID" | "IOS";
+export type PaymentStatus = "PAID" | "PENDING" | "OVERDUE";
+export type MdmCommandType = "LOCK" | "UNLOCK" | "SEND_REMINDER" | "GET_LOCATION";
+export type UserRole = "SUPER_ADMIN" | "STORE_ADMIN";
+
+export interface StoredStore {
+  id: string;
+  name: string;
+  ownerName: string;
+  phone: string;
+  city: string;
+  licenseCredits: number;
+  isVerified: boolean;
+  createdAt: string;
+}
+
+export interface StoredUser {
+  id: string;
+  email: string;
+  passwordHash: string;
+  role: UserRole;
+  storeId: string | null;
+  telegramChatId?: string | null;
+  telegramLinkToken?: string | null;
+  webUserId?: string | null;
+  createdAt: string;
+}
+
+export interface StoredDevice {
+  id: string;
+  imei: string;
+  imei2?: string | null;
+  /** false = last push to the IMEI registry failed; retryPendingSyncs() tries again. */
+  registrySynced?: boolean;
+  serialNumber: string;
+  model: string;
+  platform: DevicePlatform;
+  fcmToken: string | null;
+  enrollmentCode: string;
+  customerName: string;
+  customerPhone: string;
+  status: DeviceStatus;
+  totalDebt: number;
+  paidAmount: number;
+  lastSeen: string | null;
+  batteryPercent: number | null;
+  latitude: number | null;
+  longitude: number | null;
+  lockMessage: string | null;
+  storeId: string;
+  createdAt: string;
+}
+
+export interface StoredPaymentSchedule {
+  id: string;
+  deviceId: string;
+  dueDate: string;
+  amount: number;
+  status: PaymentStatus;
+  paidAt: string | null;
+  provider: string | null;
+  transactionId: string | null;
+}
+
+export interface StoredCommandLog {
+  id: string;
+  deviceId: string;
+  command: MdmCommandType;
+  issuedBy: string;
+  executedAt: string | null;
+  createdAt: string;
+}
+
+export interface StoredGatewayTx {
+  id: string;
+  provider: string;
+  deviceId: string;
+  amount: number;
+  state: 1 | 2 | -1 | -2;
+  reason: number | null;
+  createTime: string;
+  performTime: string | null;
+  cancelTime: string | null;
+}
+
+export interface LocalDemoDb {
+  stores: StoredStore[];
+  users: StoredUser[];
+  devices: StoredDevice[];
+  paymentSchedules: StoredPaymentSchedule[];
+  commandLogs: StoredCommandLog[];
+  gatewayTransactions?: StoredGatewayTx[];
+}
+
+// ─── PostgreSQL reachability probe ───────────────────────────────────────────
+
+let pgReachable: boolean | null = null;
+let pgLastCheck = 0;
+const PG_CACHE_MS = 15_000;
+const PG_PROBE_TIMEOUT_MS = 250;
+
+function isFallbackAllowed(): boolean {
+  if (process.env.ENABLE_DEMO_FALLBACK === "false") return false;
+  return process.env.ENABLE_DEMO_FALLBACK === "true" || process.env.NODE_ENV !== "production";
+}
+
+function dbHostPort(): { host: string; port: number } | null {
+  const url = process.env.DATABASE_URL;
+  if (!url) return null;
+  try {
+    const parsed = new URL(url);
+    return { host: parsed.hostname || "localhost", port: Number(parsed.port) || 5432 };
+  } catch {
+    return null;
+  }
+}
+
+function isPostgresReachable(): Promise<boolean> {
+  const now = Date.now();
+  if (pgReachable !== null && now - pgLastCheck < PG_CACHE_MS) {
+    return Promise.resolve(pgReachable);
+  }
+  const target = dbHostPort();
+  if (!target) {
+    pgReachable = false;
+    pgLastCheck = now;
+    return Promise.resolve(false);
+  }
+  return new Promise((resolve) => {
+    const sock = net.createConnection(target);
+    const done = (val: boolean) => {
+      pgReachable = val;
+      pgLastCheck = Date.now();
+      sock.removeAllListeners();
+      sock.destroy();
+      resolve(val);
+    };
+    sock.setTimeout(PG_PROBE_TIMEOUT_MS);
+    sock.once("connect", () => done(true));
+    sock.once("error", () => done(false));
+    sock.once("timeout", () => done(false));
+  });
+}
+
+// ─── Local demo DB helpers ────────────────────────────────────────────────────
+
+const DEMO_DB_PATH = path.join(process.cwd(), ".local-demo-db.json");
+
+async function readDemoDb(): Promise<LocalDemoDb> {
+  if (!fs.existsSync(DEMO_DB_PATH)) {
+    const { buildDemoSeed } = await import("./demo-seed");
+    const seed = await buildDemoSeed();
+    writeDemoDb(seed);
+    return seed;
+  }
+  return JSON.parse(fs.readFileSync(DEMO_DB_PATH, "utf8")) as LocalDemoDb;
+}
+
+export function writeDemoDb(db: LocalDemoDb): void {
+  fs.writeFileSync(DEMO_DB_PATH, JSON.stringify(db, null, 2), "utf8");
+}
+
+function nanoid(): string {
+  return crypto.randomBytes(10).toString("hex");
+}
+
+/** Unguessable code: it is the agent's only credential for /api/device/status. */
+export function newEnrollmentCode(): string {
+  return `ENC-${crypto.randomBytes(12).toString("base64url")}`;
+}
+
+// ─── withDb wrapper ───────────────────────────────────────────────────────────
+
+export async function withDb<T>(
+  prismaFn: () => Promise<T>,
+  demoFn: (db: LocalDemoDb) => T
+): Promise<T> {
+  const fallback = isFallbackAllowed();
+  if (!fallback || (await isPostgresReachable())) {
+    try {
+      return await prismaFn();
+    } catch (err) {
+      if (!fallback) throw err;
+      console.error("[store] Prisma failed, using demo DB:", err);
+    }
+  }
+  return demoFn(await readDemoDb());
+}
+
+// ─── Auth ─────────────────────────────────────────────────────────────────────
+
+export async function authenticateMdmUser(
+  emailInput: string,
+  password: string
+): Promise<{ user: StoredUser; store: StoredStore | null } | null> {
+  const email = emailInput.trim().toLowerCase();
+  const found = await withDb(
+    async () => {
+      const user = await prisma.user.findUnique({ where: { email }, include: { store: true } });
+      if (!user) return null;
+      return {
+        user: {
+          id: user.id,
+          email: user.email,
+          passwordHash: user.passwordHash,
+          role: user.role as UserRole,
+          storeId: user.storeId,
+          createdAt: user.createdAt.toISOString(),
+        },
+        store: user.store ? toStoredStore(user.store) : null,
+      };
+    },
+    (db) => {
+      const user = db.users.find((u) => u.email.toLowerCase() === email);
+      if (!user) return null;
+      const store = user.storeId ? (db.stores.find((s) => s.id === user.storeId) ?? null) : null;
+      return { user, store };
+    }
+  );
+  if (!found) return null;
+  const ok = await bcrypt.compare(password, found.user.passwordHash);
+  return ok ? found : null;
+}
+
+// ─── Store lookups ────────────────────────────────────────────────────────────
+
+export async function getStoreById(storeId: string): Promise<StoredStore | null> {
+  return withDb(
+    async () => {
+      const s = await prisma.store.findUnique({ where: { id: storeId } });
+      return s ? toStoredStore(s) : null;
+    },
+    (db) => db.stores.find((s) => s.id === storeId) ?? null
+  );
+}
+
+/** Push the device's current credit status to the public IMEI registry; remember failures for retry. */
+async function syncDevice(device: StoredDevice): Promise<void> {
+  const store = await getStoreById(device.storeId);
+  const result = await syncToImeiRegistry({
+    imei: device.imei,
+    imei2: device.imei2 ?? null,
+    serialNumber: device.serialNumber,
+    model: device.model,
+    status: device.status,
+    storeName: store?.name ?? "NasiyaGuard do'koni",
+    storePhone: store?.phone ?? "",
+    externalRef: device.id,
+  });
+  const synced = result !== "FAILED";
+  if (synced === (device.registrySynced ?? true)) return;
+  await withDb(
+    async () => {
+      await prisma.device.update({ where: { id: device.id }, data: { registrySynced: synced } });
+    },
+    (db) => {
+      const d = db.devices.find((x) => x.id === device.id);
+      if (d) {
+        d.registrySynced = synced;
+        writeDemoDb(db);
+      }
+    }
+  );
+}
+
+const RETRY_BATCH = 50;
+
+/** Re-pushes devices whose last registry sync failed. Called on a timer from instrumentation.ts. */
+export async function retryPendingSyncs(): Promise<number> {
+  const pending = await withDb(
+    async () =>
+      (await prisma.device.findMany({ where: { registrySynced: false }, take: RETRY_BATCH })).map(
+        toStoredDevice
+      ),
+    (db) => db.devices.filter((d) => d.registrySynced === false).slice(0, RETRY_BATCH)
+  );
+  for (const device of pending) await syncDevice(device);
+  return pending.length;
+}
+
+// ─── Device operations ────────────────────────────────────────────────────────
+
+export async function getStoreDevices(storeId: string): Promise<{
+  devices: StoredDevice[];
+  schedules: StoredPaymentSchedule[];
+  commands: StoredCommandLog[];
+}> {
+  return withDb(
+    async () => {
+      const devices = await prisma.device.findMany({
+        where: { storeId },
+        orderBy: { createdAt: "desc" },
+      });
+      const deviceIds = devices.map((d) => d.id);
+      const [schedules, commands] = await Promise.all([
+        prisma.paymentSchedule.findMany({
+          where: { deviceId: { in: deviceIds } },
+          orderBy: { dueDate: "asc" },
+        }),
+        prisma.commandLog.findMany({
+          where: { deviceId: { in: deviceIds } },
+          orderBy: { createdAt: "desc" },
+          take: 50,
+        }),
+      ]);
+      return {
+        devices: devices.map(toStoredDevice),
+        schedules: schedules.map(toStoredSchedule),
+        commands: commands.map(toStoredCommand),
+      };
+    },
+    (db) => {
+      const devices = db.devices.filter((d) => d.storeId === storeId);
+      const deviceIds = new Set(devices.map((d) => d.id));
+      return {
+        devices,
+        schedules: db.paymentSchedules.filter((s) => deviceIds.has(s.deviceId)),
+        // Newest first, matching the Prisma path.
+        commands: db.commandLogs
+          .filter((c) => deviceIds.has(c.deviceId))
+          .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+      };
+    }
+  );
+}
+
+export async function findDeviceById(id: string): Promise<StoredDevice | null> {
+  return withDb(
+    async () => {
+      const d = await prisma.device.findUnique({ where: { id } });
+      return d ? toStoredDevice(d) : null;
+    },
+    (db) => db.devices.find((d) => d.id === id) ?? null
+  );
+}
+
+export async function findDeviceByImei(imei: string): Promise<StoredDevice | null> {
+  return withDb(
+    async () => {
+      const d = await prisma.device.findUnique({ where: { imei } });
+      return d ? toStoredDevice(d) : null;
+    },
+    (db) => db.devices.find((d) => d.imei === imei) ?? null
+  );
+}
+
+export async function findDeviceByEnrollmentCode(code: string): Promise<StoredDevice | null> {
+  return withDb(
+    async () => {
+      const d = await prisma.device.findUnique({ where: { enrollmentCode: code } });
+      return d ? toStoredDevice(d) : null;
+    },
+    (db) => db.devices.find((d) => d.enrollmentCode === code) ?? null
+  );
+}
+
+/** Store admin registers a device sold on installment. Returns null if the IMEI already exists. */
+export async function enrollDevice(data: {
+  imei: string;
+  imei2?: string | null;
+  serialNumber: string;
+  model: string;
+  platform: DevicePlatform;
+  customerName: string;
+  customerPhone: string;
+  totalDebt: number;
+  storeId: string;
+}): Promise<StoredDevice | null> {
+  if (await findDeviceByImei(data.imei)) return null;
+  const enrollmentCode = newEnrollmentCode();
+  const device = await withDb(
+    async () => {
+      const d = await prisma.device.create({
+        data: { ...data, enrollmentCode, status: "ACTIVE", paidAmount: 0 },
+      });
+      return toStoredDevice(d);
+    },
+    (db) => {
+      const d: StoredDevice = {
+        id: nanoid(),
+        ...data,
+        fcmToken: null,
+        enrollmentCode,
+        status: "ACTIVE",
+        paidAmount: 0,
+        lastSeen: null,
+        batteryPercent: null,
+        latitude: null,
+        longitude: null,
+        lockMessage: null,
+        createdAt: new Date().toISOString(),
+      };
+      db.devices.push(d);
+      writeDemoDb(db);
+      return d;
+    }
+  );
+  await syncDevice(device);
+  return device;
+}
+
+/** Agent on the phone binds itself to a store-created device using its enrollment code. */
+export async function bindAgentToDevice(data: {
+  enrollmentCode: string;
+  imei: string;
+  fcmToken: string | null;
+}): Promise<StoredDevice | "NOT_FOUND" | "IMEI_MISMATCH"> {
+  const device = await findDeviceByEnrollmentCode(data.enrollmentCode);
+  if (!device) return "NOT_FOUND";
+  if (device.imei !== data.imei) return "IMEI_MISMATCH";
+  return withDb(
+    async () =>
+      toStoredDevice(
+        await prisma.device.update({
+          where: { id: device.id },
+          data: { fcmToken: data.fcmToken, lastSeen: new Date() },
+        })
+      ),
+    (db) => {
+      const idx = db.devices.findIndex((d) => d.id === device.id);
+      db.devices[idx] = {
+        ...db.devices[idx],
+        fcmToken: data.fcmToken,
+        lastSeen: new Date().toISOString(),
+      };
+      writeDemoDb(db);
+      return db.devices[idx];
+    }
+  );
+}
+
+export async function updateDeviceHeartbeat(data: {
+  enrollmentCode: string;
+  batteryPercent: number;
+  latitude?: number;
+  longitude?: number;
+}): Promise<StoredDevice | null> {
+  return withDb(
+    async () => {
+      const existing = await prisma.device.findUnique({
+        where: { enrollmentCode: data.enrollmentCode },
+      });
+      if (!existing) return null;
+      const d = await prisma.device.update({
+        where: { id: existing.id },
+        data: {
+          lastSeen: new Date(),
+          batteryPercent: data.batteryPercent,
+          latitude: data.latitude,
+          longitude: data.longitude,
+        },
+      });
+      return toStoredDevice(d);
+    },
+    (db) => {
+      const idx = db.devices.findIndex((d) => d.enrollmentCode === data.enrollmentCode);
+      if (idx === -1) return null;
+      db.devices[idx] = {
+        ...db.devices[idx],
+        lastSeen: new Date().toISOString(),
+        batteryPercent: data.batteryPercent,
+        latitude: data.latitude ?? db.devices[idx].latitude,
+        longitude: data.longitude ?? db.devices[idx].longitude,
+      };
+      writeDemoDb(db);
+      return db.devices[idx];
+    }
+  );
+}
+
+// ─── Command operations ───────────────────────────────────────────────────────
+
+function statusAfterCommand(
+  device: Pick<StoredDevice, "status" | "paidAmount" | "totalDebt">,
+  command: MdmCommandType
+): DeviceStatus {
+  if (command === "LOCK") return "LOCKED";
+  if (command === "UNLOCK") return device.paidAmount >= device.totalDebt ? "PAID_OFF" : "ACTIVE";
+  return device.status;
+}
+
+export async function issueCommand(data: {
+  deviceId: string;
+  command: MdmCommandType;
+  issuedBy: string;
+  lockMessage?: string;
+}): Promise<StoredCommandLog | null> {
+  const device = await findDeviceById(data.deviceId);
+  if (!device) return null;
+  const status = statusAfterCommand(device, data.command);
+  const lockMessage = data.command === "LOCK" ? (data.lockMessage ?? null) : null;
+  const statusChanges = data.command === "LOCK" || data.command === "UNLOCK";
+
+  const log = await withDb(
+    async () => {
+      const [, created] = await prisma.$transaction([
+        prisma.device.update({
+          where: { id: device.id },
+          data: statusChanges ? { status, lockMessage } : {},
+        }),
+        prisma.commandLog.create({
+          data: { deviceId: device.id, command: data.command, issuedBy: data.issuedBy },
+        }),
+      ]);
+      return toStoredCommand(created);
+    },
+    (db) => {
+      const idx = db.devices.findIndex((d) => d.id === device.id);
+      if (statusChanges) db.devices[idx] = { ...db.devices[idx], status, lockMessage };
+      const created: StoredCommandLog = {
+        id: nanoid(),
+        deviceId: device.id,
+        command: data.command,
+        issuedBy: data.issuedBy,
+        executedAt: null,
+        createdAt: new Date().toISOString(),
+      };
+      db.commandLogs.push(created);
+      writeDemoDb(db);
+      return created;
+    }
+  );
+
+  if (statusChanges && status !== device.status) {
+    await syncDevice({ ...device, status });
+  }
+  return log;
+}
+
+export async function getPendingCommands(deviceId: string): Promise<StoredCommandLog[]> {
+  return withDb(
+    async () => {
+      const logs = await prisma.commandLog.findMany({
+        where: { deviceId, executedAt: null },
+        orderBy: { createdAt: "asc" },
+      });
+      return logs.map(toStoredCommand);
+    },
+    (db) => db.commandLogs.filter((c) => c.deviceId === deviceId && !c.executedAt)
+  );
+}
+
+/** Agent acknowledges a command. Scoped to the device so one agent cannot ack another's commands. */
+export async function markCommandExecuted(commandId: string, deviceId: string): Promise<boolean> {
+  return withDb(
+    async () => {
+      const res = await prisma.commandLog.updateMany({
+        where: { id: commandId, deviceId, executedAt: null },
+        data: { executedAt: new Date() },
+      });
+      return res.count > 0;
+    },
+    (db) => {
+      const idx = db.commandLogs.findIndex(
+        (c) => c.id === commandId && c.deviceId === deviceId && !c.executedAt
+      );
+      if (idx === -1) return false;
+      db.commandLogs[idx] = { ...db.commandLogs[idx], executedAt: new Date().toISOString() };
+      writeDemoDb(db);
+      return true;
+    }
+  );
+}
+
+// ─── Payment operations ───────────────────────────────────────────────────────
+
+export type PaymentResult = {
+  outcome: "APPLIED" | "DUPLICATE" | "DEVICE_NOT_FOUND";
+  device: StoredDevice | null;
+};
+
+/**
+ * Records a gateway payment exactly once per transactionId: marks the earliest open
+ * schedule as paid (or records an unscheduled payment) and flips the device to
+ * PAID_OFF when the debt is fully covered.
+ */
+export async function markPaymentPaid(data: {
+  transactionId: string;
+  deviceId: string;
+  amount: number;
+  provider: string;
+}): Promise<PaymentResult> {
+  const result = await withDb<PaymentResult>(
+    async () =>
+      prisma.$transaction(async (tx) => {
+        const device = await tx.device.findUnique({ where: { id: data.deviceId } });
+        if (!device) return { outcome: "DEVICE_NOT_FOUND", device: null };
+        const dup = await tx.paymentSchedule.findUnique({
+          where: { transactionId: data.transactionId },
+        });
+        if (dup) return { outcome: "DUPLICATE", device: toStoredDevice(device) };
+
+        const paid = {
+          status: "PAID" as const,
+          paidAt: new Date(),
+          provider: data.provider,
+          transactionId: data.transactionId,
+        };
+        const schedule = await tx.paymentSchedule.findFirst({
+          where: { deviceId: device.id, status: { in: ["PENDING", "OVERDUE"] } },
+          orderBy: { dueDate: "asc" },
+        });
+        if (schedule) {
+          await tx.paymentSchedule.update({ where: { id: schedule.id }, data: paid });
+        } else {
+          await tx.paymentSchedule.create({
+            data: { deviceId: device.id, dueDate: new Date(), amount: data.amount, ...paid },
+          });
+        }
+        const paidAmount = device.paidAmount + data.amount;
+        const updated = await tx.device.update({
+          where: { id: device.id },
+          data: {
+            paidAmount,
+            ...(paidAmount >= device.totalDebt ? { status: "PAID_OFF", lockMessage: null } : {}),
+          },
+        });
+        return { outcome: "APPLIED", device: toStoredDevice(updated) };
+      }),
+    (db) => {
+      const di = db.devices.findIndex((d) => d.id === data.deviceId);
+      if (di === -1) return { outcome: "DEVICE_NOT_FOUND", device: null };
+      if (db.paymentSchedules.some((s) => s.transactionId === data.transactionId)) {
+        return { outcome: "DUPLICATE", device: db.devices[di] };
+      }
+      const paid = {
+        status: "PAID" as const,
+        paidAt: new Date().toISOString(),
+        provider: data.provider,
+        transactionId: data.transactionId,
+      };
+      const open = db.paymentSchedules
+        .filter((s) => s.deviceId === data.deviceId && s.status !== "PAID")
+        .sort((a, b) => a.dueDate.localeCompare(b.dueDate))[0];
+      if (open) {
+        const si = db.paymentSchedules.findIndex((s) => s.id === open.id);
+        db.paymentSchedules[si] = { ...open, ...paid };
+      } else {
+        db.paymentSchedules.push({
+          id: nanoid(),
+          deviceId: data.deviceId,
+          dueDate: paid.paidAt,
+          amount: data.amount,
+          ...paid,
+        });
+      }
+      const device = db.devices[di];
+      const paidAmount = device.paidAmount + data.amount;
+      db.devices[di] = {
+        ...device,
+        paidAmount,
+        ...(paidAmount >= device.totalDebt ? { status: "PAID_OFF" as const, lockMessage: null } : {}),
+      };
+      writeDemoDb(db);
+      return { outcome: "APPLIED", device: db.devices[di] };
+    }
+  );
+
+  if (result.outcome === "APPLIED" && result.device?.status === "PAID_OFF") {
+    await syncDevice(result.device);
+  }
+  return result;
+}
+
+export type ManualScheduleResult =
+  | { outcome: "NOT_FOUND" }
+  | { outcome: "GATEWAY_PAID" }
+  | {
+      outcome: "UPDATED";
+      schedule: StoredPaymentSchedule;
+      /** Device after the change; status is PAID_OFF once the debt is covered, ACTIVE if a revert reopened it. */
+      device: StoredDevice;
+      previousDeviceStatus: DeviceStatus;
+    };
+
+/** Device status after a manual change moves paidAmount (lock state is left to UNLOCK). */
+function statusAfterManualPayment(device: Pick<StoredDevice, "status" | "totalDebt">, paidAmount: number): DeviceStatus {
+  if (paidAmount >= device.totalDebt) return "PAID_OFF";
+  return device.status === "PAID_OFF" ? "ACTIVE" : device.status;
+}
+
+/**
+ * Store marks a schedule entry PAID / PENDING / OVERDUE by hand (cash at the counter).
+ * Keeps paidAmount in step with the entry in one transaction, so the debt shown and the
+ * PAID_OFF switch match the schedule. Gateway payments (Click/Payme) cannot be reverted here:
+ * their money is accounted for by the gateway.
+ */
+export async function setScheduleStatusManually(data: {
+  deviceId: string;
+  scheduleId: string;
+  status: PaymentStatus;
+}): Promise<ManualScheduleResult> {
+  const paidAmountDelta = (from: PaymentStatus, to: PaymentStatus, amount: number) =>
+    (to === "PAID" ? amount : 0) - (from === "PAID" ? amount : 0);
+  const isGatewayPaid = (s: { status: string; provider: string | null }) =>
+    s.status === "PAID" && s.provider !== null && s.provider !== "MANUAL";
+
+  const result = await withDb<ManualScheduleResult>(
+    async () =>
+      prisma.$transaction(async (tx) => {
+        const existing = await tx.paymentSchedule.findUnique({ where: { id: data.scheduleId } });
+        const device = await tx.device.findUnique({ where: { id: data.deviceId } });
+        if (!existing || !device || existing.deviceId !== device.id) return { outcome: "NOT_FOUND" as const };
+        if (isGatewayPaid(existing) && data.status !== "PAID") return { outcome: "GATEWAY_PAID" as const };
+
+        const toPaid = data.status === "PAID";
+        const row = await tx.paymentSchedule.update({
+          where: { id: existing.id },
+          data: {
+            status: data.status,
+            paidAt: toPaid ? (existing.paidAt ?? new Date()) : null,
+            provider: toPaid ? (existing.provider ?? "MANUAL") : null,
+          },
+        });
+        const paidAmount = Math.max(
+          0,
+          device.paidAmount + paidAmountDelta(existing.status as PaymentStatus, data.status, existing.amount)
+        );
+        const status = statusAfterManualPayment(toStoredDevice(device), paidAmount);
+        const updated = await tx.device.update({
+          where: { id: device.id },
+          data: { paidAmount, status, ...(status === "PAID_OFF" ? { lockMessage: null } : {}) },
+        });
+        return {
+          outcome: "UPDATED" as const,
+          schedule: {
+            id: row.id,
+            deviceId: row.deviceId,
+            dueDate: row.dueDate.toISOString(),
+            amount: row.amount,
+            status: row.status as PaymentStatus,
+            paidAt: row.paidAt ? row.paidAt.toISOString() : null,
+            provider: row.provider,
+            transactionId: row.transactionId,
+          },
+          device: toStoredDevice(updated),
+          previousDeviceStatus: device.status as DeviceStatus,
+        };
+      }),
+    (db) => {
+      const si = db.paymentSchedules.findIndex((s) => s.id === data.scheduleId && s.deviceId === data.deviceId);
+      const di = db.devices.findIndex((d) => d.id === data.deviceId);
+      if (si === -1 || di === -1) return { outcome: "NOT_FOUND" };
+      const existing = db.paymentSchedules[si];
+      if (isGatewayPaid(existing) && data.status !== "PAID") return { outcome: "GATEWAY_PAID" };
+
+      const toPaid = data.status === "PAID";
+      const schedule: StoredPaymentSchedule = {
+        ...existing,
+        status: data.status,
+        paidAt: toPaid ? (existing.paidAt ?? new Date().toISOString()) : null,
+        provider: toPaid ? (existing.provider ?? "MANUAL") : null,
+      };
+      const device = db.devices[di];
+      const paidAmount = Math.max(0, device.paidAmount + paidAmountDelta(existing.status, data.status, existing.amount));
+      const status = statusAfterManualPayment(device, paidAmount);
+      const updated: StoredDevice = {
+        ...device,
+        paidAmount,
+        status,
+        ...(status === "PAID_OFF" ? { lockMessage: null } : {}),
+      };
+      db.paymentSchedules[si] = schedule;
+      db.devices[di] = updated;
+      writeDemoDb(db);
+      return { outcome: "UPDATED", schedule, device: updated, previousDeviceStatus: device.status };
+    }
+  );
+
+  if (result.outcome === "UPDATED" && result.device.status !== result.previousDeviceStatus) {
+    await syncDevice(result.device);
+  }
+  return result;
+}
+
+// ─── Gateway transactions (Payme) ─────────────────────────────────────────────
+
+function toStoredGatewayTx(t: {
+  id: string;
+  provider: string;
+  deviceId: string;
+  amount: number;
+  state: number;
+  reason: number | null;
+  createTime: Date;
+  performTime: Date | null;
+  cancelTime: Date | null;
+}): StoredGatewayTx {
+  return {
+    ...t,
+    state: t.state as StoredGatewayTx["state"],
+    createTime: t.createTime.toISOString(),
+    performTime: t.performTime?.toISOString() ?? null,
+    cancelTime: t.cancelTime?.toISOString() ?? null,
+  };
+}
+
+export async function getGatewayTx(id: string): Promise<StoredGatewayTx | null> {
+  return withDb(
+    async () => {
+      const t = await prisma.gatewayTransaction.findUnique({ where: { id } });
+      return t ? toStoredGatewayTx(t) : null;
+    },
+    (db) => (db.gatewayTransactions ?? []).find((t) => t.id === id) ?? null
+  );
+}
+
+export async function saveGatewayTx(tx: StoredGatewayTx): Promise<StoredGatewayTx> {
+  const row = {
+    ...tx,
+    createTime: new Date(tx.createTime),
+    performTime: tx.performTime ? new Date(tx.performTime) : null,
+    cancelTime: tx.cancelTime ? new Date(tx.cancelTime) : null,
+  };
+  return withDb(
+    async () =>
+      toStoredGatewayTx(
+        await prisma.gatewayTransaction.upsert({ where: { id: tx.id }, create: row, update: row })
+      ),
+    (db) => {
+      const list = (db.gatewayTransactions ?? []).filter((t) => t.id !== tx.id);
+      db.gatewayTransactions = [...list, tx];
+      writeDemoDb(db);
+      return tx;
+    }
+  );
+}
+
+// ─── Super Admin operations ───────────────────────────────────────────────────
+
+export async function getAdminOverview(): Promise<{
+  totalStores: number;
+  verifiedStores: number;
+  totalDevices: number;
+  lockedDevices: number;
+  activeDevices: number;
+  stores: StoredStore[];
+}> {
+  return withDb(
+    async () => {
+      const [stores, totalDevices, lockedDevices, activeDevices] = await Promise.all([
+        prisma.store.findMany({ orderBy: { createdAt: "desc" } }),
+        prisma.device.count(),
+        prisma.device.count({ where: { status: "LOCKED" } }),
+        prisma.device.count({ where: { status: "ACTIVE" } }),
+      ]);
+      return {
+        totalStores: stores.length,
+        verifiedStores: stores.filter((s) => s.isVerified).length,
+        totalDevices,
+        lockedDevices,
+        activeDevices,
+        stores: stores.map(toStoredStore),
+      };
+    },
+    (db) => ({
+      totalStores: db.stores.length,
+      verifiedStores: db.stores.filter((s) => s.isVerified).length,
+      totalDevices: db.devices.length,
+      lockedDevices: db.devices.filter((d) => d.status === "LOCKED").length,
+      activeDevices: db.devices.filter((d) => d.status === "ACTIVE").length,
+      stores: db.stores,
+    })
+  );
+}
+
+export async function updateStore(
+  storeId: string,
+  patch: { licenseCredits?: number; isVerified?: boolean }
+): Promise<StoredStore | null> {
+  return withDb(
+    async () => {
+      const exists = await prisma.store.findUnique({ where: { id: storeId } });
+      if (!exists) return null;
+      return toStoredStore(await prisma.store.update({ where: { id: storeId }, data: patch }));
+    },
+    (db) => {
+      const idx = db.stores.findIndex((s) => s.id === storeId);
+      if (idx === -1) return null;
+      db.stores[idx] = { ...db.stores[idx], ...patch };
+      writeDemoDb(db);
+      return db.stores[idx];
+    }
+  );
+}
+
+export type CreateStoreResult =
+  | { ok: true; store: StoredStore; email: string; userId: string }
+  | { ok: false; code: "EMAIL_TAKEN" };
+
+/**
+ * Creates a store and its STORE_ADMIN login in one step; the email must be unused.
+ * Stores the super admin adds are verified at once; self-registered ones wait for verification.
+ */
+export async function createStoreWithAdmin(
+  input: NewStoreInput,
+  { isVerified = true }: { isVerified?: boolean } = {}
+): Promise<CreateStoreResult> {
+  const passwordHash = await bcrypt.hash(input.password, 10);
+  const storeData = {
+    name: input.name,
+    ownerName: input.ownerName,
+    phone: input.phone,
+    city: input.city,
+    licenseCredits: input.licenseCredits,
+    isVerified,
+  };
+  return withDb<CreateStoreResult>(
+    async () => {
+      if (await prisma.user.findUnique({ where: { email: input.email } })) return { ok: false, code: "EMAIL_TAKEN" };
+      try {
+        const { store, userId } = await prisma.$transaction(async (tx) => {
+          const s = await tx.store.create({ data: storeData });
+          const u = await tx.user.create({ data: { email: input.email, passwordHash, role: "STORE_ADMIN", storeId: s.id } });
+          return { store: s, userId: u.id };
+        });
+        return { ok: true, store: toStoredStore(store), email: input.email, userId };
+      } catch (err) {
+        // Two admins submitting the same email at once: the unique index catches the second one.
+        if ((err as { code?: string }).code === "P2002") return { ok: false, code: "EMAIL_TAKEN" };
+        throw err;
+      }
+    },
+    (db) => {
+      if (db.users.some((u) => u.email.toLowerCase() === input.email)) return { ok: false, code: "EMAIL_TAKEN" };
+      const now = new Date().toISOString();
+      const store: StoredStore = { id: nanoid(), ...storeData, createdAt: now };
+      const user: StoredUser = { id: nanoid(), email: input.email, passwordHash, role: "STORE_ADMIN", storeId: store.id, createdAt: now };
+      writeDemoDb({ ...db, stores: [store, ...db.stores], users: [...db.users, user] });
+      return { ok: true, store, email: input.email, userId: user.id };
+    }
+  );
+}
+
+// ─── Type converters (Prisma → Stored) ───────────────────────────────────────
+
+function toStoredStore(s: {
+  id: string;
+  name: string;
+  ownerName: string;
+  phone: string;
+  city: string;
+  licenseCredits: number;
+  isVerified: boolean;
+  createdAt: Date;
+}): StoredStore {
+  return {
+    id: s.id,
+    name: s.name,
+    ownerName: s.ownerName,
+    phone: s.phone,
+    city: s.city,
+    licenseCredits: s.licenseCredits,
+    isVerified: s.isVerified,
+    createdAt: s.createdAt.toISOString(),
+  };
+}
+
+function toStoredDevice(d: {
+  id: string;
+  imei: string;
+  serialNumber: string;
+  model: string;
+  platform: string;
+  fcmToken: string | null;
+  enrollmentCode: string;
+  customerName: string;
+  customerPhone: string;
+  status: string;
+  totalDebt: number;
+  paidAmount: number;
+  lastSeen: Date | null;
+  batteryPercent: number | null;
+  latitude: number | null;
+  longitude: number | null;
+  lockMessage: string | null;
+  imei2?: string | null;
+  registrySynced?: boolean;
+  storeId: string;
+  createdAt: Date;
+}): StoredDevice {
+  return {
+    id: d.id,
+    imei: d.imei,
+    imei2: d.imei2 ?? null,
+    registrySynced: d.registrySynced ?? true,
+    serialNumber: d.serialNumber,
+    model: d.model,
+    platform: d.platform as DevicePlatform,
+    fcmToken: d.fcmToken,
+    enrollmentCode: d.enrollmentCode,
+    customerName: d.customerName,
+    customerPhone: d.customerPhone,
+    status: d.status as DeviceStatus,
+    totalDebt: d.totalDebt,
+    paidAmount: d.paidAmount,
+    lastSeen: d.lastSeen ? d.lastSeen.toISOString() : null,
+    batteryPercent: d.batteryPercent,
+    latitude: d.latitude,
+    longitude: d.longitude,
+    lockMessage: d.lockMessage,
+    storeId: d.storeId,
+    createdAt: d.createdAt.toISOString(),
+  };
+}
+
+function toStoredSchedule(s: {
+  id: string;
+  deviceId: string;
+  dueDate: Date;
+  amount: number;
+  status: string;
+  paidAt: Date | null;
+  provider: string | null;
+  transactionId: string | null;
+}): StoredPaymentSchedule {
+  return {
+    id: s.id,
+    deviceId: s.deviceId,
+    dueDate: s.dueDate.toISOString(),
+    amount: s.amount,
+    status: s.status as PaymentStatus,
+    paidAt: s.paidAt ? s.paidAt.toISOString() : null,
+    provider: s.provider,
+    transactionId: s.transactionId,
+  };
+}
+
+function toStoredCommand(c: {
+  id: string;
+  deviceId: string;
+  command: string;
+  issuedBy: string;
+  executedAt: Date | null;
+  createdAt: Date;
+}): StoredCommandLog {
+  return {
+    id: c.id,
+    deviceId: c.deviceId,
+    command: c.command as MdmCommandType,
+    issuedBy: c.issuedBy,
+    executedAt: c.executedAt ? c.executedAt.toISOString() : null,
+    createdAt: c.createdAt.toISOString(),
+  };
+}

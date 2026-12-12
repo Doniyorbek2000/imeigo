@@ -1,0 +1,153 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// Field names mirror the Stored* types in src/lib/store.ts (the API/UI contract).
+
+enum UserRole {
+  STORE_ADMIN
+  SUPER_ADMIN
+}
+
+enum DevicePlatform {
+  ANDROID
+  IOS
+}
+
+enum DeviceStatus {
+  ACTIVE
+  WARNING
+  LOCKED
+  PAID_OFF
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  OVERDUE
+}
+
+enum MdmCommandType {
+  LOCK
+  UNLOCK
+  SEND_REMINDER
+  GET_LOCATION
+}
+
+model Store {
+  id             String   @id @default(cuid())
+  name           String
+  ownerName      String
+  phone          String
+  city           String   @default("Toshkent")
+  licenseCredits Int      @default(10)
+  isVerified     Boolean  @default(false)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  users   User[]
+  devices Device[]
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  role         UserRole @default(STORE_ADMIN)
+  storeId      String?
+  store        Store?   @relation(fields: [storeId], references: [id], onDelete: SetNull)
+  // Telegram bot management (the bot lives in the IMEI web app and calls /api/bot); indexed, not unique, for a safe db push.
+  telegramChatId    String?
+  telegramLinkToken String?
+  // Single store account: the IMEI web partner (User.id there) this MDM login belongs to; set by /api/auth/sso.
+  webUserId    String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([telegramChatId])
+  @@index([telegramLinkToken])
+  @@index([webUserId])
+}
+
+model Device {
+  id             String         @id @default(cuid())
+  imei           String         @unique
+  imei2          String? // second SIM slot; the registry must find the phone by either IMEI
+  serialNumber   String
+  model          String
+  platform       DevicePlatform @default(ANDROID)
+  fcmToken       String?
+  enrollmentCode String         @unique
+  customerName   String
+  customerPhone  String
+  status         DeviceStatus   @default(ACTIVE)
+  totalDebt      Int
+  paidAmount     Int            @default(0)
+  lastSeen       DateTime?
+  batteryPercent Int?
+  latitude       Float?
+  longitude      Float?
+  lockMessage    String?
+  registrySynced Boolean        @default(true) // false = last push to the IMEI registry failed; retried in the background
+  storeId        String
+  store          Store          @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  paymentSchedules PaymentSchedule[]
+  commandLogs      CommandLog[]
+
+  @@index([storeId])
+  @@index([status])
+  @@index([registrySynced])
+}
+
+model PaymentSchedule {
+  id            String        @id @default(cuid())
+  deviceId      String
+  device        Device        @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+  dueDate       DateTime
+  amount        Int
+  status        PaymentStatus @default(PENDING)
+  paidAt        DateTime?
+  provider      String?
+  // Unique so a re-delivered gateway webhook cannot be counted twice.
+  transactionId String?       @unique
+  createdAt     DateTime      @default(now())
+
+  @@index([deviceId])
+  @@index([status])
+}
+
+// Payme JSON-RPC needs the transaction between CreateTransaction and PerformTransaction.
+model GatewayTransaction {
+  id          String    @id // "PAYME:<payme id>"
+  provider    String
+  deviceId    String
+  amount      Int // UZS
+  state       Int // 1 created, 2 performed, -1 cancelled, -2 cancelled after perform
+  reason      Int?
+  createTime  DateTime  @default(now())
+  performTime DateTime?
+  cancelTime  DateTime?
+
+  @@index([deviceId])
+}
+
+model CommandLog {
+  id         String         @id @default(cuid())
+  deviceId   String
+  device     Device         @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+  command    MdmCommandType
+  issuedBy   String
+  executedAt DateTime?
+  createdAt  DateTime       @default(now())
+
+  @@index([deviceId])
+  @@index([createdAt])
+}

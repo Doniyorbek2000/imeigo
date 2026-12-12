@@ -1,0 +1,72 @@
+import { DICTIONARIES, DEFAULT_LOCALE } from "./i18n";
+
+/** Canonical origin for metadata, sitemap and JSON-LD. */
+export const SITE_URL = (process.env.NEXT_PUBLIC_APP_URL || "https://imei.temdon.uz").replace(/\/$/, "");
+export const SITE_NAME = "IMEGO";
+
+const uz = DICTIONARIES[DEFAULT_LOCALE];
+
+/** Embeds structured data. `<` is escaped so a string in the data can never close the script tag. */
+export function JsonLd({ data }: { data: object }) {
+  return (
+    <script
+      type="application/ld+json"
+      dangerouslySetInnerHTML={{ __html: JSON.stringify(data).replace(/</g, "\\u003c") }}
+    />
+  );
+}
+
+export function homeJsonLd(): object {
+  const org = { "@id": `${SITE_URL}/#organization` };
+  return {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "Organization",
+        ...org,
+        name: SITE_NAME,
+        url: SITE_URL,
+        logo: `${SITE_URL}/icon.svg`,
+        areaServed: { "@type": "Country", name: "Uzbekistan" },
+      },
+      {
+        "@type": "WebSite",
+        "@id": `${SITE_URL}/#website`,
+        name: SITE_NAME,
+        url: SITE_URL,
+        inLanguage: ["uz", "ru", "en"],
+        publisher: org,
+        potentialAction: {
+          "@type": "SearchAction",
+          target: { "@type": "EntryPoint", urlTemplate: `${SITE_URL}/?imei={imei}` },
+          "query-input": "required name=imei",
+        },
+      },
+      {
+        "@type": "WebApplication",
+        "@id": `${SITE_URL}/#app`,
+        name: SITE_NAME,
+        url: SITE_URL,
+        description: uz.hero.subtitle,
+        applicationCategory: "UtilitiesApplication",
+        operatingSystem: "Any",
+        browserRequirements: "Requires JavaScript",
+        inLanguage: ["uz", "ru", "en"],
+        isAccessibleForFree: true,
+        offers: { "@type": "Offer", price: "0", priceCurrency: "UZS" },
+        featureList: uz.home.features.map((f) => f.title),
+        provider: org,
+      },
+      {
+        "@type": "FAQPage",
+        "@id": `${SITE_URL}/#faq`,
+        inLanguage: "uz",
+        mainEntity: uz.home.faq.map(({ q, a }) => ({
+          "@type": "Question",
+          name: q,
+          acceptedAnswer: { "@type": "Answer", text: a },
+        })),
+      },
+    ],
+  };
+}

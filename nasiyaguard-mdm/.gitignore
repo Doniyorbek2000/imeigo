@@ -1,0 +1,8 @@
+/node_modules
+/.next
+/out
+.env
+.local-demo-db.json
+/android-agent/build
+/android-agent/app/build
+/android-agent/.gradle

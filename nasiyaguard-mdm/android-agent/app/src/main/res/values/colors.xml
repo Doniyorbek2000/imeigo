@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Material 3 Dynamic Color Scheme (Uzbekistan brand colors - Blue/Green) -->
+    <color name="md_theme_primary">#006C4C</color>
+    <color name="md_theme_onPrimary">#FFFFFF</color>
+    <color name="md_theme_primaryContainer">#89F8C7</color>
+    <color name="md_theme_onPrimaryContainer">#002114</color>
+    
+    <color name="md_theme_secondary">#4D6357</color>
+    <color name="md_theme_onSecondary">#FFFFFF</color>
+    <color name="md_theme_secondaryContainer">#CFE9D9</color>
+    <color name="md_theme_onSecondaryContainer">#092016</color>
+    
+    <color name="md_theme_tertiary">#3D6373</color>
+    <color name="md_theme_onTertiary">#FFFFFF</color>
+    <color name="md_theme_tertiaryContainer">#C1E8FB</color>
+    <color name="md_theme_onTertiaryContainer">#001F29</color>
+    
+    <color name="md_theme_error">#BA1A1A</color>
+    <color name="md_theme_errorContainer">#FFDAD6</color>
+    <color name="md_theme_onError">#FFFFFF</color>
+    <color name="md_theme_onErrorContainer">#410002</color>
+    
+    <color name="md_theme_background">#FBFDF8</color>
+    <color name="md_theme_onBackground">#191C1A</color>
+    <color name="md_theme_surface">#FBFDF8</color>
+    <color name="md_theme_onSurface">#191C1A</color>
+    <color name="md_theme_surfaceVariant">#DBE5DD</color>
+    <color name="md_theme_onSurfaceVariant">#404943</color>
+    <color name="md_theme_outline">#707973</color>
+    <color name="md_theme_outlineVariant">#BFC9C2</color>
+    
+    <!-- Lock Screen Colors -->
+    <color name="lock_background">#D32F2F</color>
+    <color name="lock_primary">#FFFFFF</color>
+    <color name="lock_onPrimary">#D32F2F</color>
+    <color name="lock_text">#FFFFFF</color>
+    <color name="lock_button_bg">#FFFFFF</color>
+    <color name="lock_button_text">#D32F2F</color>
+    
+    <!-- Status Colors -->
+    <color name="status_active">#4CAF50</color>
+    <color name="status_warning">#FF9800</color>
+    <color name="status_locked">#F44336</color>
+    <color name="status_paid_off">#2196F3</color>
+</resources>

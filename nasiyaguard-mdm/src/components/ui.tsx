@@ -1,0 +1,312 @@
+"use client";
+
+import { useEffect, useId, useRef, useState } from "react";
+import Link from "next/link";
+import { AlertCircle, CheckCircle2, Loader2, LogOut, ShieldCheck, X, type LucideIcon } from "lucide-react";
+import { BASE_PATH } from "@/lib/base-path";
+
+export type SessionUser = { userId: string; email: string; role: string; storeId: string | null };
+export type Notice = { tone: "ok" | "error"; text: string } | null;
+
+/** Reads `{ error }` from a failed JSON response, falling back to the HTTP status. */
+export async function errorText(res: Response): Promise<string> {
+  const d = (await res.json().catch(() => ({}))) as { error?: string };
+  return d.error ?? `Xatolik yuz berdi (HTTP ${res.status})`;
+}
+
+export function NoticeBar({ notice, onClose }: { notice: Notice; onClose: () => void }) {
+  if (!notice) return null;
+  const isOk = notice.tone === "ok";
+  const Icon = isOk ? CheckCircle2 : AlertCircle;
+  return (
+    <div
+      role={isOk ? "status" : "alert"}
+      className={`flex items-start gap-3 rounded-2xl border px-4 py-3 text-sm font-medium ${
+        isOk ? "border-ok/30 bg-ok-soft text-ok-ink" : "border-bad/30 bg-bad-soft text-bad-ink"
+      }`}
+    >
+      <Icon aria-hidden className="mt-0.5 h-4 w-4 shrink-0" />
+      <p className="flex-1 leading-5">{notice.text}</p>
+      <button type="button" onClick={onClose} aria-label="Xabarni yopish" className="icon-btn -my-2.5 -mr-2 text-current hover:bg-transparent hover:text-current hover:opacity-80">
+        <X aria-hidden className="h-4 w-4" />
+      </button>
+    </div>
+  );
+}
+
+/** Accessible dialog: Escape and backdrop close it, focus moves in on open and back on close. */
+export function Modal({ title, icon: Icon, onClose, children, size = "max-w-lg" }: {
+  title: string;
+  icon?: LucideIcon;
+  onClose: () => void;
+  children: React.ReactNode;
+  size?: string;
+}) {
+  const titleId = useId();
+  const panelRef = useRef<HTMLDivElement>(null);
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+
+  useEffect(() => {
+    const opener = document.activeElement as HTMLElement | null;
+    const first = panelRef.current?.querySelector<HTMLElement>("input, select, textarea, button:not([data-close])");
+    (first ?? panelRef.current)?.focus();
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && closeRef.current();
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      opener?.focus();
+    };
+  }, []);
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-navy/60 p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        tabIndex={-1}
+        className={`card w-full ${size} max-h-[90vh] space-y-5 overflow-y-auto rounded-3xl shadow-2xl`}
+      >
+        <div className="flex items-center justify-between gap-3">
+          <h2 id={titleId} className="flex items-center gap-3 text-lg font-bold text-ink">
+            {Icon && (
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent-ink">
+                <Icon aria-hidden className="h-5 w-5" />
+              </span>
+            )}
+            {title}
+          </h2>
+          <button type="button" data-close onClick={onClose} aria-label="Yopish" className="icon-btn">
+            <X aria-hidden className="h-5 w-5" />
+          </button>
+        </div>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+/** Brand mark from the kit sidebar: blue tile with the shield, product name, small caption. */
+export function BrandMark({ caption }: { caption: string }) {
+  return (
+    <div className="flex min-w-0 items-center gap-3">
+      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-accent text-white">
+        <ShieldCheck aria-hidden className="h-5 w-5" />
+      </span>
+      <span className="min-w-0">
+        <span className="block truncate font-display text-lg font-semibold leading-6 text-white">NasiyaGuard MDM</span>
+        <span className="block truncate text-xs text-white/80">{caption}</span>
+      </span>
+    </div>
+  );
+}
+
+/** Compact navy top bar; the panels show it below lg, where the sidebar is hidden. */
+export function AppHeader({ subtitle, email, onLogout, className = "" }: {
+  subtitle: string;
+  email: string;
+  onLogout: () => void;
+  className?: string;
+}) {
+  return (
+    <header className={`flex flex-wrap items-center justify-between gap-x-6 gap-y-2 bg-navy px-4 py-3 text-white sm:px-6 ${className}`}>
+      <BrandMark caption={subtitle} />
+      <div className="flex min-w-0 items-center gap-2">
+        <span className="hidden truncate text-sm text-white/80 sm:inline">{email}</span>
+        <button
+          type="button"
+          onClick={onLogout}
+          className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3 text-sm font-semibold text-white/90 transition-colors hover:bg-white/10 hover:text-white"
+        >
+          <LogOut aria-hidden className="h-4 w-4" />
+          Chiqish
+        </button>
+      </div>
+    </header>
+  );
+}
+
+export function FullScreenLoader() {
+  return (
+    <div className="flex min-h-screen items-center justify-center gap-2 text-sm text-muted" role="status">
+      <Loader2 aria-hidden className="h-5 w-5 animate-spin" />
+      Yuklanmoqda...
+    </div>
+  );
+}
+
+export async function logout() {
+  await fetch(`${BASE_PATH}/api/auth/logout`, { method: "POST" }).catch(() => undefined);
+}
+
+/** Shown when a signed-in user opens the other role's panel. */
+export function WrongRole({ email, need, otherHref, otherLabel, onLogout }: {
+  email: string;
+  need: string;
+  otherHref: string;
+  otherLabel: string;
+  onLogout: () => void;
+}) {
+  return (
+    <div className="flex min-h-screen items-center justify-center px-4">
+      <div className="card w-full max-w-sm space-y-4 rounded-3xl p-8 text-center">
+        <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-warn-soft text-warn-ink">
+          <AlertCircle aria-hidden className="h-6 w-6" />
+        </span>
+        <h1 className="text-xl font-bold text-ink">Bu panel siz uchun emas</h1>
+        <p className="text-sm leading-5 text-muted">
+          <span className="font-semibold text-ink">{email}</span> hisobi bilan kirgansiz. Bu sahifa uchun {need} hisobi kerak.
+        </p>
+        <div className="flex flex-col gap-2">
+          <Link href={otherHref} className="btn-primary">{otherLabel}</Link>
+          <button type="button" onClick={onLogout} className="btn-secondary">
+            <LogOut aria-hidden className="h-4 w-4" />
+            Chiqib, boshqa hisob bilan kirish
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** POSTs a JSON form to an auth endpoint; returns the signed-in user or a readable error. */
+export async function postAuth(path: string, body: unknown): Promise<{ user: SessionUser } | { error: string }> {
+  try {
+    const res = await fetch(`${BASE_PATH}${path}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const d = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string; user?: SessionUser };
+    if (d.ok && d.user) return { user: d.user };
+    return { error: d.error ?? `Xatolik yuz berdi (HTTP ${res.status})` };
+  } catch {
+    return { error: "Server bilan aloqa yo'q. Internetni tekshirib, qayta urinib ko'ring." };
+  }
+}
+
+/** Card frame shared by the sign-in screens: icon, title, subtitle, then the form. */
+export function AuthCardFrame({ icon: Icon, title, subtitle, children, size = "max-w-sm" }: {
+  icon: LucideIcon;
+  title: string;
+  subtitle: string;
+  children: React.ReactNode;
+  size?: string;
+}) {
+  return (
+    <div className="flex min-h-screen items-center justify-center px-4 py-10">
+      <div className={`card w-full ${size} space-y-6 rounded-3xl p-6 shadow-xl sm:p-8`}>
+        <div className="text-center">
+          <span className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-accent text-white">
+            <Icon aria-hidden className="h-6 w-6" />
+          </span>
+          <h1 className="text-2xl font-bold tracking-tight text-ink">{title}</h1>
+          <p className="mt-1 text-sm text-muted">{subtitle}</p>
+        </div>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+export function LoginCard({ icon, title, subtitle, demoAccounts, onLoggedIn }: {
+  icon: LucideIcon;
+  title: string;
+  subtitle: string;
+  demoAccounts: Array<[string, string]>;
+  onLoggedIn: (user: SessionUser) => void;
+}) {
+  return (
+    <AuthCardFrame icon={icon} title={title} subtitle={subtitle}>
+      <LoginForm demoAccounts={demoAccounts} onLoggedIn={onLoggedIn} />
+    </AuthCardFrame>
+  );
+}
+
+export function LoginForm({ demoAccounts, onLoggedIn }: {
+  demoAccounts: Array<[string, string]>;
+  onLoggedIn: (user: SessionUser) => void;
+}) {
+  const emailId = useId();
+  const passwordId = useId();
+  const [form, setForm] = useState({ email: "", password: "" });
+  const [error, setError] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setError("");
+    setIsSubmitting(true);
+    const result = await postAuth("/api/auth/login", form);
+    setIsSubmitting(false);
+    if ("user" in result) onLoggedIn(result.user);
+    else setError(result.error);
+  }
+
+  return (
+    <>
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div>
+            <label htmlFor={emailId} className="field-label">Email</label>
+            <input
+              id={emailId}
+              type="email"
+              autoComplete="username"
+              className="input-field"
+              value={form.email}
+              onChange={(e) => setForm((p) => ({ ...p, email: e.target.value }))}
+              required
+            />
+          </div>
+          <div>
+            <label htmlFor={passwordId} className="field-label">Parol</label>
+            <input
+              id={passwordId}
+              type="password"
+              autoComplete="current-password"
+              className="input-field"
+              value={form.password}
+              onChange={(e) => setForm((p) => ({ ...p, password: e.target.value }))}
+              required
+            />
+          </div>
+          {error && <p role="alert" className="text-sm font-medium text-bad">{error}</p>}
+          <button type="submit" disabled={isSubmitting} aria-busy={isSubmitting} className="btn-primary w-full">
+            {isSubmitting && <Loader2 aria-hidden className="h-4 w-4 animate-spin" />}
+            Kirish
+          </button>
+        </form>
+        {process.env.NODE_ENV !== "production" && demoAccounts.length > 0 && (
+          <div className="space-y-1 rounded-2xl bg-surface-2 p-3 text-xs text-muted">
+            <p className="font-semibold">Demo kirish (faqat lokal):</p>
+            {demoAccounts.map(([email, password]) => (
+              <button
+                key={email}
+                type="button"
+                className="block min-h-11 w-full rounded-lg px-2 text-left font-mono hover:bg-surface hover:text-ink"
+                onClick={() => setForm({ email, password })}
+              >
+                {email}
+              </button>
+            ))}
+          </div>
+        )}
+    </>
+  );
+}
+
+export type DeviceStatus = "ACTIVE" | "LOCKED" | "WARNING" | "PAID_OFF";
+
+export const DEVICE_STATUS: Record<DeviceStatus, { label: string; cls: string; text: string }> = {
+  ACTIVE: { label: "Faol", cls: "badge-active", text: "text-ok" },
+  LOCKED: { label: "Bloklangan", cls: "badge-locked", text: "text-bad" },
+  WARNING: { label: "Ogohlantirish", cls: "badge-warning", text: "text-warn" },
+  PAID_OFF: { label: "To'langan", cls: "badge-paid", text: "text-muted" },
+};
+
+export function StatusBadge({ status }: { status: DeviceStatus }) {
+  const s = DEVICE_STATUS[status] ?? { label: status, cls: "badge-paid" };
+  return <span className={s.cls}>{s.label}</span>;
+}

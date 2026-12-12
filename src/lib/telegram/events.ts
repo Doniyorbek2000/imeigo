@@ -1,0 +1,77 @@
+import { InlineKeyboard } from "grammy";
+import { moderateImeiRecord, setPartnerVerification, type StoredImeiRecord } from "../store";
+import { notifyAdmins, notifyUser } from "./notify";
+
+/**
+ * Domain actions that also tell the people concerned on Telegram. The web routes and the bot both call
+ * these, so a decision made in either place sends the same messages. Notifications never fail the action.
+ */
+
+const STATUS_UZ: Record<string, string> = {
+  STOLEN: "O'g'irlangan",
+  LOST: "Yo'qolgan",
+  INSTALLMENT: "Nasiyada",
+  MDM_LOCKED: "MDM blok",
+  PAID_OFF: "Kredit yopilgan",
+  CLEAN: "Toza",
+};
+
+function deviceLine(r: Pick<StoredImeiRecord, "brand" | "model" | "imei">): string {
+  return `📱 ${[r.brand, r.model].filter(Boolean).join(" ") || "Telefon"}\nIMEI: ${r.imei}`;
+}
+
+/** A buyer/owner report waits for review: admins get it with approve/reject buttons. */
+export async function announceNewReport(record: StoredImeiRecord): Promise<void> {
+  if (record.moderationStatus !== "PENDING") return;
+  const text = [
+    `🆕 Yangi ariza: ${STATUS_UZ[record.status] ?? record.status}`,
+    deviceLine(record),
+    record.storeName ? `🏪 ${record.storeName}` : null,
+    record.description ? `📝 ${record.description.slice(0, 300)}` : null,
+  ]
+    .filter(Boolean)
+    .join("\n");
+  await notifyAdmins(text, new InlineKeyboard().text("✅ Tasdiqlash", `a:ok:${record.id}`).text("❌ Rad etish", `a:no:${record.id}`));
+}
+
+export async function announceNewPartner(p: { id: string; storeName: string; city: string; phone: string }): Promise<void> {
+  await notifyAdmins(
+    `🏪 Yangi hamkor do'kon ro'yxatdan o'tdi\n${p.storeName} (${p.city})\n📞 ${p.phone}\n\nSTIR/hujjatlarini tekshirib, tasdiqlang.`,
+    new InlineKeyboard().text("✅ Tasdiqlash", `a:ver:${p.id}`),
+  );
+}
+
+export async function announceNewDispute(d: { id: string; imei: string; phone: string; message: string }): Promise<void> {
+  await notifyAdmins(
+    `⚖️ Yangi e'tiroz\nIMEI: ${d.imei}\n📞 ${d.phone}\n📝 ${d.message.slice(0, 300)}`,
+    new InlineKeyboard().text("✔️ Hal qilindi", `a:res:${d.id}`),
+  );
+}
+
+/** Admin decision on a pending record; the submitter (owner or store) hears the outcome. */
+export async function moderateReport(recordId: string, action: "APPROVE" | "REJECT") {
+  const result = await moderateImeiRecord(recordId, action);
+  const record = result.data;
+  if (record?.submittedById) {
+    const verdict =
+      action === "APPROVE"
+        ? "✅ Arizangiz tasdiqlandi: telefon bazada ko'rsatilmoqda."
+        : "❌ Arizangiz rad etildi. Savollar bo'lsa, botga yozing.";
+    await notifyUser(record.submittedById, `${verdict}\n${deviceLine(record)}`);
+  }
+  return result;
+}
+
+/** Verifying a store publishes its waiting records (see setPartnerVerification); the store owner is told. */
+export async function verifyPartner(partnerId: string, verified: boolean) {
+  const result = await setPartnerVerification(partnerId, verified);
+  if (result.data) {
+    await notifyUser(
+      result.data.userId,
+      verified
+        ? `✅ "${result.data.storeName}" do'koni tasdiqlandi. Endi kiritgan yozuvlaringiz darhol bazada ko'rinadi.`
+        : `⚠️ "${result.data.storeName}" do'konining tasdig'i bekor qilindi.`,
+    );
+  }
+  return result;
+}

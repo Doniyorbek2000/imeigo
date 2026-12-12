@@ -1,0 +1,32 @@
+{
+  "appId": "uz.temdon.imei",
+  "appName": "IMEGO",
+  "webDir": "www",
+  "appendUserAgent": "IMEIUZApp",
+  "backgroundColor": "#020617",
+  "server": {
+    "url": "https://imei.temdon.uz",
+    "cleartext": false,
+    "errorPath": "offline.html"
+  },
+  "android": {
+    "allowMixedContent": false,
+    "captureInput": true,
+    "webContentsDebuggingEnabled": false
+  },
+  "ios": {
+    "contentInset": "never",
+    "scheme": "IMEI UZ"
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 600,
+      "launchAutoHide": true,
+      "backgroundColor": "#020617",
+      "showSpinner": false
+    },
+    "SystemBars": {
+      "style": "DARK"
+    }
+  }
+}

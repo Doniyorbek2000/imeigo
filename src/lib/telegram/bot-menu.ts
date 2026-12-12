@@ -1,0 +1,102 @@
+import { InlineKeyboard, type Bot, type Context } from "grammy";
+import { findChatIdentity, linkUserChat, unlinkChat, USER_LINK_PREFIX } from "./accounts";
+import { adminMenuRows } from "./bot-admin";
+import { chatIdOf, clearPending, takePending } from "./bot-kit";
+import { mdmMenuRows, resolveMdm } from "./bot-mdm";
+import { ownerMenuRows } from "./bot-owner";
+import { handlePartnerAddInput, partnerMenuRows } from "./bot-partner";
+import { handleOwnerReportInput } from "./bot-owner";
+import { isMdmBridgeConfigured, mdmCall, MDM_LINK_PREFIX } from "./mdm-client";
+
+const ROLE_UZ = { USER: "Foydalanuvchi", PARTNER: "Do'kon", ADMIN: "Administrator" } as const;
+
+/** The chat's own menu: one section per linked account (web user/store/admin and the installment panel). */
+export async function sendMenu(ctx: Context, baseUrl: string): Promise<void> {
+  const chatId = chatIdOf(ctx);
+  if (!chatId) return;
+  clearPending(chatId);
+  const [web, mdm] = await Promise.all([findChatIdentity(chatId), isMdmBridgeConfigured() ? resolveMdm(chatId) : null]);
+  const kb = new InlineKeyboard();
+  const header: string[] = [];
+
+  if (web) {
+    header.push(`👤 ${web.name} · ${ROLE_UZ[web.role]}`);
+    if (web.role === "ADMIN") adminMenuRows(kb);
+    else if (web.role === "PARTNER") partnerMenuRows(kb);
+    else ownerMenuRows(kb);
+  }
+  if (mdm?.identity) {
+    header.push(`🏪 Nasiya paneli: ${mdm.identity.storeName ?? mdm.identity.email}${mdm.identity.role === "SUPER_ADMIN" ? " · super admin" : ""}`);
+    mdmMenuRows(kb, mdm.identity);
+  } else if (web?.role === "PARTNER" && isMdmBridgeConfigured()) {
+    // One store account: the installment panel is created the first time the store opens it from the cabinet.
+    kb.url("🔐 Nasiya savdoni ochish", `${baseUrl}/partner`).row();
+  }
+  kb.text("🔍 IMEI tekshirish", "action_check").row();
+  if (!web && !mdm?.identity) kb.url("🔗 Hisobni ulash", `${baseUrl}/profile`).row();
+  else kb.text("🔌 Botdan uzish", "x:unlink");
+
+  const intro = header.length
+    ? header.join("\n")
+    : "Hisobingiz hali ulanmagan. Telefonlaringiz, do'kon yoki admin paneli bilan ishlash uchun saytda Profil → \"Telegram botga ulash\" ni bosing.";
+  await ctx.reply(`📋 Menyu\n${intro}`, { reply_markup: kb });
+}
+
+/** /start payloads: u_<token> web account, m_<token> installment panel user. Returns true when handled. */
+export async function handleLinkPayload(ctx: Context, payload: string, baseUrl: string): Promise<boolean> {
+  const chatId = chatIdOf(ctx);
+  if (!chatId) return false;
+  if (payload.startsWith(USER_LINK_PREFIX)) {
+    const who = await linkUserChat(payload.slice(USER_LINK_PREFIX.length), chatId);
+    await ctx.reply(who ? `✅ Hisob ulandi: ${who.name} (${ROLE_UZ[who.role]}).` : "❌ Havola eskirgan yoki noto'g'ri. Saytdan yangi havola oling.");
+    if (who) await sendMenu(ctx, baseUrl);
+    return true;
+  }
+  if (payload.startsWith(MDM_LINK_PREFIX)) {
+    const res = await mdmCall("link", chatId, { token: payload.slice(MDM_LINK_PREFIX.length) });
+    await ctx.reply(
+      !res
+        ? "⚠️ Nasiya paneli hozir javob bermayapti. Birozdan so'ng havolani qayta oching."
+        : res.identity
+          ? `✅ Nasiya paneli ulandi: ${res.identity.storeName ?? res.identity.email}.`
+          : "❌ Havola eskirgan yoki noto'g'ri. Paneldan yangi havola oling.",
+    );
+    if (res?.identity) await sendMenu(ctx, baseUrl);
+    return true;
+  }
+  return false;
+}
+
+/** /menu, the menu button, unlinking, and text replies that answer an open question. */
+export function registerMenuHandlers(bot: Bot, baseUrl: string): void {
+  bot.command("menu", (ctx) => sendMenu(ctx, baseUrl));
+  bot.callbackQuery("menu", async (ctx) => {
+    await ctx.answerCallbackQuery().catch(() => undefined);
+    await sendMenu(ctx, baseUrl);
+  });
+
+  bot.callbackQuery("x:unlink", async (ctx) => {
+    await ctx.answerCallbackQuery().catch(() => undefined);
+    await ctx.reply("Bot bu chatdagi barcha hisoblardan uziladi va xabarnomalar to'xtaydi. Davom etasizmi?", {
+      reply_markup: new InlineKeyboard().text("🔌 Ha, uzish", "x:unlinkok").text("Bekor qilish", "menu"),
+    });
+  });
+  bot.callbackQuery("x:unlinkok", async (ctx) => {
+    await ctx.answerCallbackQuery().catch(() => undefined);
+    const chatId = chatIdOf(ctx);
+    if (!chatId) return;
+    await Promise.all([unlinkChat(chatId), isMdmBridgeConfigured() ? mdmCall("unlink", chatId, {}) : null]);
+    await ctx.editMessageReplyMarkup().catch(() => undefined);
+    await ctx.reply("✅ Uzildi. Qayta ulash uchun saytdagi \"Telegram botga ulash\" tugmasidan foydalaning.");
+  });
+}
+
+/** Routes a text message to an open question (adding a record, describing a loss). Returns true when consumed. */
+export async function handlePendingInput(ctx: Context, text: string): Promise<boolean> {
+  const chatId = chatIdOf(ctx);
+  const input = chatId ? takePending(chatId) : null;
+  if (!chatId || !input) return false;
+  if (input.kind === "partner-add") await handlePartnerAddInput(ctx, chatId, input.step, input.imei, text);
+  else await handleOwnerReportInput(ctx, chatId, input.phoneId, input.status, text);
+  return true;
+}

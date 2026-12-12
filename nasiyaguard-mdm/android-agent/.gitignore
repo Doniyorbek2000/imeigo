@@ -1,0 +1,16 @@
+# Android Studio / Gradle
+.gradle/
+.idea/
+*.iml
+local.properties
+build/
+captures/
+.externalNativeBuild
+.cxx
+*.apk
+*.ap_
+*.dex
+
+# Keep gradle wrapper JAR (required for builds)
+# Remove the following line if you want to commit gradle-wrapper.jar:
+# !gradle/wrapper/gradle-wrapper.jar

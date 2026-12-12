@@ -1,0 +1,113 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN"
+  "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <!-- ── Identity ──────────────────────────────────────────────────── -->
+    <key>CFBundleIdentifier</key>
+    <string>uz.nasiyaguard.ios-agent</string>
+
+    <key>CFBundleName</key>
+    <string>NasiyaGuard</string>
+
+    <key>CFBundleDisplayName</key>
+    <string>NasiyaGuard</string>
+
+    <key>CFBundleShortVersionString</key>
+    <string>1.0.0</string>
+
+    <key>CFBundleVersion</key>
+    <string>1</string>
+
+    <key>CFBundlePackageType</key>
+    <string>APPL</string>
+
+    <key>CFBundleExecutable</key>
+    <string>$(EXECUTABLE_NAME)</string>
+
+    <key>CFBundleDevelopmentRegion</key>
+    <string>uz</string>
+
+    <key>CFBundleLocalizations</key>
+    <array>
+        <string>uz</string>
+        <string>ru</string>
+        <string>en</string>
+    </array>
+
+    <!-- ── Supported platforms ──────────────────────────────────────── -->
+    <key>LSRequiresIPhoneOS</key>
+    <true/>
+
+    <key>UISupportedInterfaceOrientations</key>
+    <array>
+        <string>UIInterfaceOrientationPortrait</string>
+    </array>
+
+    <key>UILaunchScreen</key>
+    <dict/>
+
+    <!-- ── Background execution modes ──────────────────────────────── -->
+    <!-- Required for background fetch and remote-notification wakeup  -->
+    <key>UIBackgroundModes</key>
+    <array>
+        <string>fetch</string>
+        <string>remote-notification</string>
+        <string>background-processing</string>
+        <string>location</string>
+    </array>
+
+    <!-- ── Background Tasks ─────────────────────────────────────────── -->
+    <key>BGTaskSchedulerPermittedIdentifiers</key>
+    <array>
+        <string>uz.nasiyaguard.ios-agent.heartbeat</string>
+    </array>
+
+    <!-- ── Permission usage descriptions (required for App Store) ───── -->
+    <key>NSLocationWhenInUseUsageDescription</key>
+    <string>NasiyaGuard nasiya to'lovini kuzatish uchun joylashuvingizni aniqlaydi.</string>
+
+    <key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+    <string>NasiyaGuard orqa fonda ham joylashuvni kuzatadi (faqat nasiya muddati davomida).</string>
+
+    <key>NSLocationAlwaysUsageDescription</key>
+    <string>NasiyaGuard orqa fonda ham joylashuvni kuzatadi (faqat nasiya muddati davomida).</string>
+
+    <key>NSCameraUsageDescription</key>
+    <string>NasiyaGuard ro'yxatdan o'tkazish QR kodini skanerlash uchun kamera ishlatadi.</string>
+
+    <!-- ── ATS — allow plain HTTP only for local dev (remove in prod) ─ -->
+    <key>NSAppTransportSecurity</key>
+    <dict>
+        <key>NSAllowsArbitraryLoads</key>
+        <false/>
+        <key>NSExceptionDomains</key>
+        <dict>
+            <key>localhost</key>
+            <dict>
+                <key>NSExceptionAllowsInsecureHTTPLoads</key>
+                <true/>
+            </dict>
+        </dict>
+    </dict>
+
+    <!-- ── Scene manifest ───────────────────────────────────────────── -->
+    <key>UIApplicationSceneManifest</key>
+    <dict>
+        <key>UIApplicationSupportsMultipleScenes</key>
+        <false/>
+        <key>UISceneConfigurations</key>
+        <dict>
+            <key>UIWindowSceneSessionRoleApplication</key>
+            <array>
+                <dict>
+                    <key>UISceneConfigurationName</key>
+                    <string>Default Configuration</string>
+                    <key>UISceneDelegateClassName</key>
+                    <string>$(PRODUCT_MODULE_NAME).SceneDelegate</string>
+                </dict>
+            </array>
+        </dict>
+    </dict>
+</dict>
+</plist>
