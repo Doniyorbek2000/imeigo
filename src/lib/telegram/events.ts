@@ -1,5 +1,6 @@
 import { InlineKeyboard } from "grammy";
 import { moderateImeiRecord, setPartnerVerification, type StoredImeiRecord } from "../store";
+import { mdmCall } from "./mdm-client";
 import { notifyAdmins, notifyUser } from "./notify";
 
 /**
@@ -66,6 +67,8 @@ export async function moderateReport(recordId: string, action: "APPROVE" | "REJE
 export async function verifyPartner(partnerId: string, verified: boolean) {
   const result = await setPartnerVerification(partnerId, verified);
   if (result.data) {
+    // The store's installment (MDM) login follows the same decision; null = no MDM panel opened yet.
+    await mdmCall("web-verify", { webUserId: result.data.userId }, { verified });
     await notifyUser(
       result.data.userId,
       verified
