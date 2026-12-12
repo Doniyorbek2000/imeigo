@@ -1,0 +1,173 @@
+name: IMEGO iOS release
+
+# Builds the signed Capacitor iOS shell on a GitHub macOS runner and uploads it to App Store Connect (TestFlight).
+# Same approach as the UZARO pipeline: an App Store Connect API key (Admin role) creates a throwaway
+# distribution certificate + App Store profile, so no certificate or profile is kept in the repo.
+# Repo secrets: APP_STORE_CONNECT_KEY_ID, APP_STORE_CONNECT_KEY_P8 (the .p8 file's full text).
+
+on:
+  workflow_dispatch:
+    inputs:
+      upload:
+        description: Upload to App Store Connect (off = only build the .ipa artifact)
+        type: boolean
+        default: true
+
+concurrency:
+  group: ios-release
+  cancel-in-progress: false
+
+env:
+  TEAM_ID: Q3W9P2M682
+  ASC_ISSUER_ID: 60987b8a-7e8f-49dd-abb0-68a245a4ff37
+  BUNDLE_ID: uz.temdon.imei
+  APP_NAME: IMEGO
+
+defaults:
+  run:
+    working-directory: mobile
+
+jobs:
+  ios:
+    name: Build, sign and upload
+    runs-on: macos-26
+    timeout-minutes: 60
+    env:
+      ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+      ASC_KEY_P8: ${{ secrets.APP_STORE_CONNECT_KEY_P8 }}
+    steps:
+      - name: Check secrets
+        working-directory: .
+        run: |
+          missing=0
+          for name in ASC_KEY_ID ASC_KEY_P8; do
+            if [ -z "${!name}" ]; then echo "::error::Secret for $name is not set"; missing=1; fi
+          done
+          exit $missing
+
+      - uses: actions/checkout@v4
+
+      # App Store Connect only accepts builds made with a released Xcode and the iOS 26 SDK or later.
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+
+      - name: Capacitor sync
+        run: |
+          npm ci
+          npx cap sync ios
+
+      - name: API key
+        run: |
+          mkdir -p "$RUNNER_TEMP/asc"
+          key="$RUNNER_TEMP/asc/AuthKey_${ASC_KEY_ID}.p8"
+          # Secrets pasted on Windows carry \r, which CryptoKit rejects as an invalid PEM document.
+          printf '%s\n' "$ASC_KEY_P8" | tr -d '\r' > "$key"
+          if ! grep -q -- '-----BEGIN PRIVATE KEY-----' "$key" || ! grep -q -- '-----END PRIVATE KEY-----' "$key"; then
+            echo "::error::APP_STORE_CONNECT_KEY_P8 must be the full text of AuthKey_${ASC_KEY_ID}.p8"
+            exit 1
+          fi
+
+      # Automatic signing needs a development profile for archiving, which needs a registered device.
+      # Instead a throwaway distribution certificate + App Store profile is created through the API and
+      # removed again in "Remove signing assets".
+      - name: Signing assets
+        env:
+          ASC_KEY_FILE: ${{ runner.temp }}/asc/AuthKey_${{ secrets.APP_STORE_CONNECT_KEY_ID }}.p8
+        run: |
+          work="$RUNNER_TEMP/signing"
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet pyjwt cryptography
+          "$RUNNER_TEMP/venv/bin/python" tool/ios_ci_signing.py create "$BUNDLE_ID" "$work"
+          cat "$work/ids.env" >> "$GITHUB_ENV"
+          source "$work/ids.env"
+
+          p12_pass=$(openssl rand -hex 16)
+          openssl x509 -inform DER -in "$work/cert.cer" -out "$work/cert.pem"
+          openssl pkcs12 -export -legacy -inkey "$work/key.pem" -in "$work/cert.pem" -out "$work/cert.p12" -passout pass:"$p12_pass" 2>/dev/null \
+            || openssl pkcs12 -export -inkey "$work/key.pem" -in "$work/cert.pem" -out "$work/cert.p12" -passout pass:"$p12_pass"
+          kc="$RUNNER_TEMP/ci.keychain-db"
+          kc_pass=$(openssl rand -hex 16)
+          security create-keychain -p "$kc_pass" "$kc"
+          security set-keychain-settings -lut 21600 "$kc"
+          security unlock-keychain -p "$kc_pass" "$kc"
+          security import "$work/cert.p12" -P "$p12_pass" -A -t cert -f pkcs12 -k "$kc"
+          security set-key-partition-list -S apple-tool:,apple: -k "$kc_pass" "$kc" >/dev/null
+          security list-keychains -d user -s "$kc" $(security list-keychains -d user | tr -d '"')
+
+          for dir in "$HOME/Library/MobileDevice/Provisioning Profiles" "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"; do
+            mkdir -p "$dir"
+            cp "$work/profile.mobileprovision" "$dir/$PROFILE_UUID.mobileprovision"
+          done
+
+          # Manual signing on the App target only (it is the only target with CODE_SIGN_STYLE); SPM packages stay unsigned.
+          pbx=ios/App/App.xcodeproj/project.pbxproj
+          perl -0pi -e 's/CODE_SIGN_STYLE = Automatic;/CODE_SIGN_STYLE = Manual;/g' "$pbx"
+          perl -0pi -e "s/(PRODUCT_BUNDLE_IDENTIFIER = uz\.temdon\.imei;)/\$1\n\t\t\t\tDEVELOPMENT_TEAM = $TEAM_ID;\n\t\t\t\tCODE_SIGN_IDENTITY = \"Apple Distribution\";\n\t\t\t\t\"CODE_SIGN_IDENTITY[sdk=iphoneos*]\" = \"Apple Distribution\";\n\t\t\t\tPROVISIONING_PROFILE_SPECIFIER = \"$PROFILE_NAME\";/g" "$pbx"
+          test "$(grep -c 'PROVISIONING_PROFILE_SPECIFIER = "IMEGO_CI_' "$pbx")" = 2
+
+      - name: Archive
+        run: |
+          version=$(sed -nE 's/.*MARKETING_VERSION = ([0-9.]+);.*/\1/p' ios/App/App.xcodeproj/project.pbxproj | head -1)
+          echo "BUILD_NAME=$version" >> "$GITHUB_ENV"
+          xcodebuild archive \
+            -project ios/App/App.xcodeproj -scheme App -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/App.xcarchive" \
+            CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER"
+
+      - name: Export and upload
+        run: |
+          destination=export
+          if [ "${{ inputs.upload }}" = "true" ]; then destination=upload; fi
+          cat > "$RUNNER_TEMP/ExportOptions.plist" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>${destination}</string>
+            <key>teamID</key><string>${TEAM_ID}</string>
+            <key>signingStyle</key><string>manual</string>
+            <key>signingCertificate</key><string>Apple Distribution</string>
+            <key>provisioningProfiles</key>
+            <dict><key>${BUNDLE_ID}</key><string>${PROFILE_NAME}</string></dict>
+            <key>uploadSymbols</key><true/>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+          </dict>
+          </plist>
+          EOF
+          xcodebuild -exportArchive \
+            -archivePath "$RUNNER_TEMP/App.xcarchive" \
+            -exportPath "$RUNNER_TEMP/export" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
+            -authenticationKeyPath "$RUNNER_TEMP/asc/AuthKey_${ASC_KEY_ID}.p8" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+          if [ "$destination" = upload ]; then
+            echo "::notice::Uploaded $BUILD_NAME ($GITHUB_RUN_NUMBER). It shows in App Store Connect > TestFlight after processing."
+          fi
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ !inputs.upload }}
+        with:
+          name: imego-ios-${{ env.BUILD_NAME }}-${{ github.run_number }}
+          path: ${{ runner.temp }}/export/*.ipa
+          retention-days: 14
+
+      - name: Remove signing assets
+        if: always()
+        env:
+          ASC_KEY_FILE: ${{ runner.temp }}/asc/AuthKey_${{ secrets.APP_STORE_CONNECT_KEY_ID }}.p8
+        run: |
+          if [ -f "$RUNNER_TEMP/signing/ids.env" ] && [ -x "$RUNNER_TEMP/venv/bin/python" ]; then
+            "$RUNNER_TEMP/venv/bin/python" tool/ios_ci_signing.py cleanup "$RUNNER_TEMP/signing" || true
+          fi
+          security delete-keychain "$RUNNER_TEMP/ci.keychain-db" 2>/dev/null || true
+          rm -rf "$RUNNER_TEMP/asc" "$RUNNER_TEMP/signing"

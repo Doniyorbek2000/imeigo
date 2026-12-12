@@ -1,6 +1,6 @@
 /**
  * Regenerates every raster/static copy of the IMEGO mark from src/lib/brand-mark.ts:
- * favicon SVG, Android launcher + splash PNGs, Play Store icon and feature graphic.
+ * favicon SVG, Android launcher + splash PNGs, iOS app icon + splash, Play Store icon and feature graphic.
  * Run: npx tsx scripts/brand-assets.mts   (add --preview <file.png> to only render a review sheet)
  */
 import { readdir, writeFile } from "node:fs/promises";
@@ -11,6 +11,7 @@ import { BRAND_BLUE, BRAND_MARK_SVG, BRAND_NAVY } from "../src/lib/brand-mark.ts
 const ROOT = path.resolve(import.meta.dirname, "..");
 const RES = path.join(ROOT, "mobile/android/app/src/main/res");
 const STORE = path.join(ROOT, "mobile/store-assets");
+const IOS_ASSETS = path.join(ROOT, "mobile/ios/App/App/Assets.xcassets");
 const DENSITIES: Record<string, number> = { mdpi: 1, hdpi: 1.5, xhdpi: 2, xxhdpi: 3, xxxhdpi: 4 };
 
 const markPng = (px: number) =>
@@ -83,6 +84,12 @@ async function main() {
     });
   }
   await writeFile(path.join(RES, "values/ic_launcher_background.xml"), `<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="ic_launcher_background">${BRAND_NAVY.toUpperCase()}</color>\n</resources>\n`);
+  // iOS: App Store rejects icons with an alpha channel, so the 1024 icon is flattened; iOS rounds the corners itself.
+  const iosIcon = await sharp(await tile(1024, 0.74, "square")).flatten({ background: BRAND_NAVY }).removeAlpha().png().toBuffer();
+  await writeFile(path.join(IOS_ASSETS, "AppIcon.appiconset/AppIcon-512@2x.png"), iosIcon);
+  for (const name of ["splash-2732x2732.png", "splash-2732x2732-1.png", "splash-2732x2732-2.png"]) {
+    await splash(path.join(IOS_ASSETS, "Splash.imageset", name));
+  }
   await writeFile(path.join(STORE, "icon-512.png"), await tile(512, 0.74, "square"));
   await writeFile(path.join(STORE, "feature-1024x500.png"), await featureGraphic());
 }

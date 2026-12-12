@@ -16,7 +16,7 @@
   },
   "ios": {
     "contentInset": "never",
-    "scheme": "IMEI UZ"
+    "scheme": "IMEGO"
   },
   "plugins": {
     "SplashScreen": {
