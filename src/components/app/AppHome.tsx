@@ -40,7 +40,8 @@ export function AppHome() {
     <div className="mx-auto max-w-md space-y-5 px-4 pb-6 pt-4">
       <section className="relative overflow-hidden rounded-[1.75rem] bg-gradient-to-br from-blue-700 to-blue-900 p-5 text-white shadow-lg">
         <ShieldCheck aria-hidden className="pointer-events-none absolute -right-6 -top-4 h-40 w-40 text-white/10" strokeWidth={1.2} />
-        <h1 className="relative max-w-[15rem] text-balance text-xl font-bold leading-snug text-white">{a.heroTitle}</h1>
+        {/* Rendered on the website too (hidden there), so it is not an <h1>: the site's h1 stays unique. */}
+        <p role="heading" aria-level={1} className="relative max-w-[15rem] text-balance text-xl font-bold leading-snug text-white">{a.heroTitle}</p>
         <Link
           href="/check"
           className="relative mt-4 inline-flex min-h-11 items-center gap-2 rounded-full bg-white px-5 text-sm font-bold text-blue-900 transition-transform active:scale-95"

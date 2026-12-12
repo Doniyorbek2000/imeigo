@@ -246,6 +246,9 @@ export function Footer() {
     <footer className="mt-16 standalone:hidden border-t border-slate-200 bg-white/70 py-8 text-xs text-slate-500 dark:border-slate-800 dark:bg-slate-950/70 dark:text-slate-400">
       <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
         <p>{t.footer.legal}</p>
+        <Link href="/imei-tekshirish" className="inline-flex min-h-11 items-center hover:underline sm:min-h-0">
+          {t.howToModal.title}
+        </Link>
         <Link href="/install" className="inline-flex min-h-11 items-center font-semibold text-blue-700 hover:underline sm:min-h-0 dark:text-blue-300">
           {t.install.pageTitle}
         </Link>

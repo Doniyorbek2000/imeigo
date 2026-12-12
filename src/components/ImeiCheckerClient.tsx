@@ -235,7 +235,8 @@ export function ImeiCheckerClient() {
     <div className="mx-auto max-w-6xl space-y-4 px-4 py-8 standalone:py-4 sm:space-y-6 sm:px-6 sm:py-12">
       {/* App home: the camera scanner is the first thing, as one big tap target. */}
       <section className="hidden standalone:block">
-        <h1 className="sr-only">{t.hero.titleAccent}</h1>
+        {/* App-only heading: not an <h1>, so the website's server HTML keeps a single h1. */}
+        <p role="heading" aria-level={1} className="sr-only">{t.hero.titleAccent}</p>
         <button
           type="button"
           onClick={() => setScanRequest((n) => n + 1)}

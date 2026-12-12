@@ -4,6 +4,9 @@ import { DICTIONARIES, DEFAULT_LOCALE } from "./i18n";
 export const SITE_URL = (process.env.NEXT_PUBLIC_APP_URL || "https://imei.temdon.uz").replace(/\/$/, "");
 export const SITE_NAME = "IMEGO";
 
+/** Live store listing. Add the App Store URL here once Apple approves the iOS app. */
+export const PLAY_STORE_URL = "https://play.google.com/store/apps/details?id=uz.temdon.imei";
+
 const uz = DICTIONARIES[DEFAULT_LOCALE];
 
 /** Embeds structured data. `<` is escaped so a string in the data can never close the script tag. */
@@ -28,6 +31,7 @@ export function homeJsonLd(): object {
         url: SITE_URL,
         logo: `${SITE_URL}/icon.svg`,
         areaServed: { "@type": "Country", name: "Uzbekistan" },
+        sameAs: [PLAY_STORE_URL],
       },
       {
         "@type": "WebSite",
@@ -55,6 +59,20 @@ export function homeJsonLd(): object {
         isAccessibleForFree: true,
         offers: { "@type": "Offer", price: "0", priceCurrency: "UZS" },
         featureList: uz.home.features.map((f) => f.title),
+        provider: org,
+      },
+      {
+        "@type": "MobileApplication",
+        "@id": `${SITE_URL}/#android`,
+        name: SITE_NAME,
+        url: PLAY_STORE_URL,
+        installUrl: PLAY_STORE_URL,
+        description: uz.hero.subtitle,
+        applicationCategory: "UtilitiesApplication",
+        operatingSystem: "Android",
+        inLanguage: ["uz", "ru", "en"],
+        isAccessibleForFree: true,
+        offers: { "@type": "Offer", price: "0", priceCurrency: "UZS" },
         provider: org,
       },
       {

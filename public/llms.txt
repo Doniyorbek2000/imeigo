@@ -8,8 +8,9 @@ Site: https://imei.temdon.uz
 
 - Clean ("Toza"): no active installment, block or theft record in the database. The buyer should still run the 5-point physical checklist.
 - On installment ("Nasiyada"): a store reported an unpaid installment plan; the phone can be locked remotely until it is paid off. Do not buy until it is closed.
-- Danger ("Xavfli"): reported stolen, lost or MDM-locked. Do not buy.
-- Paid off ("To'langan"): was on installment, fully paid and closed. No risk from that record.
+- Overdue ("Muddati o'tgan"): an installment payment is late and the store has locked the phone. Do not buy until the debt is closed.
+- Danger ("Xavfli"): reported stolen or lost. Do not buy.
+- Paid off ("Kredit yopilgan"): was on installment, fully paid and closed. No risk from that record; still run the checklist.
 
 Every check also validates the IMEI with the Luhn algorithm and decodes the first 8 digits (TAC) to the phone brand and model.
 
@@ -27,7 +28,9 @@ Only installment stores and pawnshops verified by an admin can add records. Stor
 
 1. Signed out of iCloud / Google / Mi Account and factory reset.
 2. No MDM or installment lock profile (iPhone: Settings → General → VPN & Device Management; Android: no PayJoy, KG State or store control apps).
-3. IMEI on screen matches the box.
+3. IMEI on screen matches the box and the SIM tray.
+4. Both SIM slots are registered in the government UzIMEI system (uzimei.uz), or the phone loses mobile service.
+5. Ask for the original receipt, warranty card and the seller's ID; if the phone was bought on installment, a certificate that it is fully paid.
 
 ## Wrong record?
 
@@ -36,5 +39,8 @@ The phone's owner can file a dispute under the result ("Bu telefon menikimi va q
 ## Pages
 
 - [IMEI check (home)](https://imei.temdon.uz/): check by IMEI or serial number, with FAQ.
+- [Buyer guide in Uzbek, Russian and English](https://imei.temdon.uz/imei-tekshirish): how to find the IMEI, what each result means, checklist and FAQ ("проверить IMEI телефона", "проверка телефона на рассрочку", "IMEI check Uzbekistan").
+- [Android app on Google Play](https://play.google.com/store/apps/details?id=uz.temdon.imei): the same free check, installable.
+- [Install as an app](https://imei.temdon.uz/install): add the site to the home screen.
 - [B2B Zero-PII API](https://imei.temdon.uz/b2b): installment platforms check whether a device is on active credit without exposing customer name, phone or debt amount.
 - Deep link: https://imei.temdon.uz/?imei=<15-digit IMEI> runs the check directly.
