@@ -33,3 +33,7 @@ yarn-error.log*
 .impeccable/
 google-services.json
 .secrets
+
+# Store binaries
+*.aab
+*.apk
