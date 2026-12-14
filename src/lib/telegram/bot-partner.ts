@@ -106,7 +106,9 @@ export async function handlePartnerAddInput(ctx: Context, chatId: string, step: 
   const result = await addPartnerRecord(data.store, who.userId, { imei: imei ?? "", contractNumber: contract }, "INSTALLMENT");
   await ctx.reply(
     "error" in result
-      ? "❌ IMEI noto'g'ri (Luhn nazorati mos kelmadi). Qaytadan: ➕ Telefon qo'shish."
+      ? result.error === "INSUFFICIENT_FUNDS"
+        ? "💳 Hamyonda mablag' yetarli emas. Saytda Profil → Hamyon bo'limidan to'ldiring yoki adminga yozing."
+        : "❌ IMEI noto'g'ri (Luhn nazorati mos kelmadi). Qaytadan: ➕ Telefon qo'shish."
       : `✅ Qo'shildi: ${result.record.imei}${data.store.verified ? "" : "\n🕓 Do'koningiz tasdiqlangach bazada ko'rinadi."}`,
     { reply_markup: BACK_TO_MENU },
   );

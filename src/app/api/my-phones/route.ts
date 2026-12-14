@@ -3,6 +3,7 @@ import { parseOptionalImei2, parseOptionalSerial, validateImeiLuhn } from "@/lib
 import { addOwnedPhone, HOLDER_NAME_MAX, listOwnedPhones, normalizeUzPhone, OWNER_LABEL_MAX } from "@/lib/owner";
 import { listFoundReportsForOwner } from "@/lib/found";
 import { rateLimit } from "@/lib/rate-limit";
+import { chargeForRecord, refundCharge } from "@/lib/wallet";
 import { requireSession } from "./session";
 
 export async function GET() {
@@ -41,17 +42,29 @@ export async function POST(request: NextRequest) {
   const backupPhone = backupRaw ? normalizeUzPhone(backupRaw) : null;
   if (backupRaw && !backupPhone) return NextResponse.json({ error: "INVALID_BACKUP_PHONE" }, { status: 400 });
 
-  const { data } = await addOwnedPhone({
-    userId: session.userId,
-    imei: luhn.normalized,
-    imei2,
-    serialNumber: serial,
-    label,
-    holderName,
-    holderPhone,
-    backupPhone,
-  });
+  // Paid from the wallet first; a refused or failed save gives the money back.
+  const charge = await chargeForRecord(session.userId, session.role, `Telefon: ${luhn.normalized}`);
+  if ("error" in charge) return NextResponse.json(charge, { status: 402 });
+  const refund = () => refundCharge(session.userId, charge.charged, `Qaytarildi: ${luhn.normalized}`);
+
+  let data: Awaited<ReturnType<typeof addOwnedPhone>>["data"];
+  try {
+    ({ data } = await addOwnedPhone({
+      userId: session.userId,
+      imei: luhn.normalized,
+      imei2,
+      serialNumber: serial,
+      label,
+      holderName,
+      holderPhone,
+      backupPhone,
+    }));
+  } catch (err) {
+    await refund();
+    throw err;
+  }
   if ("error" in data) {
+    await refund();
     return NextResponse.json({ error: data.error }, { status: data.error === "DUPLICATE" ? 409 : 400 });
   }
   return NextResponse.json({ phone: data.phone }, { status: 201 });

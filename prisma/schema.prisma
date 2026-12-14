@@ -47,6 +47,8 @@ model User {
   // Telegram bot management: chat bound via t.me/<bot>?start=u_<token>; indexed, not unique, so db push needs no data-loss flag.
   telegramChatId    String?
   telegramLinkToken String?
+  // Prepaid wallet in so'm: each new record is paid from it (see src/lib/wallet.ts).
+  walletBalance Int          @default(0)
   createdAt    DateTime      @default(now())
   updatedAt    DateTime      @updatedAt
 
@@ -223,4 +225,33 @@ model Dispute {
   resolvedAt   DateTime?
 
   @@index([status])
+}
+
+// Wallet ledger: every balance change, kept even if the account is deleted (money audit trail).
+model WalletTxn {
+  id        String   @id @default(cuid())
+  userId    String
+  amount    Int // so'm: + top-up/refund, - charge
+  balance   Int // balance after this change
+  kind      String // TOPUP | CHARGE | REFUND
+  note      String?
+  createdBy String? // admin name, "payme", or null for automatic charges
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
+}
+
+// Payme Merchant API transactions for wallet top-ups (account.wallet = user id).
+model WalletPaymeTx {
+  id          String    @id // Payme's transaction id
+  userId      String
+  amount      Int // tiyin, as Payme sends it
+  state       Int // 1 created, 2 performed, -1 cancelled before, -2 cancelled after perform
+  reason      Int?
+  paymeTime   DateTime // "time" Payme sent with CreateTransaction (GetStatement echoes it)
+  createTime  DateTime
+  performTime DateTime?
+  cancelTime  DateTime?
+
+  @@index([createTime])
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Bot, Loader2, Search, Smartphone, Users } from "lucide-react";
+import { Bot, Loader2, Search, Smartphone, Users, Wallet } from "lucide-react";
 import type { AdminCounts, AdminUserRow } from "@/lib/admin-users";
 import { ADMIN_ITEM, AdminChip, AdminSection } from "./AdminUi";
 
@@ -45,6 +45,21 @@ export function AdminUsersPanel() {
   }, []);
 
   // Debounced search: one request after typing stops.
+  // Admin credit after a payment made outside the app (cash, bank transfer); a negative amount corrects a mistake.
+  const topUp = async (u: AdminUserRow) => {
+    const raw = window.prompt(`${u.name}: hamyonga qancha so'm qo'shilsin? (ayirish uchun minus bilan)`, "50000");
+    if (raw === null) return;
+    const amount = Number(raw.replace(/[\s,]/g, ""));
+    if (!Number.isInteger(amount) || amount === 0) return void window.alert("Summa butun son bo'lsin.");
+    const res = await fetch("/api/admin/wallet", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ userId: u.id, amount }),
+    }).catch(() => null);
+    if (!res?.ok) return void window.alert(res?.status === 409 ? "Balansda buncha mablag' yo'q." : "To'ldirib bo'lmadi.");
+    await load(q.trim(), role);
+  };
+
   useEffect(() => {
     const timer = setTimeout(() => void load(q.trim(), role), 300);
     return () => clearTimeout(timer);
@@ -131,6 +146,15 @@ export function AdminUsersPanel() {
                 )}
                 {u.email && <span>{u.email}</span>}
                 {u.storeName && <span>🏪 {u.storeName}</span>}
+                {u.role !== "ADMIN" && (
+                  <button
+                    type="button"
+                    onClick={() => void topUp(u)}
+                    className="inline-flex min-h-8 items-center gap-1 rounded-full bg-emerald-100 px-2.5 font-semibold tabular-nums text-emerald-800 hover:bg-emerald-200 dark:bg-emerald-500/20 dark:text-emerald-200"
+                  >
+                    <Wallet aria-hidden className="h-3 w-3" /> {u.walletBalance.toLocaleString("ru-RU")} so'm · to'ldirish
+                  </button>
+                )}
               </div>
               {u.phones.length > 0 && (
                 <details className="mt-2 text-xs">

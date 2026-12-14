@@ -256,6 +256,7 @@ export interface Dictionary {
     colAction: string;
     addedActive: string;
     addedPending: string;
+    insufficientFunds: string;
     /** "{created}" and "{errors}" are replaced with counts */
     bulkResult: string;
     recordsEmpty: string;
@@ -467,7 +468,7 @@ export interface Dictionary {
     passportHint: string;
     added: string;
     deleted: string;
-    errors: Record<"INVALID_PHONE" | "INVALID_NAME" | "INVALID_PASSWORD" | "PHONE_EXISTS" | "INVALID_LOGIN" | "RATE_LIMITED" | "INVALID_EMAIL" | "EMAIL_EXISTS" | "INVALID_CODE" | "CODE_COOLDOWN" | "CODE_LIMIT" | "SMS_FAILED" | "INVALID_IMEI" | "INVALID_IMEI2" | "INVALID_SERIAL" | "INVALID_HOLDER_NAME" | "INVALID_HOLDER_PHONE" | "INVALID_BACKUP_PHONE" | "DUPLICATE" | "LIMIT" | "INVALID_DESCRIPTION" | "CONSENT_REQUIRED" | "ALREADY_REPORTED" | "REPORT_OPEN" | "WRONG_PASSWORD" | "GENERIC", string>;
+    errors: Record<"INVALID_PHONE" | "INVALID_NAME" | "INVALID_PASSWORD" | "PHONE_EXISTS" | "INVALID_LOGIN" | "RATE_LIMITED" | "INVALID_EMAIL" | "EMAIL_EXISTS" | "INVALID_CODE" | "CODE_COOLDOWN" | "CODE_LIMIT" | "SMS_FAILED" | "INVALID_IMEI" | "INVALID_IMEI2" | "INVALID_SERIAL" | "INVALID_HOLDER_NAME" | "INVALID_HOLDER_PHONE" | "INVALID_BACKUP_PHONE" | "INSUFFICIENT_FUNDS" | "DUPLICATE" | "LIMIT" | "INVALID_DESCRIPTION" | "CONSENT_REQUIRED" | "ALREADY_REPORTED" | "REPORT_OPEN" | "WRONG_PASSWORD" | "GENERIC", string>;
   };
   /** Owner reports a stolen/lost phone; admin approves before buyers see it. */
   report: {
@@ -818,6 +819,7 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
       colAction: "Amal",
       addedActive: "IMEI bazaga qo'shildi va darhol faollashtirildi.",
       addedPending: "IMEI qo'shildi. Do'kon tasdiqlanguncha xaridorlarga ko'rinmaydi.",
+      insufficientFunds: "Hamyonda mablag' yetarli emas. Profil → Hamyon bo'limidan to'ldiring.",
       bulkResult: "Qo'shildi: {created} ta. Xato (Luhn): {errors} ta.",
       recordsEmpty: "Hali IMEI kiritilmagan. Nasiyaga bergan birinchi telefoningizni yuqoridagi formadan qo'shing.",
       actionFailed: "Amal bajarilmadi. Sahifani yangilab, qayta urinib ko'ring.",
@@ -1059,6 +1061,7 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
         INVALID_HOLDER_NAME: "Telefon egasining ismini kiriting.",
         INVALID_HOLDER_PHONE: "Telefon egasining raqamini to'liq kiriting.",
         INVALID_BACKUP_PHONE: "Ikkinchi SIM raqamini +998 bilan to'liq kiriting.",
+        INSUFFICIENT_FUNDS: "Hamyonda mablag' yetarli emas. Profil → Hamyon bo'limidan to'ldiring.",
         DUPLICATE: "Bu telefon allaqachon ro'yxatda.",
         LIMIT: "Ko'pi bilan 10 ta telefon saqlash mumkin.",
         INVALID_DESCRIPTION: "Tavsif 20 dan 1000 belgigacha bo'lsin.",
@@ -1426,6 +1429,7 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
       colAction: "Действие",
       addedActive: "IMEI добавлен в базу и сразу активирован.",
       addedPending: "IMEI добавлен. Покупатели увидят его после подтверждения магазина.",
+      insufficientFunds: "Недостаточно средств в кошельке. Пополните его: Профиль → Кошелёк.",
       bulkResult: "Добавлено: {created}. Ошибок (Luhn): {errors}.",
       recordsEmpty: "IMEI пока не добавлены. Внесите первый проданный в рассрочку телефон через форму выше.",
       actionFailed: "Не удалось выполнить действие. Обновите страницу и попробуйте снова.",
@@ -1667,6 +1671,7 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
         INVALID_HOLDER_NAME: "Введите имя владельца телефона.",
         INVALID_HOLDER_PHONE: "Введите полный номер владельца телефона.",
         INVALID_BACKUP_PHONE: "Введите полный номер второй SIM с +998.",
+        INSUFFICIENT_FUNDS: "Недостаточно средств в кошельке. Пополните его: Профиль → Кошелёк.",
         DUPLICATE: "Этот телефон уже в списке.",
         LIMIT: "Можно сохранить не более 10 телефонов.",
         INVALID_DESCRIPTION: "Описание — от 20 до 1000 символов.",
@@ -2034,6 +2039,7 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
       colAction: "Action",
       addedActive: "IMEI added and active right away.",
       addedPending: "IMEI added. Buyers see it once your store is verified.",
+      insufficientFunds: "Not enough money in the wallet. Top it up in Profile → Wallet.",
       bulkResult: "Added: {created}. Errors (Luhn): {errors}.",
       recordsEmpty: "No IMEIs yet. Add the first phone you sold on installment with the form above.",
       actionFailed: "That didn't work. Refresh the page and try again.",
@@ -2275,6 +2281,7 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
         INVALID_HOLDER_NAME: "Enter the phone holder's name.",
         INVALID_HOLDER_PHONE: "Enter the phone holder's full number.",
         INVALID_BACKUP_PHONE: "Enter the full second SIM number with +998.",
+        INSUFFICIENT_FUNDS: "Not enough money in the wallet. Top it up in Profile → Wallet.",
         DUPLICATE: "This phone is already in your list.",
         LIMIT: "You can save up to 10 phones.",
         INVALID_DESCRIPTION: "Description must be 20–1000 characters.",

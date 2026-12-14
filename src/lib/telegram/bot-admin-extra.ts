@@ -4,6 +4,8 @@ import { BANNER_MAX_BYTES, createBannerFromUpload, deleteBanner, listBanners, mo
 import { closeFoundReport, listFoundReports } from "../found";
 import { validateImeiLuhn } from "../luhn";
 import { adminSetImeiStatus, type AdminStatus } from "../phone-status";
+import { adminTopUp } from "../wallet";
+import { notifyUser } from "./notify";
 import { announceAdminStatus } from "./events";
 import { BACK_TO_MENU, chatIdOf, clearPending, LIST_LIMIT, requireRole, setPending, takePending, tapped } from "./bot-kit";
 
@@ -52,6 +54,7 @@ function userCard(u: AdminUserRow): string {
     u.phone ? `📞 ${u.phone}` : null,
     u.email ? `✉️ ${u.email}` : null,
     u.storeName ? `🏪 ${u.storeName}` : null,
+    u.role !== "ADMIN" ? `💳 Hamyon: ${u.walletBalance.toLocaleString("ru-RU")} so'm` : null,
     `🗓 ${u.createdAt.slice(0, 16).replace("T", " ")}`,
     u.phones.length ? `📱 Telefonlari (${u.phones.length}):\n${phones.join("\n")}${u.phones.length > 5 ? "\n   …" : ""}` : null,
   ]
@@ -71,7 +74,9 @@ async function sendUsers(ctx: Context, users: AdminUserRow[], empty: string): Pr
     }
     batch += `${batch ? "\n\n" : ""}${card}`;
   }
-  await ctx.reply(batch, { reply_markup: BACK_TO_MENU });
+  const kb = new InlineKeyboard();
+  for (const u of users.slice(0, LIST_LIMIT).filter((x) => x.role !== "ADMIN")) kb.text(`💳 ${u.name.slice(0, 24)}`, `a:wl:${u.id}`).row();
+  await ctx.reply(batch, { reply_markup: kb.text("⬅️ Menyu", "menu") });
 }
 
 async function sendBannerList(ctx: Context): Promise<void> {
@@ -91,6 +96,14 @@ async function sendBannerList(ctx: Context): Promise<void> {
 }
 
 export function registerAdminExtraHandlers(bot: Bot): void {
+  bot.callbackQuery(/^a:wl:([\w-]{1,64})$/, async (ctx) => {
+    const userId = await tapped(ctx);
+    const chatId = chatIdOf(ctx);
+    if (!chatId || !(await requireRole(ctx, ["ADMIN"]))) return;
+    setPending(chatId, { kind: "admin-topup", userId });
+    await ctx.reply("💳 Hamyonga qancha so'm qo'shilsin? Faqat raqam (ayirish uchun minus bilan, masalan -5000).\n(Bekor qilish: /menu)");
+  });
+
   // Admin override by IMEI: the new status replaces every open record, so a check shows one answer.
   bot.callbackQuery(/^a:st:(\d{15}):([slimc])$/, async (ctx) => {
     await ctx.answerCallbackQuery().catch(() => undefined);
@@ -300,4 +313,17 @@ export async function handleAdminInput(ctx: Context, chatId: string, kind: "admi
     info.found.length ? `📢 Topilgan xabarlari:\n${info.found.map((f) => `• ${f.finderName} · ${f.finderPhone} · ${f.status} · ${f.createdAt.slice(0, 10)}`).join("\n")}` : null,
   ].filter((l) => l !== null);
   await ctx.reply(`${lines.join("\n")}\n\n⚙️ Holatni o'zgartirish:`, { reply_markup: statusKeyboard(luhn.normalized) });
+}
+
+/** Amount reply for an admin wallet top-up; the account owner is told on Telegram. */
+export async function handleAdminTopupInput(ctx: Context, chatId: string, userId: string, text: string): Promise<void> {
+  clearPending(chatId);
+  const who = await requireRole(ctx, ["ADMIN"]);
+  if (!who) return;
+  const amount = Number(text.replace(/[\s,]/g, ""));
+  const result = await adminTopUp(userId, amount, who.name, "Admin orqali");
+  if ("error" in result) return void (await ctx.reply("❌ Summa butun son bo'lsin (1 dan 10 000 000 gacha).", { reply_markup: BACK_TO_MENU }));
+  if (!result.ok) return void (await ctx.reply(`❌ Balansda buncha mablag' yo'q (${result.balance} so'm).`, { reply_markup: BACK_TO_MENU }));
+  await ctx.reply(`✅ Bajarildi. Yangi balans: ${result.balance.toLocaleString("ru-RU")} so'm.`, { reply_markup: BACK_TO_MENU });
+  await notifyUser(userId, `💳 Hamyoningiz ${amount > 0 ? "to'ldirildi" : "tuzatildi"}: ${amount > 0 ? "+" : ""}${amount.toLocaleString("ru-RU")} so'm.\nBalans: ${result.balance.toLocaleString("ru-RU")} so'm.`);
 }

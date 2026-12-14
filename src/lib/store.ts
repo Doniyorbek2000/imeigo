@@ -2,6 +2,8 @@ import type { StoredOwnedPhone } from "./owner";
 import type { StoredOtp } from "./otp";
 import type { StoredBanner } from "./banners";
 import type { StoredFoundReport } from "./found";
+import type { StoredWalletTxn } from "./wallet";
+import type { StoredWalletPaymeTx } from "./wallet-payme";
 import crypto from "crypto";
 import fs from "fs";
 import net from "net";
@@ -28,6 +30,7 @@ export interface StoredUser {
   role: SeedUserRole;
   telegramChatId?: string | null;
   telegramLinkToken?: string | null;
+  walletBalance?: number;
   createdAt: string;
 }
 
@@ -109,6 +112,8 @@ export interface DemoDbShape {
   otps?: StoredOtp[];
   foundReports?: StoredFoundReport[];
   banners?: StoredBanner[];
+  walletTxns?: StoredWalletTxn[];
+  walletPaymeTxs?: StoredWalletPaymeTx[];
 }
 
 /** True when the record covers this IMEI in either SIM slot. */

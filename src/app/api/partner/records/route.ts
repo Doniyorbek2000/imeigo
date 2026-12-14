@@ -88,9 +88,10 @@ export async function POST(request: NextRequest) {
     }
 
     if (created.length === 0 && errors.length > 0) {
+      const broke = errors.some((e) => e.error === "INSUFFICIENT_FUNDS");
       return NextResponse.json(
-        { error: "No valid IMEIs found", errors },
-        { status: 400 }
+        { error: broke ? "INSUFFICIENT_FUNDS" : "No valid IMEIs found", errors },
+        { status: broke ? 402 : 400 }
       );
     }
 

@@ -39,6 +39,22 @@ export interface AppStrings {
     logout: string;
     telegram: string;
     telegramError: string;
+    wallet: string;
+  };
+  wallet: {
+    title: string;
+    balance: string;
+    priceLine: string;
+    freeLine: string;
+    topupTitle: string;
+    amountLabel: string;
+    payme: string;
+    paymeSoon: string;
+    adminTopup: string;
+    history: string;
+    empty: string;
+    kinds: { TOPUP: string; CHARGE: string; REFUND: string };
+    errors: { BAD_AMOUNT: string; GENERIC: string };
   };
   settings: {
     title: string;
@@ -121,6 +137,22 @@ export const APP_STRINGS: Record<"uz" | "ru" | "en", AppStrings> = {
       logout: "Chiqish",
       telegram: "Telegram botga ulash",
       telegramError: "Telegram havolasini olib bo'lmadi. Keyinroq urinib ko'ring.",
+      wallet: "Hamyon",
+    },
+    wallet: {
+      title: "Hamyon",
+      balance: "Balans",
+      priceLine: "Har bir yangi yozuv uchun {price} so'm yechiladi.",
+      freeLine: "Hozircha yozuvlar bepul.",
+      topupTitle: "Hisobni to'ldirish",
+      amountLabel: "Summa (so'm)",
+      payme: "Payme orqali to'lash",
+      paymeSoon: "Payme orqali to'ldirish tez orada ishga tushadi.",
+      adminTopup: "Admin orqali to'ldirish: Telegram botda \"Adminga yozish\" ni bosing.",
+      history: "Tarix",
+      empty: "Hali amaliyot yo'q.",
+      kinds: { TOPUP: "To'ldirildi", CHARGE: "Yechildi", REFUND: "Qaytarildi" },
+      errors: { BAD_AMOUNT: "Summa 1 000 dan 10 000 000 so'mgacha bo'lsin.", GENERIC: "Xatolik. Qayta urinib ko'ring." },
     },
     settings: {
       title: "Sozlamalar",
@@ -212,6 +244,22 @@ export const APP_STRINGS: Record<"uz" | "ru" | "en", AppStrings> = {
       logout: "Выйти",
       telegram: "Подключить Telegram-бот",
       telegramError: "Не удалось получить ссылку Telegram. Попробуйте позже.",
+      wallet: "Кошелёк",
+    },
+    wallet: {
+      title: "Кошелёк",
+      balance: "Баланс",
+      priceLine: "За каждую новую запись списывается {price} сум.",
+      freeLine: "Пока записи бесплатны.",
+      topupTitle: "Пополнить",
+      amountLabel: "Сумма (сум)",
+      payme: "Оплатить через Payme",
+      paymeSoon: "Пополнение через Payme скоро заработает.",
+      adminTopup: "Пополнение через администратора: в Telegram-боте нажмите «Написать админу».",
+      history: "История",
+      empty: "Операций пока нет.",
+      kinds: { TOPUP: "Пополнение", CHARGE: "Списание", REFUND: "Возврат" },
+      errors: { BAD_AMOUNT: "Сумма от 1 000 до 10 000 000 сум.", GENERIC: "Ошибка. Попробуйте ещё раз." },
     },
     settings: {
       title: "Настройки",
@@ -303,6 +351,22 @@ export const APP_STRINGS: Record<"uz" | "ru" | "en", AppStrings> = {
       logout: "Log out",
       telegram: "Connect the Telegram bot",
       telegramError: "Couldn't get the Telegram link. Try again later.",
+      wallet: "Wallet",
+    },
+    wallet: {
+      title: "Wallet",
+      balance: "Balance",
+      priceLine: "Each new record costs {price} so'm.",
+      freeLine: "Records are free for now.",
+      topupTitle: "Top up",
+      amountLabel: "Amount (so'm)",
+      payme: "Pay with Payme",
+      paymeSoon: "Top-up with Payme is coming soon.",
+      adminTopup: "Top up through an admin: tap \"Write to admin\" in the Telegram bot.",
+      history: "History",
+      empty: "No transactions yet.",
+      kinds: { TOPUP: "Top-up", CHARGE: "Charge", REFUND: "Refund" },
+      errors: { BAD_AMOUNT: "Amount must be 1,000 to 10,000,000 so'm.", GENERIC: "Something went wrong. Try again." },
     },
     settings: {
       title: "Settings",

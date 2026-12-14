@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
+  Wallet,
   ChevronRight,
   Headphones,
   History,
@@ -90,6 +91,7 @@ export function ProfileScreen() {
         : [{ href: "/my-phones", label: p.myPhones, icon: Smartphone }];
   const menu: MenuItem[] = [
     ...roleItems,
+    ...(session && session.role !== "ADMIN" ? [{ href: "/wallet", label: p.wallet, icon: Wallet }] : []),
     { href: "/history", label: p.history, icon: History },
     { href: TELEGRAM_BOT_URL, label: p.support, icon: Headphones, external: true },
     { href: "/settings", label: p.settings, icon: Settings },

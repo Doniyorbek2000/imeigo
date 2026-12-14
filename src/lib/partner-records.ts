@@ -2,6 +2,7 @@ import { parseOptionalImei2, parseOptionalSerial, validateImeiLuhn } from "./luh
 import type { SeedImeiStatus } from "./seed-data";
 import { createImeiReport, type StoredImeiRecord, type StoredPartnerStore } from "./store";
 import { decodeTac } from "./tac-db";
+import { chargeForRecord, refundCharge } from "./wallet";
 
 export interface PartnerEntry {
   imei: string;
@@ -30,9 +31,31 @@ export async function addPartnerRecord(
   const serialNumber = parseOptionalSerial(entry.serialNumber);
   if (serialNumber === "invalid") return { error: "Invalid serial number (5-20 letters/digits)" };
 
+  // Paid from the store owner's wallet before the record exists; given back if creating it fails.
+  const charge = await chargeForRecord(store.userId, "PARTNER", `Yozuv: ${luhn.normalized}`);
+  if ("error" in charge) return { error: "INSUFFICIENT_FUNDS" };
+
   const tacInfo = decodeTac(luhn.normalized);
+  try {
+    return { record: await createPartnerImeiRecord(store, submittedById, entry, status, luhn.normalized, imei2, serialNumber, tacInfo) };
+  } catch (err) {
+    await refundCharge(store.userId, charge.charged, `Qaytarildi: ${luhn.normalized}`);
+    throw err;
+  }
+}
+
+async function createPartnerImeiRecord(
+  store: StoredPartnerStore,
+  submittedById: string,
+  entry: PartnerEntry,
+  status: SeedImeiStatus,
+  imei: string,
+  imei2: string | null,
+  serialNumber: string | null,
+  tacInfo: ReturnType<typeof decodeTac>,
+): Promise<StoredImeiRecord> {
   const { data: record } = await createImeiReport({
-    imei: luhn.normalized,
+    imei,
     imei2,
     serialNumber,
     tac: tacInfo.tac,
@@ -49,5 +72,5 @@ export async function addPartnerRecord(
     partnerStoreId: store.id,
     submittedById,
   });
-  return { record };
+  return record;
 }

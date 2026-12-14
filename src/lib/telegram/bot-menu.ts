@@ -1,7 +1,7 @@
 import { InlineKeyboard, type Bot, type Context } from "grammy";
 import { findChatIdentity, linkUserChat, unlinkChat, USER_LINK_PREFIX } from "./accounts";
 import { adminMenuRows } from "./bot-admin";
-import { adminExtraMenuRows, handleAdminInput } from "./bot-admin-extra";
+import { adminExtraMenuRows, handleAdminInput, handleAdminTopupInput } from "./bot-admin-extra";
 import { chatIdOf, clearPending, takePending } from "./bot-kit";
 import { mdmMenuRows, resolveMdm } from "./bot-mdm";
 import { ownerMenuRows } from "./bot-owner";
@@ -104,6 +104,7 @@ export async function handlePendingInput(ctx: Context, text: string): Promise<bo
   else if (input.kind === "lost-number" || input.kind === "lost-code") await handleLostInput(ctx, chatId, input, text);
   else if (input.kind === "appeal") await handleAppealInput(ctx, chatId, text);
   else if (input.kind === "admin-reply") await handleAdminReplyInput(ctx, chatId, input.chatId, text);
+  else if (input.kind === "admin-topup") await handleAdminTopupInput(ctx, chatId, input.userId, text);
   else await handleAdminInput(ctx, chatId, input.kind, text);
   return true;
 }

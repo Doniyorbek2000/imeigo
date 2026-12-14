@@ -35,6 +35,7 @@ export interface AdminUserRow {
   role: "USER" | "PARTNER" | "ADMIN";
   storeName: string | null;
   telegramLinked: boolean;
+  walletBalance: number;
   createdAt: string;
   phones: AdminUserPhone[];
 }
@@ -129,6 +130,7 @@ export async function listAdminUsers(opts: { q?: string; role?: AdminUserRow["ro
         role: u.role,
         storeName: u.partnerStore?.storeName ?? null,
         telegramLinked: Boolean(u.telegramChatId),
+        walletBalance: u.walletBalance,
         createdAt: u.createdAt.toISOString(),
         phones: u.ownedPhones.map((p) => ({
           imei: p.imei,
@@ -166,6 +168,7 @@ export async function listAdminUsers(opts: { q?: string; role?: AdminUserRow["ro
           role: u.role,
           storeName: db.partnerStores.find((s) => s.userId === u.id)?.storeName ?? null,
           telegramLinked: Boolean(u.telegramChatId),
+          walletBalance: u.walletBalance ?? 0,
           createdAt: u.createdAt,
           phones: phones
             .filter((p) => p.userId === u.id)

@@ -43,7 +43,8 @@ export type PendingInput =
   | { kind: "lost-number"; by: LostActor }
   | { kind: "lost-code"; by: LostActor; phone12: string }
   | { kind: "appeal" }
-  | { kind: "admin-reply"; chatId: string };
+  | { kind: "admin-reply"; chatId: string }
+  | { kind: "admin-topup"; userId: string };
 
 /** Who is changing a phone's status with an SMS code: its owner, or a store holding the customer's code. */
 export type LostActor = "self" | "store";
