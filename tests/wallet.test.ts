@@ -2,9 +2,29 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { registerOwnerAccount } from "../src/lib/owner";
 import { adminTopUp, chargeForRecord, getWallet, refundCharge } from "../src/lib/wallet";
-import { handlePaymeWallet } from "../src/lib/wallet-payme";
+import { clickSign, handleClickWallet, type ClickFields } from "../src/lib/wallet-click";
+import { handlePaymeWallet, ipInNetworks } from "../src/lib/wallet-payme";
+import { getPaymentsReport, tashkentDayStart } from "../src/lib/payments-report";
 
 process.env.WALLET_CHARGING = "on";
+process.env.CLICK_WALLET_SERVICE_ID = "1234";
+process.env.CLICK_WALLET_MERCHANT_ID = "5678";
+process.env.CLICK_WALLET_SECRET_KEY = "click-test-secret";
+
+let clickSeq = Math.floor(Math.random() * 1e9);
+
+/** A Click call signed the way Click signs it. */
+function clickCall(fields: Partial<ClickFields> & { action: string }, sign = true): ClickFields {
+  const f: ClickFields = {
+    service_id: "1234",
+    click_paydoc_id: "77",
+    sign_time: "2026-12-14 10:00:00",
+    error: "0",
+    error_note: "Success",
+    ...fields,
+  } as ClickFields;
+  return { ...f, sign_string: sign ? clickSign(f, "click-test-secret") : "0".repeat(32) };
+}
 
 async function newUser(): Promise<string> {
   const phone12 = `99893${String(Math.floor(Math.random() * 10_000_000)).padStart(7, "0")}`;
@@ -57,4 +77,61 @@ test("Payme top-up credits once and a cancel takes it back only if unspent", asy
 
   const statement = await handlePaymeWallet("GetStatement", { from: 0, to: Date.now() + 1000 });
   assert.ok("result" in statement);
+
+  const noId = await handlePaymeWallet("CreateTransaction", { ...params, id: "" });
+  assert.ok("error" in noId && noId.error.code === -32600);
+  const unknown = await handlePaymeWallet("Nope", {});
+  assert.ok("error" in unknown && unknown.error.code === -32601 && unknown.error.message.ru.length > 0);
+});
+
+test("Payme caller networks: CIDR, bare address, IPv4-mapped IPv6", () => {
+  assert.equal(ipInNetworks("185.234.113.1", "185.234.113.0/28"), true);
+  assert.equal(ipInNetworks("185.234.113.15", "185.234.113.0/28"), true);
+  assert.equal(ipInNetworks("185.234.113.16", "185.234.113.0/28"), false);
+  assert.equal(ipInNetworks("::ffff:185.234.113.7", "185.234.113.0/28"), true);
+  assert.equal(ipInNetworks("10.0.0.5", "1.1.1.1, 10.0.0.5"), true);
+  assert.equal(ipInNetworks("unknown", "185.234.113.0/28"), false);
+});
+
+test("Click Prepare/Complete credits once, checks sign, amount and cancels", async () => {
+  const userId = await newUser();
+  const id = String(++clickSeq);
+  const prepare = clickCall({ click_trans_id: id, merchant_trans_id: userId, amount: "15000", action: "0" });
+
+  assert.equal((await handleClickWallet({ ...prepare, sign_string: "0".repeat(32) })).error, -1, "bad signature");
+  assert.equal((await handleClickWallet(clickCall({ click_trans_id: id, merchant_trans_id: "nobody", amount: "15000", action: "0" }))).error, -5);
+  assert.equal((await handleClickWallet(clickCall({ click_trans_id: String(++clickSeq), merchant_trans_id: userId, amount: "500", action: "0" }))).error, -2);
+  assert.equal((await handleClickWallet(clickCall({ click_trans_id: id, merchant_trans_id: userId, amount: "15000", action: "7" }))).error, -3);
+
+  const prepared = await handleClickWallet(prepare);
+  assert.equal(prepared.error, 0);
+  assert.equal(prepared.merchant_prepare_id, Number(id));
+  assert.equal((await handleClickWallet(prepare)).error, 0, "a retried Prepare is answered the same way");
+
+  const complete = clickCall({ click_trans_id: id, merchant_trans_id: userId, merchant_prepare_id: id, amount: "15000", action: "1" });
+  assert.equal((await handleClickWallet(clickCall({ click_trans_id: id, merchant_trans_id: userId, merchant_prepare_id: id, amount: "16000", action: "1" }))).error, -2);
+  assert.equal((await handleClickWallet(clickCall({ click_trans_id: id, merchant_trans_id: userId, merchant_prepare_id: "1", amount: "15000", action: "1" }))).error, -6);
+  const done = await handleClickWallet(complete);
+  assert.equal(done.error, 0);
+  assert.equal(done.merchant_confirm_id, Number(id));
+  assert.equal((await handleClickWallet(complete)).error, -4, "second Complete: already paid");
+  assert.equal((await getWallet(userId, "USER")).balance, 15_000, "credited once");
+
+  // A payment Click reports as failed is cancelled and never credited.
+  const id2 = String(++clickSeq);
+  await handleClickWallet(clickCall({ click_trans_id: id2, merchant_trans_id: userId, amount: "3000", action: "0" }));
+  const failed = await handleClickWallet(clickCall({ click_trans_id: id2, merchant_trans_id: userId, merchant_prepare_id: id2, amount: "3000", action: "1", error: "-5017" }));
+  assert.equal(failed.error, -9);
+  assert.equal((await handleClickWallet(clickCall({ click_trans_id: id2, merchant_trans_id: userId, merchant_prepare_id: id2, amount: "3000", action: "1" }))).error, -9);
+  assert.equal((await getWallet(userId, "USER")).balance, 15_000);
+
+  const report = await getPaymentsReport();
+  const rows = report.rows.filter((r) => r.userId === userId);
+  assert.deepEqual(rows.map((r) => r.status).sort(), ["CANCELLED", "PAID"]);
+  assert.ok(report.month.click >= 15_000);
+});
+
+test("Tashkent day starts at 19:00 UTC the evening before", () => {
+  assert.equal(new Date(tashkentDayStart(Date.UTC(2026, 11, 14, 3, 0))).toISOString(), "2026-12-13T19:00:00.000Z");
+  assert.equal(new Date(tashkentDayStart(Date.UTC(2026, 11, 14, 20, 0))).toISOString(), "2026-12-14T19:00:00.000Z");
 });

@@ -1,7 +1,42 @@
 import { InlineKeyboard } from "grammy";
 import { moderateImeiRecord, setPartnerVerification, type StoredImeiRecord } from "../store";
+import { walletOwner } from "../wallet";
+import { som } from "./bot-kit";
 import { mdmCall } from "./mdm-client";
 import { notifyAdmins, notifyUser } from "./notify";
+
+const ROLE_LABEL: Record<string, string> = { USER: "Foydalanuvchi", PARTNER: "Do'kon", ADMIN: "Admin" };
+
+/**
+ * Money moved by a payment provider: a receipt to the account owner and a line to every admin.
+ * `amount` is in so'm, negative when the provider reversed a payment. Never throws.
+ */
+export async function announceWalletPayment(userId: string, amount: number, provider: string, receipt?: string | null): Promise<void> {
+  try {
+    const owner = await walletOwner(userId);
+    if (!owner) return;
+    const credit = amount > 0;
+    await notifyUser(
+      userId,
+      credit
+        ? `✅ Hamyon to'ldirildi: +${som(amount)} (${provider}).\n💳 Balans: ${som(owner.balance)}.${receipt ? `\n🧾 Chek: ${receipt}` : ""}`
+        : `↩️ ${provider} to'lovi bekor qilindi: −${som(-amount)}.\n💳 Balans: ${som(owner.balance)}.`,
+      new InlineKeyboard().text("💳 Hamyon", "w:show"),
+    );
+    await notifyAdmins(
+      [
+        credit ? `💰 To'lov: +${som(amount)} · ${provider}` : `↩️ Qaytarildi: −${som(-amount)} · ${provider}`,
+        `👤 ${owner.name} · ${ROLE_LABEL[owner.role] ?? owner.role}${owner.phone ? ` · 📞 ${owner.phone}` : ""}`,
+        `💳 Balansi: ${som(owner.balance)}`,
+        receipt ? `🧾 ${receipt}` : null,
+      ]
+        .filter(Boolean)
+        .join("\n"),
+    );
+  } catch (err) {
+    console.error("[telegram-events] wallet payment", err);
+  }
+}
 
 /**
  * Domain actions that also tell the people concerned on Telegram. The web routes and the bot both call

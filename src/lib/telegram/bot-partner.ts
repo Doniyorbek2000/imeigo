@@ -104,12 +104,13 @@ export async function handlePartnerAddInput(ctx: Context, chatId: string, step: 
   if (!data.store) return void (await ctx.reply("Do'kon profili topilmadi."));
   const contract = text.trim() === "-" ? "" : text.trim().slice(0, 60);
   const result = await addPartnerRecord(data.store, who.userId, { imei: imei ?? "", contractNumber: contract }, "INSTALLMENT");
+  const noFunds = "error" in result && result.error === "INSUFFICIENT_FUNDS";
   await ctx.reply(
     "error" in result
-      ? result.error === "INSUFFICIENT_FUNDS"
-        ? "💳 Hamyonda mablag' yetarli emas. Saytda Profil → Hamyon bo'limidan to'ldiring yoki adminga yozing."
+      ? noFunds
+        ? "💳 Hamyonda mablag' yetarli emas. Hamyonni to'ldiring (Payme yoki Click) va qayta qo'shing."
         : "❌ IMEI noto'g'ri (Luhn nazorati mos kelmadi). Qaytadan: ➕ Telefon qo'shish."
       : `✅ Qo'shildi: ${result.record.imei}${data.store.verified ? "" : "\n🕓 Do'koningiz tasdiqlangach bazada ko'rinadi."}`,
-    { reply_markup: BACK_TO_MENU },
+    { reply_markup: noFunds ? new InlineKeyboard().text("💳 Hamyonni to'ldirish", "w:show").row().text("⬅️ Menyu", "menu") : BACK_TO_MENU },
   );
 }

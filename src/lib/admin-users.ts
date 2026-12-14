@@ -1,3 +1,4 @@
+import { toCsv } from "./csv";
 import { prisma } from "./prisma";
 import { withDb } from "./store";
 
@@ -41,6 +42,31 @@ export interface AdminUserRow {
 }
 
 export const ADMIN_USERS_LIMIT = 200;
+/** shortcut: the export builds one in-memory file; stream it page by page if users ever pass this. */
+export const ADMIN_USERS_EXPORT_LIMIT = 50_000;
+
+const ROLE_UZ: Record<AdminUserRow["role"], string> = { USER: "Telefon egasi", PARTNER: "Do'kon", ADMIN: "Admin" };
+
+/** The admin's user-list download: one row per user, their saved phones' IMEIs joined in one cell. */
+export function usersCsv(rows: AdminUserRow[]): string {
+  const head = ["Ism", "Rol", "Login", "Telefon", "Email", "Do'kon", "Telegram", "Hamyon (so'm)", "Telefonlar soni", "IMEI", "Ro'yxatdan o'tgan"];
+  return toCsv(
+    head,
+    rows.map((u) => [
+      u.name,
+      ROLE_UZ[u.role],
+      u.login,
+      u.phone,
+      u.email,
+      u.storeName,
+      u.telegramLinked ? "ha" : "yo'q",
+      u.walletBalance,
+      u.phones.length,
+      u.phones.map((p) => [p.imei, p.imei2].filter(Boolean).join("/")).join("; "),
+      u.createdAt,
+    ]),
+  );
+}
 
 function startOfToday(): Date {
   const d = new Date();
@@ -96,7 +122,7 @@ function loginOf(email: string): string {
 export async function listAdminUsers(opts: { q?: string; role?: AdminUserRow["role"]; limit?: number }): Promise<AdminUserRow[]> {
   const q = (opts.q ?? "").trim().slice(0, 80);
   const digits = q.replace(/\D/g, "");
-  const limit = Math.min(opts.limit ?? ADMIN_USERS_LIMIT, ADMIN_USERS_LIMIT);
+  const limit = Math.min(opts.limit ?? ADMIN_USERS_LIMIT, ADMIN_USERS_EXPORT_LIMIT);
 
   const { data } = await withDb<AdminUserRow[]>(
     async () => {

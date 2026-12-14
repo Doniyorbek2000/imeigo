@@ -9,6 +9,7 @@ import { handleLinkPayload, handlePendingInput, registerMenuHandlers } from "./t
 import { registerMdmHandlers } from "./telegram/bot-mdm";
 import { registerOwnerHandlers } from "./telegram/bot-owner";
 import { registerPartnerHandlers } from "./telegram/bot-partner";
+import { registerWalletHandlers } from "./telegram/bot-wallet";
 
 let cachedBot: Bot | null = null;
 let cachedToken: string | null = null;
@@ -222,6 +223,7 @@ export function getTelegramBot(): Bot | null {
   registerPartnerHandlers(bot);
   registerOwnerHandlers(bot);
   registerMdmHandlers(bot);
+  registerWalletHandlers(bot);
 
   bot.on("message:text", async (ctx) => {
     const text = ctx.message.text.trim();

@@ -254,4 +254,29 @@ model WalletPaymeTx {
   cancelTime  DateTime?
 
   @@index([createTime])
+  @@index([userId])
+}
+
+// Click SHOP API transactions for wallet top-ups (merchant_trans_id = user id).
+model WalletClickTx {
+  id           String    @id // Click's click_trans_id
+  userId       String
+  amount       Int // so'm, as Click sends it
+  state        Int // 0 prepared, 1 completed, -1 cancelled
+  paydocId     String? // click_paydoc_id, the number on the payer's receipt
+  errorCode    Int? // Click's own error when it reported a failed payment at Complete
+  createTime   DateTime  @default(now())
+  completeTime DateTime?
+  cancelTime   DateTime?
+
+  @@index([createTime])
+  @@index([userId])
+}
+
+/// Newest store-app version per platform, set by the admin after a store release: older apps are asked to update.
+model AppRelease {
+  platform  String   @id // "android" | "ios"
+  version   String // "1.4", compared with the installed app's version name
+  force     Boolean  @default(false) // true: the prompt cannot be closed
+  updatedAt DateTime @updatedAt
 }

@@ -22,6 +22,8 @@ import { ADMIN_ITEM, AdminChip, AdminSection, BTN_DANGER_SOFT, BTN_PRIMARY } fro
 import { AdminBannersPanel } from "@/components/admin/AdminBannersPanel";
 import { AdminFoundPanel } from "@/components/admin/AdminFoundPanel";
 import { AdminImeiPanel } from "@/components/admin/AdminImeiPanel";
+import { AdminPaymentsPanel } from "@/components/admin/AdminPaymentsPanel";
+import { AdminAppReleasePanel } from "@/components/admin/AdminAppReleasePanel";
 import { AdminUsersPanel } from "@/components/admin/AdminUsersPanel";
 
 interface AdminOverviewData {
@@ -356,6 +358,9 @@ export default function AdminPanelPage() {
           </div>
         )}
       </AdminSection>
+
+      <AdminPaymentsPanel />
+      <AdminAppReleasePanel />
 
       <AdminUsersPanel />
 

@@ -4,6 +4,8 @@ import type { StoredBanner } from "./banners";
 import type { StoredFoundReport } from "./found";
 import type { StoredWalletTxn } from "./wallet";
 import type { StoredWalletPaymeTx } from "./wallet-payme";
+import type { StoredWalletClickTx } from "./wallet-click";
+import type { StoredAppRelease } from "./app-release";
 import crypto from "crypto";
 import fs from "fs";
 import net from "net";
@@ -114,6 +116,8 @@ export interface DemoDbShape {
   banners?: StoredBanner[];
   walletTxns?: StoredWalletTxn[];
   walletPaymeTxs?: StoredWalletPaymeTx[];
+  walletClickTxs?: StoredWalletClickTx[];
+  appReleases?: StoredAppRelease[];
 }
 
 /** True when the record covers this IMEI in either SIM slot. */

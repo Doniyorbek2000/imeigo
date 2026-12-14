@@ -1,9 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Bot, Loader2, Search, Smartphone, Users, Wallet } from "lucide-react";
+import { Bot, Download, Loader2, Search, Smartphone, Users, Wallet } from "lucide-react";
 import type { AdminCounts, AdminUserRow } from "@/lib/admin-users";
-import { ADMIN_ITEM, AdminChip, AdminSection } from "./AdminUi";
+import { ADMIN_ITEM, AdminChip, AdminSection, BTN_NEUTRAL_SOFT } from "./AdminUi";
 
 // shortcut: admin-only screens are in Uzbek only (one operator); move to i18n if other-language admins appear.
 const ROLE_UZ: Record<AdminUserRow["role"], string> = { USER: "Telefon egasi", PARTNER: "Do'kon", ADMIN: "Admin" };
@@ -60,6 +60,9 @@ export function AdminUsersPanel() {
     await load(q.trim(), role);
   };
 
+  // The download uses the same search and role as the list on screen, but has no 200-row cap.
+  const exportParams = new URLSearchParams({ ...(q.trim() ? { q: q.trim() } : {}), ...(role ? { role } : {}) }).toString();
+
   useEffect(() => {
     const timer = setTimeout(() => void load(q.trim(), role), 300);
     return () => clearTimeout(timer);
@@ -111,6 +114,9 @@ export function AdminUsersPanel() {
             <option value="ADMIN">Adminlar</option>
           </select>
         </label>
+        <a href={`/api/admin/users/export?${exportParams}`} download className={BTN_NEUTRAL_SOFT}>
+          <Download aria-hidden className="h-3.5 w-3.5" /> Ro'yxatni yuklab olish (Excel)
+        </a>
       </div>
 
       {failed && (

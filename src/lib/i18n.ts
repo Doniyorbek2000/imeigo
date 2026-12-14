@@ -347,6 +347,14 @@ export interface Dictionary {
     statusVerified: string;
     statusPending: string;
   };
+  /** Store app only: shown on start when Play Market / App Store has a newer version than the installed one. */
+  appUpdate: {
+    title: string;
+    text: string;
+    forceText: string;
+    button: string;
+    later: string;
+  };
   /** PWA install banner: Android uses the browser prompt, iOS gets Share > Add to Home Screen steps. */
   install: {
     title: string;
@@ -930,6 +938,13 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
       noPartners: "Hali ro'yxatdan o'tgan do'kon yo'q.",
       statusVerified: "Tasdiqlangan",
       statusPending: "Kutilmoqda",
+    },
+    appUpdate: {
+      title: "Yangi versiya chiqdi",
+      text: "IMEGO ning {version} versiyasi tayyor. Yangi imkoniyatlar va tuzatishlar uchun ilovani yangilang.",
+      forceText: "Ilovaning bu versiyasi eskirgan. Davom etish uchun {version} versiyasini o'rnating.",
+      button: "Yangilash",
+      later: "Keyinroq",
     },
     install: {
       title: "IMEGO ilovasini o'rnating",
@@ -1552,6 +1567,13 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
       statusVerified: "Подтверждён",
       statusPending: "Ожидает",
     },
+    appUpdate: {
+      title: "Вышла новая версия",
+      text: "Версия IMEGO {version} готова. Обновите приложение, чтобы получить новые функции и исправления.",
+      forceText: "Эта версия приложения устарела. Чтобы продолжить, установите версию {version}.",
+      button: "Обновить",
+      later: "Позже",
+    },
     install: {
       title: "Установите приложение IMEGO",
       desc: "Сканирование и проверка в одно касание с главного экрана.",
@@ -2172,6 +2194,13 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
       noPartners: "No stores have registered yet.",
       statusVerified: "Verified",
       statusPending: "Pending",
+    },
+    appUpdate: {
+      title: "A new version is out",
+      text: "IMEGO {version} is ready. Update the app to get the new features and fixes.",
+      forceText: "This version of the app is out of date. Install version {version} to continue.",
+      button: "Update",
+      later: "Later",
     },
     install: {
       title: "Install the IMEGO app",

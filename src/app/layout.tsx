@@ -4,6 +4,7 @@ import { Inter, Source_Code_Pro } from "next/font/google";
 import { AppProvider } from "@/components/AppProvider";
 import { Navbar, Footer } from "@/components/Navbar";
 import { InstallPrompt } from "@/components/InstallPrompt";
+import { AppUpdatePrompt } from "@/components/AppUpdatePrompt";
 import { AppTabBar } from "@/components/AppTabBar";
 import { ServiceWorkerRegister } from "@/components/ServiceWorkerRegister";
 import { SITE_NAME, SITE_URL } from "@/lib/seo";
@@ -83,6 +84,7 @@ export default async function RootLayout({
           <main className="flex-1 standalone:pb-[calc(4rem+env(safe-area-inset-bottom))]">{children}</main>
           <Footer />
           <InstallPrompt />
+          <AppUpdatePrompt />
           <AppTabBar />
           <ServiceWorkerRegister />
         </AppProvider>

@@ -9,6 +9,7 @@ import { handlePartnerAddInput, partnerMenuRows } from "./bot-partner";
 import { handleOwnerReportInput } from "./bot-owner";
 import { handleAdminReplyInput, handleAppealInput, handleLostInput, lostMenuRows } from "./bot-lost";
 import { isMdmBridgeConfigured, mdmCall, MDM_LINK_PREFIX } from "./mdm-client";
+import { adminPaymentsMenuRows, handleWalletAmountInput, walletMenuRows } from "./bot-wallet";
 
 const ROLE_UZ = { USER: "Foydalanuvchi", PARTNER: "Do'kon", ADMIN: "Administrator" } as const;
 
@@ -23,9 +24,8 @@ export async function sendMenu(ctx: Context, baseUrl: string): Promise<void> {
 
   if (web) {
     header.push(`👤 ${web.name} · ${ROLE_UZ[web.role]}`);
-    if (web.role === "ADMIN") adminExtraMenuRows(adminMenuRows(kb));
-    else if (web.role === "PARTNER") partnerMenuRows(kb);
-    else ownerMenuRows(kb);
+    if (web.role === "ADMIN") adminPaymentsMenuRows(adminExtraMenuRows(adminMenuRows(kb)));
+    else walletMenuRows(web.role === "PARTNER" ? partnerMenuRows(kb) : ownerMenuRows(kb));
   }
   if (mdm?.identity) {
     header.push(`🏪 Nasiya paneli: ${mdm.identity.storeName ?? mdm.identity.email}${mdm.identity.role === "SUPER_ADMIN" ? " · super admin" : ""}`);
@@ -105,6 +105,7 @@ export async function handlePendingInput(ctx: Context, text: string): Promise<bo
   else if (input.kind === "appeal") await handleAppealInput(ctx, chatId, text);
   else if (input.kind === "admin-reply") await handleAdminReplyInput(ctx, chatId, input.chatId, text);
   else if (input.kind === "admin-topup") await handleAdminTopupInput(ctx, chatId, input.userId, text);
+  else if (input.kind === "wallet-amount") await handleWalletAmountInput(ctx, chatId, text);
   else await handleAdminInput(ctx, chatId, input.kind, text);
   return true;
 }

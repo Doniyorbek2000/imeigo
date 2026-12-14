@@ -1,5 +1,6 @@
+import type { Prisma } from "@prisma/client";
 import { prisma } from "./prisma";
-import { makeId, withDb } from "./store";
+import { makeId, withDb, type DemoDbShape } from "./store";
 
 /**
  * Prepaid wallet: each new record (a phone a user saves, an IMEI a store enters) is paid from the
@@ -79,7 +80,56 @@ export async function applyWalletChange(input: {
   return data;
 }
 
-export type ChargeResult = { charged: number } | { error: "INSUFFICIENT_FUNDS"; price: number; balance: number };
+export interface LedgerLine {
+  userId: string;
+  amount: number;
+  kind: WalletKind;
+  note: string | null;
+  createdBy: string | null;
+}
+
+/** Thrown when a debit would overdraw (or the account is gone); inside a DB transaction it rolls everything back. */
+export const WALLET_SPENT = "WALLET_SPENT";
+
+/** Inside a DB transaction: moves the balance and writes the ledger line. Returns the new balance. */
+export async function ledgerMoveTx(db: Prisma.TransactionClient, line: LedgerLine): Promise<number> {
+  const moved = await db.user.updateMany({
+    where: { id: line.userId, ...(line.amount < 0 ? { walletBalance: { gte: -line.amount } } : {}) },
+    data: { walletBalance: { increment: line.amount } },
+  });
+  if (moved.count !== 1) throw new Error(WALLET_SPENT);
+  const user = await db.user.findUnique({ where: { id: line.userId }, select: { walletBalance: true } });
+  const balance = user?.walletBalance ?? 0;
+  await db.walletTxn.create({ data: { ...line, balance } });
+  return balance;
+}
+
+/** Same as ledgerMoveTx for the local JSON DB; checks before it changes anything, so a throw leaves no trace. */
+export function ledgerMoveDemo(db: DemoDbShape, line: LedgerLine, id = makeId("wtx")): number {
+  const user = db.users.find((u) => u.id === line.userId);
+  const balance = (user?.walletBalance ?? 0) + line.amount;
+  if (!user || balance < 0) throw new Error(WALLET_SPENT);
+  user.walletBalance = balance;
+  db.walletTxns = [{ id, ...line, balance, createdAt: new Date().toISOString() }, ...(db.walletTxns ?? [])];
+  return balance;
+}
+
+/** Who a wallet belongs to (for receipts and admin alerts); null when there is no such account. */
+export async function walletOwner(userId: string): Promise<{ id: string; name: string; phone: string | null; role: Role; balance: number } | null> {
+  const { data } = await withDb(
+    async () => {
+      const u = await prisma.user.findUnique({ where: { id: userId }, select: { id: true, name: true, phone: true, role: true, walletBalance: true } });
+      return u ? { id: u.id, name: u.name, phone: u.phone, role: u.role as Role, balance: u.walletBalance } : null;
+    },
+    (db) => {
+      const u = db.users.find((x) => x.id === userId);
+      return { result: u ? { id: u.id, name: u.name, phone: u.phone ?? null, role: u.role as Role, balance: u.walletBalance ?? 0 } : null };
+    },
+  );
+  return data;
+}
+
+export type ChargeResult ={ charged: number } | { error: "INSUFFICIENT_FUNDS"; price: number; balance: number };
 
 /** Takes the price of one record; `charged` is 0 when the role or the config makes it free. */
 export async function chargeForRecord(userId: string, role: Role, note: string): Promise<ChargeResult> {

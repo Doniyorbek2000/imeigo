@@ -74,13 +74,25 @@ export interface AppStrings {
     freeLine: string;
     topupTitle: string;
     amountLabel: string;
-    payme: string;
-    paymeSoon: string;
-    adminTopup: string;
+    method: string;
+    paymeHint: string;
+    clickHint: string;
+    testMode: string;
+    payBtn: string;
+    limits: string;
+    recordsLeft: string;
+    secure: string;
+    onlineSoon: string;
+    adminTitle: string;
+    adminHint: string;
+    adminNote: string;
+    checking: string;
+    received: string;
+    notYet: string;
     history: string;
     empty: string;
     kinds: { TOPUP: string; CHARGE: string; REFUND: string };
-    errors: { BAD_AMOUNT: string; GENERIC: string };
+    errors: { BAD_AMOUNT: string; PROVIDER_UNAVAILABLE: string; GENERIC: string };
   };
   settings: {
     title: string;
@@ -213,13 +225,29 @@ export const APP_STRINGS: Record<"uz" | "ru" | "en", AppStrings> = {
       freeLine: "Hozircha yozuvlar bepul.",
       topupTitle: "Hisobni to'ldirish",
       amountLabel: "Summa (so'm)",
-      payme: "Payme orqali to'lash",
-      paymeSoon: "Payme orqali to'ldirish tez orada ishga tushadi.",
-      adminTopup: "Admin orqali to'ldirish: Telegram botda \"Adminga yozish\" ni bosing.",
+      method: "To'lov usuli",
+      paymeHint: "Uzcard, Humo · Payme ilovasi",
+      clickHint: "Uzcard, Humo, Visa, Mastercard",
+      testMode: "sinov",
+      payBtn: "{amount} so'm to'lash",
+      limits: "1 000 dan 10 000 000 so'mgacha",
+      recordsLeft: "≈ {n} ta yozuvga yetadi",
+      secure: "To'lov Payme yoki Click sahifasida bo'ladi: karta ma'lumotlari bizga kelmaydi.",
+      onlineSoon: "Onlayn to'lov tez orada ishga tushadi.",
+      adminTitle: "Admin orqali",
+      adminHint: "Naqd yoki karta o'tkazmasi · Telegram",
+      adminNote: "Adminga yozing va hisobingizdagi telefon raqamini yuboring: to'lovdan so'ng admin hamyonni to'ldiradi.",
+      checking: "To'lov tekshirilmoqda… Balans bir necha soniyada yangilanadi.",
+      received: "To'lov qabul qilindi. Rahmat!",
+      notYet: "To'lov hali kelmadi. Pul yechilgan bo'lsa, bir necha daqiqadan so'ng sahifani yangilang yoki adminga yozing.",
       history: "Tarix",
       empty: "Hali amaliyot yo'q.",
       kinds: { TOPUP: "To'ldirildi", CHARGE: "Yechildi", REFUND: "Qaytarildi" },
-      errors: { BAD_AMOUNT: "Summa 1 000 dan 10 000 000 so'mgacha bo'lsin.", GENERIC: "Xatolik. Qayta urinib ko'ring." },
+      errors: {
+        BAD_AMOUNT: "Summa 1 000 dan 10 000 000 so'mgacha bo'lsin.",
+        PROVIDER_UNAVAILABLE: "Bu to'lov usuli hozir ishlamayapti. Boshqasini tanlang.",
+        GENERIC: "Xatolik. Qayta urinib ko'ring.",
+      },
     },
     settings: {
       title: "Sozlamalar",
@@ -361,13 +389,29 @@ export const APP_STRINGS: Record<"uz" | "ru" | "en", AppStrings> = {
       freeLine: "Пока записи бесплатны.",
       topupTitle: "Пополнить",
       amountLabel: "Сумма (сум)",
-      payme: "Оплатить через Payme",
-      paymeSoon: "Пополнение через Payme скоро заработает.",
-      adminTopup: "Пополнение через администратора: в Telegram-боте нажмите «Написать админу».",
+      method: "Способ оплаты",
+      paymeHint: "Uzcard, Humo · приложение Payme",
+      clickHint: "Uzcard, Humo, Visa, Mastercard",
+      testMode: "тест",
+      payBtn: "Оплатить {amount} сум",
+      limits: "от 1 000 до 10 000 000 сум",
+      recordsLeft: "≈ хватит на {n} записей",
+      secure: "Оплата проходит на странице Payme или Click: данные карты к нам не попадают.",
+      onlineSoon: "Онлайн-оплата скоро заработает.",
+      adminTitle: "Через администратора",
+      adminHint: "Наличные или перевод на карту · Telegram",
+      adminNote: "Напишите админу и отправьте номер телефона вашего аккаунта: после оплаты админ пополнит кошелёк.",
+      checking: "Проверяем оплату… Баланс обновится через несколько секунд.",
+      received: "Оплата получена. Спасибо!",
+      notYet: "Оплата ещё не поступила. Если деньги списаны, обновите страницу через пару минут или напишите админу.",
       history: "История",
       empty: "Операций пока нет.",
       kinds: { TOPUP: "Пополнение", CHARGE: "Списание", REFUND: "Возврат" },
-      errors: { BAD_AMOUNT: "Сумма от 1 000 до 10 000 000 сум.", GENERIC: "Ошибка. Попробуйте ещё раз." },
+      errors: {
+        BAD_AMOUNT: "Сумма от 1 000 до 10 000 000 сум.",
+        PROVIDER_UNAVAILABLE: "Этот способ оплаты сейчас недоступен. Выберите другой.",
+        GENERIC: "Ошибка. Попробуйте ещё раз.",
+      },
     },
     settings: {
       title: "Настройки",
@@ -509,13 +553,29 @@ export const APP_STRINGS: Record<"uz" | "ru" | "en", AppStrings> = {
       freeLine: "Records are free for now.",
       topupTitle: "Top up",
       amountLabel: "Amount (so'm)",
-      payme: "Pay with Payme",
-      paymeSoon: "Top-up with Payme is coming soon.",
-      adminTopup: "Top up through an admin: tap \"Write to admin\" in the Telegram bot.",
+      method: "Payment method",
+      paymeHint: "Uzcard, Humo · Payme app",
+      clickHint: "Uzcard, Humo, Visa, Mastercard",
+      testMode: "test",
+      payBtn: "Pay {amount} so'm",
+      limits: "1,000 to 10,000,000 so'm",
+      recordsLeft: "≈ enough for {n} records",
+      secure: "You pay on the Payme or Click page: your card details never reach us.",
+      onlineSoon: "Online payment is coming soon.",
+      adminTitle: "Through the admin",
+      adminHint: "Cash or card transfer · Telegram",
+      adminNote: "Write to the admin and send your account's phone number: after payment the admin tops up the wallet.",
+      checking: "Checking the payment… The balance updates in a few seconds.",
+      received: "Payment received. Thank you!",
+      notYet: "The payment has not arrived yet. If money was taken, refresh in a few minutes or write to the admin.",
       history: "History",
       empty: "No transactions yet.",
       kinds: { TOPUP: "Top-up", CHARGE: "Charge", REFUND: "Refund" },
-      errors: { BAD_AMOUNT: "Amount must be 1,000 to 10,000,000 so'm.", GENERIC: "Something went wrong. Try again." },
+      errors: {
+        BAD_AMOUNT: "Amount must be 1,000 to 10,000,000 so'm.",
+        PROVIDER_UNAVAILABLE: "This payment method is unavailable right now. Choose another.",
+        GENERIC: "Something went wrong. Try again.",
+      },
     },
     settings: {
       title: "Settings",
