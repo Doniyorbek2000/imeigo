@@ -1,19 +1,19 @@
 "use client";
 
 import { useState } from "react";
-import { Hash, Plus, Smartphone, Tag } from "lucide-react";
+import { Hash, Phone, Plus, Smartphone, Tag, UserRound, Users } from "lucide-react";
 import { useApp } from "@/components/AppProvider";
 import { AuthError, AuthField, SubmitButton } from "@/components/auth/AuthFields";
 import { BarcodeScanButton } from "@/components/BarcodeScanButton";
 import { ownerRequest } from "./api";
 
-const EMPTY = { imei: "", imei2: "", serialNumber: "", label: "" };
+const EMPTY = { imei: "", imei2: "", serialNumber: "", label: "", holderName: "", holderPhone: "", backupPhone: "" };
 const digitsOnly = (v: string) => v.replace(/[^\d\s-]/g, "");
 // Kit: IMEI and serial numbers in Red Hat Mono with tabular figures.
 const MONO = "[&_input]:font-mono [&_input]:font-semibold [&_input]:tracking-[0.5px] [&_input]:tabular-nums";
 
-/** Saves one phone; the box scanner fills both IMEIs at once. */
-export function AddPhoneForm({ onAdded }: { onAdded: () => Promise<void> }) {
+/** Saves one phone; the box scanner fills both IMEIs at once. `forOther` adds the holder's name and number. */
+export function AddPhoneForm({ onAdded, forOther = false }: { onAdded: () => Promise<void>; forOther?: boolean }) {
   const { t } = useApp();
   const m = t.myPhones;
   const [form, setForm] = useState(EMPTY);
@@ -23,7 +23,8 @@ export function AddPhoneForm({ onAdded }: { onAdded: () => Promise<void> }) {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsSaving(true);
-    const err = await ownerRequest("/api/my-phones", "POST", form);
+    const body = forOther ? form : { ...form, holderName: "", holderPhone: "" };
+    const err = await ownerRequest("/api/my-phones", "POST", body);
     setIsSaving(false);
     if (err) {
       setError((prev) => ({ message: m.errors[err] ?? m.errors.GENERIC, nonce: (prev?.nonce ?? 0) + 1 }));
@@ -36,22 +37,50 @@ export function AddPhoneForm({ onAdded }: { onAdded: () => Promise<void> }) {
 
   return (
     <section
-      aria-labelledby="add-phone-title"
-      className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-6 dark:border-slate-800 dark:bg-slate-900"
+      id={forOther ? "add-other" : undefined}
+      aria-labelledby={forOther ? "add-other-title" : "add-phone-title"}
+      className="scroll-mt-24 rounded-2xl border border-slate-200 bg-white p-4 sm:p-6 dark:border-slate-800 dark:bg-slate-900"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="add-phone-title" className="flex items-center gap-3 text-lg font-semibold leading-6 text-slate-900 dark:text-slate-100">
+        <h2 id={forOther ? "add-other-title" : "add-phone-title"} className="flex items-center gap-3 text-lg font-semibold leading-6 text-slate-900 dark:text-slate-100">
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300">
-            <Plus aria-hidden className="h-5 w-5" />
+            {forOther ? <Users aria-hidden className="h-5 w-5" /> : <Plus aria-hidden className="h-5 w-5" />}
           </span>
-          {m.addTitle}
+          {forOther ? m.addOtherTitle : m.addTitle}
         </h2>
         <BarcodeScanButton
           onDetected={(imeis) => setForm((f) => ({ ...f, imei: imeis[0] ?? f.imei, imei2: imeis[1] ?? f.imei2 }))}
         />
       </div>
 
+      {forOther && <p className="mt-2 text-sm leading-5 text-slate-600 dark:text-slate-400">{m.addOtherIntro}</p>}
+
       <form onSubmit={handleSubmit} className="mt-4 grid gap-4 sm:grid-cols-2">
+        {forOther && (
+          <>
+            <AuthField
+              label={m.holderNameLabel}
+              icon={UserRound}
+              required
+              autoComplete="off"
+              maxLength={80}
+              value={form.holderName}
+              onChange={(e) => setForm((f) => ({ ...f, holderName: e.target.value }))}
+            />
+            <AuthField
+              label={m.holderPhoneLabel}
+              icon={Phone}
+              required
+              type="tel"
+              inputMode="tel"
+              autoComplete="off"
+              placeholder="+998 90 123 45 67"
+              maxLength={40}
+              value={form.holderPhone}
+              onChange={(e) => setForm((f) => ({ ...f, holderPhone: e.target.value }))}
+            />
+          </>
+        )}
         <AuthField
           label={m.imeiLabel}
           icon={Smartphone}
@@ -92,6 +121,18 @@ export function AddPhoneForm({ onAdded }: { onAdded: () => Promise<void> }) {
           maxLength={40}
           value={form.label}
           onChange={(e) => setForm((f) => ({ ...f, label: e.target.value }))}
+        />
+        <AuthField
+          label={m.backupPhoneLabel}
+          icon={Phone}
+          hint={m.backupPhoneHint}
+          type="tel"
+          inputMode="tel"
+          autoComplete="off"
+          placeholder="+998 90 123 45 67"
+          maxLength={40}
+          value={form.backupPhone}
+          onChange={(e) => setForm((f) => ({ ...f, backupPhone: e.target.value }))}
         />
         <div className="space-y-3 sm:col-span-2">
           <AuthError message={error?.message ?? null} nonce={error?.nonce ?? 0} />

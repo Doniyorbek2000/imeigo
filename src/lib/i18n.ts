@@ -423,6 +423,14 @@ export interface Dictionary {
     accDeleted: string;
     logout: string;
     addTitle: string;
+    addOtherTitle: string;
+    addOtherIntro: string;
+    holderNameLabel: string;
+    holderPhoneLabel: string;
+    backupPhoneLabel: string;
+    backupPhoneHint: string;
+    backupTag: string;
+    holderTag: string;
     imeiLabel: string;
     imeiHint: string;
     imei2Label: string;
@@ -459,7 +467,7 @@ export interface Dictionary {
     passportHint: string;
     added: string;
     deleted: string;
-    errors: Record<"INVALID_PHONE" | "INVALID_NAME" | "INVALID_PASSWORD" | "PHONE_EXISTS" | "INVALID_LOGIN" | "RATE_LIMITED" | "INVALID_EMAIL" | "EMAIL_EXISTS" | "INVALID_CODE" | "CODE_COOLDOWN" | "CODE_LIMIT" | "SMS_FAILED" | "INVALID_IMEI" | "INVALID_IMEI2" | "INVALID_SERIAL" | "DUPLICATE" | "LIMIT" | "INVALID_DESCRIPTION" | "CONSENT_REQUIRED" | "ALREADY_REPORTED" | "REPORT_OPEN" | "WRONG_PASSWORD" | "GENERIC", string>;
+    errors: Record<"INVALID_PHONE" | "INVALID_NAME" | "INVALID_PASSWORD" | "PHONE_EXISTS" | "INVALID_LOGIN" | "RATE_LIMITED" | "INVALID_EMAIL" | "EMAIL_EXISTS" | "INVALID_CODE" | "CODE_COOLDOWN" | "CODE_LIMIT" | "SMS_FAILED" | "INVALID_IMEI" | "INVALID_IMEI2" | "INVALID_SERIAL" | "INVALID_HOLDER_NAME" | "INVALID_HOLDER_PHONE" | "INVALID_BACKUP_PHONE" | "DUPLICATE" | "LIMIT" | "INVALID_DESCRIPTION" | "CONSENT_REQUIRED" | "ALREADY_REPORTED" | "REPORT_OPEN" | "WRONG_PASSWORD" | "GENERIC", string>;
   };
   /** Owner reports a stolen/lost phone; admin approves before buyers see it. */
   report: {
@@ -987,6 +995,14 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
       accDeleted: "Akkauntingiz o'chirildi.",
       logout: "Chiqish",
       addTitle: "Telefon qo'shish",
+      addOtherTitle: "Boshqa shaxs telefonini ro'yxatdan o'tkazish",
+      addOtherIntro: "Oila a'zosi yoki xodimingiz telefonini saqlang: yo'qolsa, siz xabar bera olasiz, topgan odam esa sizga bog'lanadi.",
+      holderNameLabel: "Telefon egasining ismi",
+      holderPhoneLabel: "Telefon egasining raqami",
+      backupPhoneLabel: "Ikkinchi SIM raqami (ixtiyoriy)",
+      backupPhoneHint: "Telefon yo'qolsa, shu raqamlardan biriga kelgan SMS-kod bilan uni Telegram botda yo'qolgan deb belgilaysiz.",
+      backupTag: "2-SIM: {phone}",
+      holderTag: "Egasi: {name}",
       imeiLabel: "IMEI 1",
       imeiHint: "*#06# terib bilib olasiz yoki qutidagi shtrix-kodni skanerlang.",
       imei2Label: "IMEI 2 (ikki SIM bo'lsa)",
@@ -1040,6 +1056,9 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
         INVALID_IMEI: "IMEI 1 noto'g'ri (15 raqam, nazorat raqami mos emas).",
         INVALID_IMEI2: "IMEI 2 noto'g'ri yoki IMEI 1 bilan bir xil.",
         INVALID_SERIAL: "Seriya raqami noto'g'ri (lotin harflari va raqamlar).",
+        INVALID_HOLDER_NAME: "Telefon egasining ismini kiriting.",
+        INVALID_HOLDER_PHONE: "Telefon egasining raqamini to'liq kiriting.",
+        INVALID_BACKUP_PHONE: "Ikkinchi SIM raqamini +998 bilan to'liq kiriting.",
         DUPLICATE: "Bu telefon allaqachon ro'yxatda.",
         LIMIT: "Ko'pi bilan 10 ta telefon saqlash mumkin.",
         INVALID_DESCRIPTION: "Tavsif 20 dan 1000 belgigacha bo'lsin.",
@@ -1584,6 +1603,14 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
       accDeleted: "Ваш аккаунт удалён.",
       logout: "Выйти",
       addTitle: "Добавить телефон",
+      addOtherTitle: "Регистрация телефона другого человека",
+      addOtherIntro: "Сохраните телефон члена семьи или сотрудника: при пропаже вы сможете сообщить о нём, а нашедший свяжется с вами.",
+      holderNameLabel: "Имя владельца телефона",
+      holderPhoneLabel: "Номер владельца телефона",
+      backupPhoneLabel: "Номер второй SIM (необязательно)",
+      backupPhoneHint: "Если телефон потеряется, отметьте его в Telegram-боте по SMS-коду на один из этих номеров.",
+      backupTag: "2-я SIM: {phone}",
+      holderTag: "Владелец: {name}",
       imeiLabel: "IMEI 1",
       imeiHint: "Наберите *#06# или отсканируйте штрих-код на коробке.",
       imei2Label: "IMEI 2 (если две SIM)",
@@ -1637,6 +1664,9 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
         INVALID_IMEI: "IMEI 1 неверный (15 цифр, контрольная цифра не совпадает).",
         INVALID_IMEI2: "IMEI 2 неверный или совпадает с IMEI 1.",
         INVALID_SERIAL: "Неверный серийный номер (латинские буквы и цифры).",
+        INVALID_HOLDER_NAME: "Введите имя владельца телефона.",
+        INVALID_HOLDER_PHONE: "Введите полный номер владельца телефона.",
+        INVALID_BACKUP_PHONE: "Введите полный номер второй SIM с +998.",
         DUPLICATE: "Этот телефон уже в списке.",
         LIMIT: "Можно сохранить не более 10 телефонов.",
         INVALID_DESCRIPTION: "Описание — от 20 до 1000 символов.",
@@ -2181,6 +2211,14 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
       accDeleted: "Your account has been deleted.",
       logout: "Sign out",
       addTitle: "Add a phone",
+      addOtherTitle: "Register another person's phone",
+      addOtherIntro: "Save a family member's or employee's phone: if it is lost you can report it, and whoever finds it can reach you.",
+      holderNameLabel: "Phone holder's name",
+      holderPhoneLabel: "Phone holder's number",
+      backupPhoneLabel: "Second SIM number (optional)",
+      backupPhoneHint: "If the phone is lost, mark it in the Telegram bot with an SMS code sent to one of these numbers.",
+      backupTag: "SIM 2: {phone}",
+      holderTag: "Holder: {name}",
       imeiLabel: "IMEI 1",
       imeiHint: "Dial *#06# or scan the barcode on the box.",
       imei2Label: "IMEI 2 (dual SIM)",
@@ -2234,6 +2272,9 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
         INVALID_IMEI: "IMEI 1 is invalid (15 digits, check digit does not match).",
         INVALID_IMEI2: "IMEI 2 is invalid or the same as IMEI 1.",
         INVALID_SERIAL: "Invalid serial number (Latin letters and digits).",
+        INVALID_HOLDER_NAME: "Enter the phone holder's name.",
+        INVALID_HOLDER_PHONE: "Enter the phone holder's full number.",
+        INVALID_BACKUP_PHONE: "Enter the full second SIM number with +998.",
         DUPLICATE: "This phone is already in your list.",
         LIMIT: "You can save up to 10 phones.",
         INVALID_DESCRIPTION: "Description must be 20–1000 characters.",

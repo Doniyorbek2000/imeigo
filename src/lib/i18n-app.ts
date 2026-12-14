@@ -4,7 +4,8 @@ export interface AppStrings {
   home: {
     heroTitle: string;
     heroCta: string;
-    tiles: { check: string; register: string; store: string; lost: string };
+    tiles: { register: string; registerOther: string; lost: string; found: string };
+    adsLabel: string;
     recentTitle: string;
     seeAll: string;
     recentEmpty: string;
@@ -56,6 +57,25 @@ export interface AppStrings {
     guest: string;
     telegramCta: string;
     report: { PENDING: string; PUBLISHED: string; REJECTED: string };
+    foundTitle: string;
+  };
+  found: {
+    title: string;
+    intro: string;
+    imeiLabel: string;
+    imeiHint: string;
+    nameLabel: string;
+    phoneLabel: string;
+    messageLabel: string;
+    messagePlaceholder: string;
+    consent: string;
+    submit: string;
+    matchedTitle: string;
+    matchedText: string;
+    unmatchedTitle: string;
+    unmatchedText: string;
+    another: string;
+    errors: Record<"INVALID_IMEI" | "INVALID_NAME" | "INVALID_PHONE" | "CONSENT_REQUIRED" | "RATE_LIMITED" | "GENERIC", string>;
   };
   back: string;
 }
@@ -66,7 +86,8 @@ export const APP_STRINGS: Record<"uz" | "ru" | "en", AppStrings> = {
     home: {
       heroTitle: "Telefon holatini tekshiring — xavfsiz bo'ling!",
       heroCta: "Tekshirish",
-      tiles: { check: "IMEI tekshirish", register: "Ro'yxatdan o'tkazish", store: "Do'kon kabineti", lost: "Yo'qolgan deb belgilash" },
+      tiles: { register: "Ro'yxatdan o'tkazish", registerOther: "Boshqa shaxs telefonini ro'yxatdan o'tkazish", lost: "Yo'qolgan deb belgilash", found: "Topib olingan telefon" },
+      adsLabel: "Reklama",
       recentTitle: "So'nggi faoliyatlar",
       seeAll: "Barchasi",
       recentEmpty: "Hali tekshiruv yo'q. Birinchi telefoningizni tekshiring.",
@@ -122,6 +143,32 @@ export const APP_STRINGS: Record<"uz" | "ru" | "en", AppStrings> = {
         PUBLISHED: "Arizangiz tasdiqlandi: telefon bazada xavfli deb ko'rsatilmoqda",
         REJECTED: "Arizangiz rad etildi",
       },
+      foundTitle: "Telefoningizni topgan odam bog'lanmoqchi",
+    },
+    found: {
+      title: "Topib olingan telefon",
+      intro: "Telefon topib oldingizmi? IMEI raqamini va aloqa ma'lumotingizni qoldiring. Telefon yo'qolgan deb belgilangan bo'lsa, egasiga darhol xabar boradi. Egasining raqami sizga ko'rsatilmaydi.",
+      imeiLabel: "Topilgan telefon IMEI raqami",
+      imeiHint: "*#06# terib ko'ring yoki telefon qutisi / SIM-lotokdagi raqamni kiriting.",
+      nameLabel: "Ismingiz",
+      phoneLabel: "Telefon raqamingiz",
+      messageLabel: "Xabar (ixtiyoriy)",
+      messagePlaceholder: "Masalan: qayerda topdim, qanday qaytarib bersam bo'ladi",
+      consent: "Ismim va raqamim telefon egasiga va adminga yuborilishiga roziman.",
+      submit: "Egasiga xabar yuborish",
+      matchedTitle: "Egasiga xabar yuborildi. Rahmat!",
+      matchedText: "Telefon yo'qolgan deb belgilangan. Egasi yoki admin siz bilan tez orada bog'lanadi.",
+      unmatchedTitle: "Xabaringiz qabul qilindi",
+      unmatchedText: "Bu telefon bazada yo'qolgan deb belgilanmagan. Xabaringiz adminga yuborildi: egasi topilsa, siz bilan bog'lanamiz.",
+      another: "Yana bitta xabar",
+      errors: {
+        INVALID_IMEI: "IMEI noto'g'ri: 15 xonali raqamni tekshiring.",
+        INVALID_NAME: "Ismingizni kiriting.",
+        INVALID_PHONE: "Telefon raqamingizni to'liq kiriting.",
+        CONSENT_REQUIRED: "Davom etish uchun rozilik belgisini qo'ying.",
+        RATE_LIMITED: "Juda ko'p urinish. Birozdan so'ng qayta yuboring.",
+        GENERIC: "Xabarni yuborib bo'lmadi. Qayta urinib ko'ring.",
+      },
     },
     back: "Orqaga",
   },
@@ -130,7 +177,8 @@ export const APP_STRINGS: Record<"uz" | "ru" | "en", AppStrings> = {
     home: {
       heroTitle: "Проверьте статус телефона — будьте в безопасности!",
       heroCta: "Проверить",
-      tiles: { check: "Проверка IMEI", register: "Регистрация телефона", store: "Кабинет магазина", lost: "Отметить как утерянный" },
+      tiles: { register: "Регистрация телефона", registerOther: "Телефон другого человека", lost: "Отметить как утерянный", found: "Найденный телефон" },
+      adsLabel: "Реклама",
       recentTitle: "Последние действия",
       seeAll: "Все",
       recentEmpty: "Проверок пока нет. Проверьте свой первый телефон.",
@@ -186,6 +234,32 @@ export const APP_STRINGS: Record<"uz" | "ru" | "en", AppStrings> = {
         PUBLISHED: "Заявка одобрена: телефон отмечен в базе как опасный",
         REJECTED: "Ваша заявка отклонена",
       },
+      foundTitle: "Нашедший ваш телефон хочет связаться",
+    },
+    found: {
+      title: "Найденный телефон",
+      intro: "Нашли телефон? Оставьте его IMEI и свои контакты. Если телефон отмечен как утерянный, владелец сразу получит сообщение. Номер владельца вам не показывается.",
+      imeiLabel: "IMEI найденного телефона",
+      imeiHint: "Наберите *#06# или введите номер с коробки / лотка SIM.",
+      nameLabel: "Ваше имя",
+      phoneLabel: "Ваш номер телефона",
+      messageLabel: "Сообщение (необязательно)",
+      messagePlaceholder: "Например: где нашли, как можно вернуть",
+      consent: "Я согласен, чтобы моё имя и номер были переданы владельцу телефона и администратору.",
+      submit: "Сообщить владельцу",
+      matchedTitle: "Сообщение отправлено владельцу. Спасибо!",
+      matchedText: "Телефон отмечен как утерянный. Владелец или администратор скоро свяжется с вами.",
+      unmatchedTitle: "Сообщение принято",
+      unmatchedText: "Этот телефон не отмечен в базе как утерянный. Сообщение передано администратору: если владелец найдётся, мы с вами свяжемся.",
+      another: "Ещё одно сообщение",
+      errors: {
+        INVALID_IMEI: "Неверный IMEI: проверьте 15 цифр.",
+        INVALID_NAME: "Введите ваше имя.",
+        INVALID_PHONE: "Введите полный номер телефона.",
+        CONSENT_REQUIRED: "Отметьте согласие, чтобы продолжить.",
+        RATE_LIMITED: "Слишком много попыток. Повторите позже.",
+        GENERIC: "Не удалось отправить. Попробуйте ещё раз.",
+      },
     },
     back: "Назад",
   },
@@ -194,7 +268,8 @@ export const APP_STRINGS: Record<"uz" | "ru" | "en", AppStrings> = {
     home: {
       heroTitle: "Check a phone's status — stay safe!",
       heroCta: "Check now",
-      tiles: { check: "Check IMEI", register: "Register a phone", store: "Store account", lost: "Mark as lost" },
+      tiles: { register: "Register a phone", registerOther: "Register another person's phone", lost: "Mark as lost", found: "Found a phone" },
+      adsLabel: "Ads",
       recentTitle: "Recent activity",
       seeAll: "See all",
       recentEmpty: "No checks yet. Check your first phone.",
@@ -249,6 +324,32 @@ export const APP_STRINGS: Record<"uz" | "ru" | "en", AppStrings> = {
         PENDING: "Your report is being reviewed by an admin",
         PUBLISHED: "Report approved: the phone is now flagged as dangerous",
         REJECTED: "Your report was rejected",
+      },
+      foundTitle: "Someone who found your phone wants to reach you",
+    },
+    found: {
+      title: "Found a phone",
+      intro: "Found a phone? Leave its IMEI and your contact. If the phone is marked as lost, its owner is told right away. The owner's number is not shown to you.",
+      imeiLabel: "IMEI of the phone you found",
+      imeiHint: "Dial *#06# or enter the number from the box / SIM tray.",
+      nameLabel: "Your name",
+      phoneLabel: "Your phone number",
+      messageLabel: "Message (optional)",
+      messagePlaceholder: "For example: where you found it, how to return it",
+      consent: "I agree that my name and number are sent to the phone's owner and the admin.",
+      submit: "Tell the owner",
+      matchedTitle: "The owner has been told. Thank you!",
+      matchedText: "The phone is marked as lost. The owner or an admin will contact you soon.",
+      unmatchedTitle: "Message received",
+      unmatchedText: "This phone is not marked as lost in the database. Your message went to the admin: if the owner turns up, we will contact you.",
+      another: "Send another",
+      errors: {
+        INVALID_IMEI: "Invalid IMEI: check the 15 digits.",
+        INVALID_NAME: "Enter your name.",
+        INVALID_PHONE: "Enter your full phone number.",
+        CONSENT_REQUIRED: "Tick the consent box to continue.",
+        RATE_LIMITED: "Too many attempts. Try again later.",
+        GENERIC: "Couldn't send. Please try again.",
       },
     },
     back: "Back",

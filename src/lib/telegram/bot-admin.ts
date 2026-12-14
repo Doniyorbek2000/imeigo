@@ -1,5 +1,6 @@
 import { InlineKeyboard, type Bot } from "grammy";
 import { listOpenDisputes, resolveDispute } from "../disputes";
+import { getAdminCounts } from "../admin-users";
 import { getAdminOverview } from "../store";
 import { BACK_TO_MENU, LIST_LIMIT, requireRole, tapped } from "./bot-kit";
 import { moderateReport, verifyPartner } from "./events";
@@ -19,7 +20,7 @@ export function registerAdminHandlers(bot: Bot): void {
   bot.callbackQuery("a:stats", async (ctx) => {
     await tapped(ctx);
     if (!(await requireRole(ctx, ["ADMIN"]))) return;
-    const { data } = await getAdminOverview();
+    const [{ data }, c] = await Promise.all([getAdminOverview(), getAdminCounts()]);
     const s = data.stats;
     await ctx.reply(
       [
@@ -28,6 +29,8 @@ export function registerAdminHandlers(bot: Bot): void {
         `🛑 Xavfli telefonlar aniqlangan: ${s.flaggedDevicesPrevented}`,
         `🕓 Kutilayotgan arizalar: ${s.pendingCount}`,
         `🏪 Tasdiqlangan do'konlar: ${s.activePartners} / ${data.partners.length}`,
+        `👥 Foydalanuvchilar: ${c.users} (bugun +${c.usersToday}) · 📱 telefonlar: ${c.phones}`,
+        `📢 Ochiq "topilgan" xabarlari: ${c.openFound} · 🖼 faol reklamalar: ${c.activeBanners}`,
       ].join("\n"),
       { reply_markup: BACK_TO_MENU },
     );

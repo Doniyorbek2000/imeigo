@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { CheckCircle2, ChevronRight, Download, Loader2, LogOut, Smartphone } from "lucide-react";
+import { CheckCircle2, ChevronRight, Download, Loader2, LogOut, Smartphone, Users } from "lucide-react";
 import { useApp } from "@/components/AppProvider";
 import { BRAND_MARK_DATA_URI } from "@/lib/brand-mark";
 import { isStandalone } from "@/components/install/useInstallPrompt";
@@ -23,8 +23,13 @@ export default function MyPhonesPage() {
   const [notice, setNotice] = useState<string | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
   const [isApp, setIsApp] = useState(true);
+  // "Boshqa shaxs telefoni" tile opens /my-phones?for=other: the form then asks for the holder's name and number.
+  const [forOther, setForOther] = useState(false);
 
-  useEffect(() => setIsApp(isStandalone()), []);
+  useEffect(() => {
+    setIsApp(isStandalone());
+    setForOther(new URLSearchParams(window.location.search).get("for") === "other");
+  }, []);
 
   const loadPhones = useCallback(async () => {
     try {
@@ -135,7 +140,15 @@ export default function MyPhonesPage() {
               {m.errors.GENERIC}
             </p>
           )}
-          <AddPhoneForm onAdded={() => refresh(m.added)} />
+          <AddPhoneForm key={forOther ? "other" : "own"} forOther={forOther} onAdded={() => refresh(m.added)} />
+          <button
+            type="button"
+            onClick={() => setForOther((v) => !v)}
+            className="inline-flex min-h-11 items-center justify-center gap-2 self-start rounded-xl bg-slate-100 px-4 text-sm font-semibold text-slate-900 transition hover:bg-slate-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700"
+          >
+            {forOther ? <Smartphone aria-hidden className="h-4 w-4" /> : <Users aria-hidden className="h-4 w-4" />}
+            {forOther ? m.addTitle : m.addOtherTitle}
+          </button>
           {phones === null ? (
             <p className="flex items-center justify-center gap-2 py-8 text-sm text-slate-600 dark:text-slate-400">
               <Loader2 aria-hidden className="h-4 w-4 animate-spin" />

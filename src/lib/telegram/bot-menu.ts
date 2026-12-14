@@ -1,11 +1,13 @@
 import { InlineKeyboard, type Bot, type Context } from "grammy";
 import { findChatIdentity, linkUserChat, unlinkChat, USER_LINK_PREFIX } from "./accounts";
 import { adminMenuRows } from "./bot-admin";
+import { adminExtraMenuRows, handleAdminInput } from "./bot-admin-extra";
 import { chatIdOf, clearPending, takePending } from "./bot-kit";
 import { mdmMenuRows, resolveMdm } from "./bot-mdm";
 import { ownerMenuRows } from "./bot-owner";
 import { handlePartnerAddInput, partnerMenuRows } from "./bot-partner";
 import { handleOwnerReportInput } from "./bot-owner";
+import { handleAdminReplyInput, handleAppealInput, handleLostInput, lostMenuRows } from "./bot-lost";
 import { isMdmBridgeConfigured, mdmCall, MDM_LINK_PREFIX } from "./mdm-client";
 
 const ROLE_UZ = { USER: "Foydalanuvchi", PARTNER: "Do'kon", ADMIN: "Administrator" } as const;
@@ -21,7 +23,7 @@ export async function sendMenu(ctx: Context, baseUrl: string): Promise<void> {
 
   if (web) {
     header.push(`👤 ${web.name} · ${ROLE_UZ[web.role]}`);
-    if (web.role === "ADMIN") adminMenuRows(kb);
+    if (web.role === "ADMIN") adminExtraMenuRows(adminMenuRows(kb));
     else if (web.role === "PARTNER") partnerMenuRows(kb);
     else ownerMenuRows(kb);
   }
@@ -32,6 +34,7 @@ export async function sendMenu(ctx: Context, baseUrl: string): Promise<void> {
     // One store account: the installment panel is created the first time the store opens it from the cabinet.
     kb.url("🔐 Nasiya savdoni ochish", `${baseUrl}/partner`).row();
   }
+  lostMenuRows(kb, web?.role ?? null);
   kb.text("🔍 IMEI tekshirish", "action_check").row();
   if (!web && !mdm?.identity) kb.url("🔗 Hisobni ulash", `${baseUrl}/profile`).row();
   else kb.text("🔌 Botdan uzish", "x:unlink");
@@ -97,6 +100,10 @@ export async function handlePendingInput(ctx: Context, text: string): Promise<bo
   const input = chatId ? takePending(chatId) : null;
   if (!chatId || !input) return false;
   if (input.kind === "partner-add") await handlePartnerAddInput(ctx, chatId, input.step, input.imei, text);
-  else await handleOwnerReportInput(ctx, chatId, input.phoneId, input.status, text);
+  else if (input.kind === "owner-report") await handleOwnerReportInput(ctx, chatId, input.phoneId, input.status, text);
+  else if (input.kind === "lost-number" || input.kind === "lost-code") await handleLostInput(ctx, chatId, input, text);
+  else if (input.kind === "appeal") await handleAppealInput(ctx, chatId, text);
+  else if (input.kind === "admin-reply") await handleAdminReplyInput(ctx, chatId, input.chatId, text);
+  else await handleAdminInput(ctx, chatId, input.kind, text);
   return true;
 }

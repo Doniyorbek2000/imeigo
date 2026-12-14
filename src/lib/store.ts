@@ -1,5 +1,7 @@
 import type { StoredOwnedPhone } from "./owner";
 import type { StoredOtp } from "./otp";
+import type { StoredBanner } from "./banners";
+import type { StoredFoundReport } from "./found";
 import crypto from "crypto";
 import fs from "fs";
 import net from "net";
@@ -105,6 +107,8 @@ export interface DemoDbShape {
   disputes?: StoredDispute[];
   ownedPhones?: StoredOwnedPhone[];
   otps?: StoredOtp[];
+  foundReports?: StoredFoundReport[];
+  banners?: StoredBanner[];
 }
 
 /** True when the record covers this IMEI in either SIM slot. */

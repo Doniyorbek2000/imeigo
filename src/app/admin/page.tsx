@@ -19,6 +19,10 @@ import { DisputesPanel } from "@/components/DisputesPanel";
 import { StatusBadge } from "@/components/StatusBadge";
 import { AdminLogin } from "@/components/auth/AdminLogin";
 import { ADMIN_ITEM, AdminChip, AdminSection, BTN_DANGER_SOFT, BTN_PRIMARY } from "@/components/admin/AdminUi";
+import { AdminBannersPanel } from "@/components/admin/AdminBannersPanel";
+import { AdminFoundPanel } from "@/components/admin/AdminFoundPanel";
+import { AdminImeiPanel } from "@/components/admin/AdminImeiPanel";
+import { AdminUsersPanel } from "@/components/admin/AdminUsersPanel";
 
 interface AdminOverviewData {
   stats: {
@@ -258,6 +262,9 @@ export default function AdminPanelPage() {
         )}
       </AdminSection>
 
+      <AdminImeiPanel />
+      <AdminFoundPanel />
+
       <DisputesPanel onRecordChanged={() => void loadOverview()} />
 
       {/* Partner Stores Verification (kit 27); rows turn into cards below lg via .stack-table */}
@@ -349,6 +356,10 @@ export default function AdminPanelPage() {
           </div>
         )}
       </AdminSection>
+
+      <AdminUsersPanel />
+
+      <AdminBannersPanel />
     </div>
   );
 }

@@ -49,6 +49,35 @@ export async function announceNewDispute(d: { id: string; imei: string; phone: s
   );
 }
 
+/**
+ * A finder left their contact for a phone. The reporting owner gets the finder's contact (the finder agreed to share it);
+ * admins get everything, so they can connect the two when the owner has no Telegram linked.
+ */
+export async function announceFoundPhone(f: {
+  id: string;
+  imei: string;
+  ownerUserId: string | null;
+  finderName: string;
+  finderPhone: string;
+  message: string | null;
+  device: string | null;
+  matched: boolean;
+}): Promise<void> {
+  const finder = [`👤 ${f.finderName}`, `📞 ${f.finderPhone}`, f.message ? `📝 ${f.message.slice(0, 300)}` : null].filter(Boolean).join("\n");
+  const device = `📱 ${f.device ?? "Telefon"}\nIMEI: ${f.imei}`;
+  await notifyUser(f.ownerUserId, `📢 Yo'qolgan telefoningizni topgan odam bog'lanmoqchi!\n${device}\n\n${finder}`);
+  await notifyAdmins(
+    `📢 Topilgan telefon xabari${f.matched ? "" : " (bazada yo'qolgan deb belgilanmagan)"}\n${device}\n\nTopgan odam:\n${finder}${
+      f.matched && !f.ownerUserId ? "\n\nEgasining hisobi yo'q: arizadagi raqam orqali bog'laning." : ""
+    }`,
+    new InlineKeyboard().text("✔️ Yopish", `a:fcl:${f.id}`),
+  );
+}
+
+export async function announceNewUser(u: { name: string; phone: string | null }): Promise<void> {
+  await notifyAdmins(`👤 Yangi foydalanuvchi ro'yxatdan o'tdi\n${u.name}${u.phone ? `\n📞 ${u.phone}` : ""}`);
+}
+
 /** Admin decision on a pending record; the submitter (owner or store) hears the outcome. */
 export async function moderateReport(recordId: string, action: "APPROVE" | "REJECT") {
   const result = await moderateImeiRecord(recordId, action);
@@ -77,4 +106,22 @@ export async function verifyPartner(partnerId: string, verified: boolean) {
     );
   }
   return result;
+}
+
+/** A status set with an SMS code (owner or a store with the customer's code): the account and admins hear of it. */
+export async function announceVerifiedStatus(p: {
+  ownerUserId: string;
+  device: Pick<StoredImeiRecord, "brand" | "model" | "imei">;
+  status: "STOLEN" | "LOST" | "FOUND";
+  by: string;
+}): Promise<void> {
+  const label = p.status === "FOUND" ? "Topildi (ariza yopildi)" : STATUS_UZ[p.status];
+  const text = `🔐 SMS-kod bilan tasdiqlandi: ${label}\n${deviceLine(p.device)}\n👤 ${p.by}`;
+  await Promise.all([notifyUser(p.ownerUserId, text), notifyAdmins(text)]);
+}
+
+/** An admin set a status by IMEI: accounts that saved the phone are told. */
+export async function announceAdminStatus(ownerIds: string[], imei: string, status: string): Promise<void> {
+  const label = status === "CLEAN" ? "Toza (ochiq yozuvlar yopildi)" : (STATUS_UZ[status] ?? status);
+  await Promise.all(ownerIds.map((id) => notifyUser(id, `ℹ️ Administrator telefon holatini o'zgartirdi: ${label}\nIMEI: ${imei}`)));
 }

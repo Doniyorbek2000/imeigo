@@ -86,10 +86,48 @@ model OwnedPhone {
   brand          String?
   model          String?
   reportRecordId String? // the owner's STOLEN/LOST ImeiRecord while a report is open
+  // Set when the account holder registered someone else's phone (a relative, an employee).
+  holderName     String?
+  holderPhone    String?
+  // A second number (the other SIM): an SMS code to it, or to the owner's or holder's number, proves the right to mark the phone lost.
+  backupPhone    String?
   createdAt      DateTime @default(now())
 
   @@index([userId])
   @@index([imei])
+}
+
+// Someone found a phone and left their contact. The owner of a matching published STOLEN/LOST record is told;
+// the owner's number is never shown to the finder.
+model FoundReport {
+  id           String    @id @default(cuid())
+  imei         String
+  imeiRecordId String?
+  ownerUserId  String?
+  finderName   String
+  finderPhone  String
+  message      String?
+  status       String    @default("OPEN") // OPEN | CLOSED
+  createdAt    DateTime  @default(now())
+  closedAt     DateTime?
+
+  @@index([status])
+  @@index([imei])
+}
+
+// Admin-managed ads on the app home screen (at most 10). The image lives in the row: no upload folder to lose on redeploy.
+model Banner {
+  id        String   @id @default(cuid())
+  title     String?
+  linkUrl   String?
+  imageType String
+  imageData Bytes
+  sortOrder Int      @default(0)
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([active, sortOrder])
 }
 
 model PartnerStore {

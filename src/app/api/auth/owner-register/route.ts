@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { announceNewUser } from "@/lib/telegram/events";
 import { isEmailTaken, normalizeEmail, normalizeUzPhone, registerOwnerAccount } from "@/lib/owner";
 import { verifyOtp } from "@/lib/otp";
 import { rateLimit } from "@/lib/rate-limit";
@@ -29,5 +30,6 @@ export async function POST(request: NextRequest) {
 
   const { data } = await registerOwnerAccount({ phone12, name, password, email });
   if (data.error) return NextResponse.json({ error: data.error }, { status: 409 });
+  await announceNewUser({ name: data.user.name, phone: data.user.phone });
   return ownerSessionResponse(data.user, 201);
 }

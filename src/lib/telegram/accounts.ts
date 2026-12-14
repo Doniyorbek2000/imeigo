@@ -14,6 +14,18 @@ export interface TelegramIdentity {
 
 export const USER_LINK_PREFIX = "u_";
 
+/**
+ * Chats that are admins without a linked web account (TELEGRAM_ADMIN_CHAT_IDS, comma-separated).
+ * Only honoured when the webhook secret is set: without it anyone could post a fake update from that chat id.
+ */
+export function envAdminChatIds(): string[] {
+  if (!process.env.TELEGRAM_WEBHOOK_SECRET?.trim()) return [];
+  return (process.env.TELEGRAM_ADMIN_CHAT_IDS ?? "")
+    .split(",")
+    .map((id) => id.trim())
+    .filter((id) => /^-?\d{1,20}$/.test(id));
+}
+
 /** One-time token for t.me/<bot>?start=u_<token>; 128-bit random. */
 export async function createUserLinkToken(userId: string): Promise<string> {
   const token = crypto.randomBytes(16).toString("base64url");
@@ -64,6 +76,13 @@ export async function linkUserChat(token: string, chatId: string): Promise<Teleg
  * (stores linked before account linking existed keep working).
  */
 export async function findChatIdentity(chatId: string): Promise<TelegramIdentity | null> {
+  const linked = await findLinkedIdentity(chatId);
+  if (!envAdminChatIds().includes(chatId)) return linked;
+  // A configured admin chat acts as admin even if it is linked to a store or owner account.
+  return { userId: linked?.userId ?? "", name: linked?.name ?? "Admin", role: "ADMIN", partnerStoreId: null };
+}
+
+async function findLinkedIdentity(chatId: string): Promise<TelegramIdentity | null> {
   const { data } = await withDb<TelegramIdentity | null>(
     async () => {
       const user =
@@ -129,5 +148,5 @@ export async function adminChatIds(): Promise<string[]> {
       ),
     (db) => ({ result: db.users.filter((u) => u.role === "ADMIN" && u.telegramChatId).map((u) => u.telegramChatId as string) }),
   );
-  return data;
+  return [...new Set([...data, ...envAdminChatIds()])];
 }

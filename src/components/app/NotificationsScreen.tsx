@@ -2,13 +2,14 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { BellOff, CheckCircle2, Clock, Loader2, Send, XCircle } from "lucide-react";
+import { BellOff, CheckCircle2, Clock, HandHeart, Loader2, Phone, Send, XCircle } from "lucide-react";
 import { useApp } from "../AppProvider";
 import { TELEGRAM_BOT_URL } from "@/lib/app-links";
+import type { StoredFoundReport } from "@/lib/found";
 import type { OwnedPhoneView } from "@/lib/owner";
 import { AppScreenHeader } from "./AppScreenHeader";
 
-type State = "loading" | "guest" | { phones: OwnedPhoneView[] };
+type State = "loading" | "guest" | { phones: OwnedPhoneView[]; found: StoredFoundReport[] };
 type ReportState = "PENDING" | "PUBLISHED" | "REJECTED";
 
 const REPORT_VIEW: Record<ReportState, { icon: typeof Clock; tone: string }> = {
@@ -30,7 +31,8 @@ export function NotificationsScreen() {
         const res = await fetch("/api/my-phones", { cache: "no-store" });
         if (cancelled) return;
         if (!res.ok) return setState("guest");
-        setState({ phones: ((await res.json()) as { phones: OwnedPhoneView[] }).phones });
+        const data = (await res.json()) as { phones: OwnedPhoneView[]; found?: StoredFoundReport[] };
+        setState({ phones: data.phones, found: data.found ?? [] });
       } catch {
         if (!cancelled) setState("guest");
       }
@@ -41,6 +43,7 @@ export function NotificationsScreen() {
   }, []);
 
   const items = typeof state === "object" ? state.phones.filter((p) => p.reportState !== "NONE") : [];
+  const found = typeof state === "object" ? state.found.filter((f) => f.status === "OPEN") : [];
 
   return (
     <div className="mx-auto max-w-md space-y-4 px-4 py-4 standalone:pt-[calc(env(safe-area-inset-top)+1rem)] sm:py-8">
@@ -50,8 +53,29 @@ export function NotificationsScreen() {
         <div role="status" aria-busy="true" className="flex h-32 items-center justify-center">
           <Loader2 aria-hidden className="h-6 w-6 animate-spin text-blue-700" />
         </div>
-      ) : items.length > 0 ? (
+      ) : items.length > 0 || found.length > 0 ? (
         <ul className="space-y-2.5">
+          {found.map((f) => (
+            <li key={f.id} className="flex items-start gap-3 rounded-2xl border border-violet-200 bg-violet-50 p-3.5 dark:border-violet-500/30 dark:bg-violet-500/10">
+              <span aria-hidden className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-violet-600 text-white">
+                <HandHeart className="h-5 w-5" />
+              </span>
+              <span className="min-w-0 text-sm">
+                <span className="block font-bold text-slate-900 dark:text-white">{n.foundTitle}</span>
+                <span className="mt-0.5 block text-xs text-slate-700 dark:text-slate-300">
+                  {f.finderName} · <span className="font-mono">{f.imei}</span>
+                </span>
+                {f.message && <span className="mt-1 block text-xs text-slate-700 dark:text-slate-300">{f.message}</span>}
+                <a
+                  href={`tel:${f.finderPhone.replace(/[^\d+]/g, "")}`}
+                  className="mt-2 inline-flex min-h-11 items-center gap-2 rounded-full bg-violet-700 px-4 text-sm font-bold text-white active:bg-violet-800"
+                >
+                  <Phone aria-hidden className="h-4 w-4" />
+                  {f.finderPhone}
+                </a>
+              </span>
+            </li>
+          ))}
           {items.map((p) => {
             const view = REPORT_VIEW[p.reportState as ReportState];
             const Icon = view.icon;

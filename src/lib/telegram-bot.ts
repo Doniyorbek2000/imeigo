@@ -3,6 +3,8 @@ import { lookupImei, ImeiLookupResponse } from "./imei-service";
 import { linkTelegramChat } from "./partner-alerts";
 import { deviceName } from "./tac-db";
 import { registerAdminHandlers } from "./telegram/bot-admin";
+import { registerAdminExtraHandlers } from "./telegram/bot-admin-extra";
+import { registerLostHandlers } from "./telegram/bot-lost";
 import { handleLinkPayload, handlePendingInput, registerMenuHandlers } from "./telegram/bot-menu";
 import { registerMdmHandlers } from "./telegram/bot-mdm";
 import { registerOwnerHandlers } from "./telegram/bot-owner";
@@ -215,6 +217,8 @@ export function getTelegramBot(): Bot | null {
 
   registerMenuHandlers(bot, baseUrl);
   registerAdminHandlers(bot);
+  registerAdminExtraHandlers(bot);
+  registerLostHandlers(bot);
   registerPartnerHandlers(bot);
   registerOwnerHandlers(bot);
   registerMdmHandlers(bot);

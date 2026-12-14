@@ -19,8 +19,15 @@ export interface StoredOwnedPhone {
   brand: string | null;
   model: string | null;
   reportRecordId: string | null;
+  /** Set when the account holder registered someone else's phone. */
+  holderName?: string | null;
+  holderPhone?: string | null;
+  /** The other SIM's number, 998XXXXXXXXX. */
+  backupPhone?: string | null;
   createdAt: string;
 }
+
+export const HOLDER_NAME_MAX = 80;
 
 /** What the owner sees about their open report, if any. */
 export type OwnedReportState = "NONE" | "PENDING" | "PUBLISHED" | "REJECTED";
@@ -46,7 +53,7 @@ export function ownerLoginKey(phone12: string): string {
   return `tel:${phone12}`;
 }
 
-function toStored(row: {
+export function toStoredOwnedPhone(row: {
   id: string;
   userId: string;
   imei: string;
@@ -56,12 +63,15 @@ function toStored(row: {
   brand: string | null;
   model: string | null;
   reportRecordId: string | null;
+  holderName: string | null;
+  holderPhone: string | null;
+  backupPhone: string | null;
   createdAt: Date;
 }): StoredOwnedPhone {
   return { ...row, createdAt: row.createdAt.toISOString() };
 }
 
-function reportStateOf(record: Pick<StoredImeiRecord, "moderationStatus"> | null | undefined): OwnedReportState {
+export function reportStateOf(record: Pick<StoredImeiRecord, "moderationStatus"> | null | undefined): OwnedReportState {
   if (!record) return "NONE";
   if (record.moderationStatus === "APPROVED") return "PUBLISHED";
   return record.moderationStatus === "REJECTED" ? "REJECTED" : "PENDING";
@@ -264,7 +274,7 @@ export async function listOwnedPhones(userId: string) {
       return rows.map((r) => {
         const rec = r.reportRecordId ? byId.get(r.reportRecordId) : undefined;
         return {
-          ...toStored(r),
+          ...toStoredOwnedPhone(r),
           reportState: reportStateOf(rec),
           reportStatus: rec ? (rec.status as ReportStatus) : null,
         };
@@ -289,6 +299,9 @@ export async function addOwnedPhone(input: {
   imei2: string | null;
   serialNumber: string | null;
   label: string | null;
+  holderName?: string | null;
+  holderPhone?: string | null;
+  backupPhone?: string | null;
 }) {
   const tac = decodeTac(input.imei);
   const brand = tac.brand;
@@ -305,7 +318,7 @@ export async function addOwnedPhone(input: {
         if (mine.some(clashes)) return { error: "DUPLICATE" as const };
         if (mine.length >= MAX_OWNED_PHONES) return { error: "LIMIT" as const };
         const row = await tx.ownedPhone.create({ data: { ...input, brand, model } });
-        return { phone: toStored(row) };
+        return { phone: toStoredOwnedPhone(row) };
       }),
     (db) => {
       const mine = (db.ownedPhones ?? []).filter((p) => p.userId === input.userId);
@@ -330,7 +343,7 @@ export async function findOwnedPhone(userId: string, phoneId: string) {
   return withDb<StoredOwnedPhone | null>(
     async () => {
       const row = await prisma.ownedPhone.findFirst({ where: { id: phoneId, userId } });
-      return row ? toStored(row) : null;
+      return row ? toStoredOwnedPhone(row) : null;
     },
     (db) => ({ result: (db.ownedPhones ?? []).find((p) => p.id === phoneId && p.userId === userId) ?? null })
   );
@@ -355,7 +368,7 @@ export async function deleteOwnedPhone(userId: string, phoneId: string): Promise
 }
 
 /** A linked report blocks a new one only while pending or published; an admin-rejected one is closed. */
-async function isReportOpen(recordId: string | null): Promise<boolean> {
+export async function isReportOpen(recordId: string | null): Promise<boolean> {
   if (!recordId) return false;
   const { data } = await withDb(
     async () => (await prisma.imeiRecord.findUnique({ where: { id: recordId }, select: { moderationStatus: true } }))?.moderationStatus ?? null,
@@ -364,7 +377,7 @@ async function isReportOpen(recordId: string | null): Promise<boolean> {
   return data === "PENDING" || data === "APPROVED";
 }
 
-async function linkReport(phoneId: string, reportRecordId: string | null) {
+export async function linkReport(phoneId: string, reportRecordId: string | null) {
   return withDb(
     async () => {
       await prisma.ownedPhone.update({ where: { id: phoneId }, data: { reportRecordId } });

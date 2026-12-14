@@ -36,7 +36,17 @@ export async function tapped(ctx: Context): Promise<string> {
 
 export type PendingInput =
   | { kind: "partner-add"; step: "imei" | "contract"; imei?: string }
-  | { kind: "owner-report"; phoneId: string; status: "STOLEN" | "LOST" };
+  | { kind: "owner-report"; phoneId: string; status: "STOLEN" | "LOST" }
+  | { kind: "admin-user-search" }
+  | { kind: "admin-imei" }
+  | { kind: "admin-banner" }
+  | { kind: "lost-number"; by: LostActor }
+  | { kind: "lost-code"; by: LostActor; phone12: string }
+  | { kind: "appeal" }
+  | { kind: "admin-reply"; chatId: string };
+
+/** Who is changing a phone's status with an SMS code: its owner, or a store holding the customer's code. */
+export type LostActor = "self" | "store";
 
 const INPUT_TTL_MS = 10 * 60 * 1000;
 // shortcut: in-memory, fine for the single pm2 instance; move to the DB if the app is scaled out.

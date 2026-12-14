@@ -106,8 +106,15 @@ export function PhoneCard({ phone, onChanged }: Props) {
         </span>
       </div>
 
-      {((phone.label && model) || phone.imei2 || phone.serialNumber) && (
+      {((phone.label && model) || phone.imei2 || phone.serialNumber || phone.holderName || phone.backupPhone) && (
         <div className="flex flex-col gap-0.5 text-xs leading-4 text-slate-600 dark:text-slate-400">
+          {phone.holderName && (
+            <p className="font-semibold text-slate-800 dark:text-slate-200">
+              {m.holderTag.replace("{name}", phone.holderName)}
+              {phone.holderPhone && ` · ${phone.holderPhone}`}
+            </p>
+          )}
+          {phone.backupPhone && <p className="font-mono tabular-nums">{m.backupTag.replace("{phone}", `+${phone.backupPhone}`)}</p>}
           {phone.label && model && <p>{model}</p>}
           {(phone.imei2 || phone.serialNumber) && (
             <dl className="flex flex-wrap gap-x-3 gap-y-0.5">

@@ -1,0 +1,160 @@
+import { prisma } from "./prisma";
+import { makeId, recordMatchesImei, withDb } from "./store";
+
+/** "Topib olingan telefon": a finder leaves their contact; the owner of a published STOLEN/LOST record is told. */
+
+
+export interface StoredFoundReport {
+  id: string;
+  imei: string;
+  imeiRecordId: string | null;
+  ownerUserId: string | null;
+  finderName: string;
+  finderPhone: string;
+  message: string | null;
+  status: "OPEN" | "CLOSED";
+  createdAt: string;
+  closedAt: string | null;
+}
+
+/** Admin view: the report plus the matched record and its owner's contact. */
+export interface FoundReportView extends StoredFoundReport {
+  brand: string | null;
+  model: string | null;
+  recordStatus: string | null;
+  ownerName: string | null;
+  ownerPhone: string | null;
+}
+
+const LOST_STATUSES = ["STOLEN", "LOST"] as const;
+
+/** The published theft/loss record for this IMEI (either SIM slot), if any. */
+async function findPublishedLostRecord(imei: string) {
+  const { data } = await withDb<{ id: string; submittedById: string | null; brand: string | null; model: string | null } | null>(
+    async () =>
+      prisma.imeiRecord.findFirst({
+        where: { OR: [{ imei }, { imei2: imei }], moderationStatus: "APPROVED", status: { in: [...LOST_STATUSES] } },
+        orderBy: { createdAt: "desc" },
+        select: { id: true, submittedById: true, brand: true, model: true },
+      }),
+    (db) => {
+      const r = db.imeiRecords
+        .filter((x) => recordMatchesImei(x, imei) && x.moderationStatus === "APPROVED" && (LOST_STATUSES as readonly string[]).includes(x.status))
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+      return { result: r ? { id: r.id, submittedById: r.submittedById, brand: r.brand, model: r.model } : null };
+    },
+  );
+  return data;
+}
+
+export async function createFoundReport(input: {
+  imei: string;
+  finderName: string;
+  finderPhone: string;
+  message: string | null;
+}): Promise<{ report: StoredFoundReport; matched: boolean; device: string | null }> {
+  const record = await findPublishedLostRecord(input.imei);
+  const base = {
+    imei: input.imei,
+    imeiRecordId: record?.id ?? null,
+    ownerUserId: record?.submittedById ?? null,
+    finderName: input.finderName,
+    finderPhone: input.finderPhone,
+    message: input.message,
+  };
+  const { data: report } = await withDb<StoredFoundReport>(
+    async () => {
+      const row = await prisma.foundReport.create({ data: base });
+      return { ...row, status: "OPEN" as const, createdAt: row.createdAt.toISOString(), closedAt: null };
+    },
+    (db) => {
+      const row: StoredFoundReport = { id: makeId("fnd"), ...base, status: "OPEN", createdAt: new Date().toISOString(), closedAt: null };
+      db.foundReports = [row, ...(db.foundReports ?? [])];
+      return { result: row, dirty: true };
+    },
+  );
+  const device = record ? [record.brand, record.model].filter(Boolean).join(" ") || null : null;
+  return { report, matched: Boolean(record), device };
+}
+
+export async function listFoundReports(status: "OPEN" | "ALL", limit = 100): Promise<FoundReportView[]> {
+  const { data } = await withDb<FoundReportView[]>(
+    async () => {
+      const rows = await prisma.foundReport.findMany({
+        where: status === "OPEN" ? { status: "OPEN" } : undefined,
+        orderBy: { createdAt: "desc" },
+        take: limit,
+      });
+      const recordIds = rows.map((r) => r.imeiRecordId).filter((x): x is string => Boolean(x));
+      const userIds = rows.map((r) => r.ownerUserId).filter((x): x is string => Boolean(x));
+      const [records, users] = await Promise.all([
+        prisma.imeiRecord.findMany({ where: { id: { in: recordIds } }, select: { id: true, brand: true, model: true, status: true, contactInfo: true } }),
+        prisma.user.findMany({ where: { id: { in: userIds } }, select: { id: true, name: true, phone: true } }),
+      ]);
+      const rec = new Map(records.map((r) => [r.id, r]));
+      const usr = new Map(users.map((u) => [u.id, u]));
+      return rows.map((r) => {
+        const record = r.imeiRecordId ? rec.get(r.imeiRecordId) : undefined;
+        const owner = r.ownerUserId ? usr.get(r.ownerUserId) : undefined;
+        return {
+          ...r,
+          status: r.status === "CLOSED" ? ("CLOSED" as const) : ("OPEN" as const),
+          createdAt: r.createdAt.toISOString(),
+          closedAt: r.closedAt?.toISOString() ?? null,
+          brand: record?.brand ?? null,
+          model: record?.model ?? null,
+          recordStatus: record?.status ?? null,
+          ownerName: owner?.name ?? null,
+          ownerPhone: owner?.phone ?? record?.contactInfo ?? null, // guest reports keep the number on the record
+        };
+      });
+    },
+    (db) => ({
+      result: (db.foundReports ?? [])
+        .filter((r) => status === "ALL" || r.status === "OPEN")
+        .slice(0, limit)
+        .map((r) => {
+          const record = db.imeiRecords.find((x) => x.id === r.imeiRecordId);
+          const owner = db.users.find((u) => u.id === r.ownerUserId);
+          return {
+            ...r,
+            brand: record?.brand ?? null,
+            model: record?.model ?? null,
+            recordStatus: record?.status ?? null,
+            ownerName: owner?.name ?? null,
+            ownerPhone: owner?.phone ?? record?.contactInfo ?? null, // guest reports keep the number on the record
+          };
+        }),
+    }),
+  );
+  return data;
+}
+
+export async function closeFoundReport(id: string): Promise<boolean> {
+  const { data } = await withDb<boolean>(
+    async () => (await prisma.foundReport.updateMany({ where: { id, status: "OPEN" }, data: { status: "CLOSED", closedAt: new Date() } })).count > 0,
+    (db) => {
+      const list = db.foundReports ?? [];
+      const idx = list.findIndex((r) => r.id === id && r.status === "OPEN");
+      if (idx < 0) return { result: false };
+      db.foundReports = list.map((r, i) => (i === idx ? { ...r, status: "CLOSED", closedAt: new Date().toISOString() } : r));
+      return { result: true, dirty: true };
+    },
+  );
+  return data;
+}
+
+/** The finder reports about phones this user reported lost, newest first (for their notifications screen). */
+export async function listFoundReportsForOwner(userId: string): Promise<StoredFoundReport[]> {
+  const { data } = await withDb<StoredFoundReport[]>(
+    async () =>
+      (await prisma.foundReport.findMany({ where: { ownerUserId: userId }, orderBy: { createdAt: "desc" }, take: 20 })).map((r) => ({
+        ...r,
+        status: r.status === "CLOSED" ? ("CLOSED" as const) : ("OPEN" as const),
+        createdAt: r.createdAt.toISOString(),
+        closedAt: r.closedAt?.toISOString() ?? null,
+      })),
+    (db) => ({ result: (db.foundReports ?? []).filter((r) => r.ownerUserId === userId).slice(0, 20) }),
+  );
+  return data;
+}

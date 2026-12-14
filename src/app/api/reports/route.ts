@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { getCurrentSession } from "@/lib/auth";
 import { parseCommunityReport } from "@/lib/community-report";
 import { createImeiReport } from "@/lib/store";
 import { decodeTac } from "@/lib/tac-db";
@@ -33,6 +34,8 @@ export async function POST(request: NextRequest) {
     description,
     proofUrl: null,
     contractNumber: caseNumber,
+    // A signed-in reporter hears the moderation outcome and any "someone found it" message on Telegram.
+    submittedById: (await getCurrentSession().catch(() => null))?.userId ?? null,
   });
   await announceNewReport(data);
   return NextResponse.json({ ok: true, id: data.id }, { status: 201 });
