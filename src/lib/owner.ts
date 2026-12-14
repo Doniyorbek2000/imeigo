@@ -446,3 +446,17 @@ export async function markOwnedPhoneFound(phone: StoredOwnedPhone): Promise<bool
   await linkReport(phone.id, null);
   return true;
 }
+
+/** Sets or clears the second SIM number of one of the user's phones (998XXXXXXXXX or null). */
+export async function setOwnedPhoneBackup(userId: string, phoneId: string, backupPhone: string | null): Promise<boolean> {
+  const { data } = await withDb<boolean>(
+    async () => (await prisma.ownedPhone.updateMany({ where: { id: phoneId, userId }, data: { backupPhone } })).count === 1,
+    (db) => {
+      const idx = (db.ownedPhones ?? []).findIndex((p) => p.id === phoneId && p.userId === userId);
+      if (idx < 0 || !db.ownedPhones) return { result: false };
+      db.ownedPhones[idx] = { ...db.ownedPhones[idx], backupPhone };
+      return { result: true, dirty: true };
+    }
+  );
+  return data;
+}

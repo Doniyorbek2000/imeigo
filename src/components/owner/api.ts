@@ -2,8 +2,8 @@ import type { Dictionary } from "@/lib/i18n";
 
 export type OwnerErrorKey = keyof Dictionary["myPhones"]["errors"];
 
-/** POST/DELETE helper for the owner API: null on success, else an error key the UI can translate. */
-export async function ownerRequest(url: string, method: "POST" | "DELETE", body?: unknown): Promise<OwnerErrorKey | null> {
+/** POST/PATCH/DELETE helper for the owner API: null on success, else an error key the UI can translate. */
+export async function ownerRequest(url: string, method: "POST" | "DELETE" | "PATCH", body?: unknown): Promise<OwnerErrorKey | null> {
   try {
     const res = await fetch(url, {
       method,

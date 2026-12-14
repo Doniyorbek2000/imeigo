@@ -66,7 +66,7 @@ export function AppHome({ banners }: { banners: BannerView[] }) {
       text: "text-sky-900 dark:text-sky-200",
     },
     {
-      href: "/report",
+      href: "/lost",
       label: a.tiles.lost,
       icon: ShieldAlert,
       surface: "bg-amber-100 dark:bg-amber-500/15",

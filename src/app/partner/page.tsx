@@ -18,7 +18,10 @@ import {
   Store,
   LockKeyhole,
   ArrowRight,
+  Wallet,
+  ShieldAlert,
 } from "lucide-react";
+import Link from "next/link";
 import { useApp } from "@/components/AppProvider";
 import { PartnerAlerts } from "@/components/PartnerAlerts";
 import { PartnerAuth } from "@/components/auth/PartnerAuth";
@@ -111,6 +114,15 @@ export default function PartnerDashboardPage() {
   useEffect(() => {
     void loadDashboard();
   }, [loadDashboard]);
+
+  const [walletBalance, setWalletBalance] = useState<number | null>(null);
+  useEffect(() => {
+    if (!store) return;
+    fetch("/api/wallet", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { balance?: number } | null) => setWalletBalance(typeof d?.balance === "number" ? d.balance : null))
+      .catch(() => setWalletBalance(null));
+  }, [store, records.length]);
 
   const postRecords = async (body: unknown) => {
     const res = await fetch("/api/partner/records", {
@@ -336,6 +348,36 @@ export default function PartnerDashboardPage() {
           <ArrowRight aria-hidden className="h-4 w-4" />
         </a>
       </section>
+
+      <div className="mt-4 grid gap-2 sm:mt-6 sm:grid-cols-2 sm:gap-4">
+        {[
+          {
+            href: "/wallet",
+            icon: Wallet,
+            title: p.walletCardTitle.replace("{balance}", walletBalance === null ? "…" : walletBalance.toLocaleString("ru-RU")),
+            text: p.walletCardText,
+            show: true,
+          },
+          { href: "/lost?store=1", icon: ShieldAlert, title: p.lostCardTitle, text: p.lostCardText, show: store.verified },
+        ]
+          .filter((c) => c.show)
+          .map(({ href, icon: Icon, title, text }) => (
+            <Link
+              key={href}
+              href={href}
+              className="flex items-start gap-3 rounded-2xl border border-slate-200 bg-white p-4 transition-colors hover:border-blue-300 sm:p-5 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-blue-500/50"
+            >
+              <span aria-hidden className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300">
+                <Icon className="h-5 w-5" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-base font-semibold tabular-nums text-slate-900 dark:text-white">{title}</span>
+                <span className="mt-0.5 block text-sm leading-relaxed text-slate-600 dark:text-slate-400">{text}</span>
+              </span>
+              <ArrowRight aria-hidden className="mt-1 h-4 w-4 shrink-0 text-slate-400" />
+            </Link>
+          ))}
+      </div>
 
       {notice && (
         <div

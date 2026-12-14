@@ -1,11 +1,10 @@
 import { InlineKeyboard, type Bot, type Context } from "grammy";
 import { normalizeUzPhone } from "../owner";
 import { issueOtp, OTP_LENGTH, verifyOtp } from "../otp";
-import { closeVerifiedReport, listPhonesByNumber, publishVerifiedReport } from "../phone-status";
+import { applyLostAction, maskPhone as masked, verifiedStore } from "../lost-verified";
+import { listPhonesByNumber } from "../phone-status";
 import { otpMessage, sendSms } from "../sms";
-import { getPartnerStore } from "../store";
 import { notifyAdmins } from "./notify";
-import { announceVerifiedStatus } from "./events";
 import { BACK_TO_MENU, chatIdOf, clearPending, requireRole, setPending, tapped, type LostActor } from "./bot-kit";
 
 /**
@@ -32,10 +31,6 @@ function allow(key: string, max: number): boolean {
   if (recent.length >= max) return false;
   sends.set(key, [...recent, now]);
   return true;
-}
-
-function masked(phone12: string): string {
-  return `+${phone12.slice(0, 5)} *** ** ${phone12.slice(10)}`;
 }
 
 function deviceName(p: { label?: string | null; brand: string | null; model: string | null }): string {
@@ -71,8 +66,7 @@ export function registerLostHandlers(bot: Bot): void {
     await tapped(ctx);
     const who = await requireRole(ctx, ["PARTNER"]);
     if (!who) return;
-    const store = who.partnerStoreId ? await getPartnerStore(who.partnerStoreId) : null;
-    if (!store?.verified) {
+    if (!(await verifiedStore(who.partnerStoreId))) {
       return void (await ctx.reply("⏳ Bu imkoniyat do'kon tasdiqlangandan keyin ochiladi.", { reply_markup: BACK_TO_MENU }));
     }
     await askNumber(ctx, "store");
@@ -86,43 +80,24 @@ export function registerLostHandlers(bot: Bot): void {
       if (chatId) verified.delete(chatId);
       return void (await ctx.reply("⌛ Tasdiqlash muddati tugadi. Qaytadan boshlang.", { reply_markup: new InlineKeyboard().text("🚨 Qaytadan", "l:start") }));
     }
-    // The phone must still be linked to the number that was proven.
-    const phone = (await listPhonesByNumber(session.phone12)).find((p) => p.id === ctx.match[2]);
-    if (!phone) return void (await ctx.reply("Telefon topilmadi.", { reply_markup: BACK_TO_MENU }));
-
-    let by = `Egasi, ${masked(session.phone12)} raqami orqali`;
-    let store: { storeName: string; id: string } | null = null;
+    let store = null;
     if (session.by === "store") {
       const who = await requireRole(ctx, ["PARTNER"]);
-      const s = who?.partnerStoreId ? await getPartnerStore(who.partnerStoreId) : null;
-      if (!s?.verified) return;
-      store = s;
-      by = `"${s.storeName}" do'koni, mijoz kodi bilan (${masked(session.phone12)})`;
+      store = await verifiedStore(who?.partnerStoreId);
+      if (!store) return;
     }
-
-    const action = ctx.match[1];
-    if (action === "f") {
-      const ok = await closeVerifiedReport(phone);
-      await ctx.editMessageReplyMarkup().catch(() => undefined);
-      await ctx.reply(ok ? "✅ Ariza yopildi, telefon yana \"Faol\"." : "Bu telefon bo'yicha ochiq ariza yo'q.", { reply_markup: BACK_TO_MENU });
-      if (ok) await announceVerifiedStatus({ ownerUserId: phone.userId, device: phone, status: "FOUND", by });
-      return;
-    }
-    const status = action === "s" ? "STOLEN" : "LOST";
-    await publishVerifiedReport({
-      phone,
-      status,
-      contact: `+${session.phone12}`,
-      note: `SMS-kod bilan tasdiqlangan: ${by}`,
-      storeName: store?.storeName ?? null,
-      partnerStoreId: store?.id ?? null,
-    });
+    const action = ({ s: "STOLEN", l: "LOST", f: "FOUND" } as const)[ctx.match[1] as "s" | "l" | "f"];
+    const phoneId = ctx.match[2];
+    const outcome = await applyLostAction({ phone12: session.phone12, phoneId, action, store });
     await ctx.editMessageReplyMarkup().catch(() => undefined);
+    if (outcome === "NOT_LINKED") return void (await ctx.reply("Telefon topilmadi.", { reply_markup: BACK_TO_MENU }));
+    if (action === "FOUND") {
+      return void (await ctx.reply(outcome === "DONE" ? "✅ Ariza yopildi, telefon yana \"Faol\"." : "Bu telefon bo'yicha ochiq ariza yo'q.", { reply_markup: BACK_TO_MENU }));
+    }
     await ctx.reply(
-      `✅ Holat o'zgardi: ${status === "STOLEN" ? "🔴 O'g'irlangan" : "🟠 Yo'qolgan"}\n${deviceName(phone)} · IMEI ${phone.imei}\nEndi uni tekshirgan har kim ogohlantiriladi. Topilsa, shu yerdan \"Topildi\" ni bosing.`,
-      { reply_markup: new InlineKeyboard().text("✅ Topildi", `l:f:${phone.id}`).row().text("⬅️ Menyu", "menu") },
+      `✅ Holat o'zgardi: ${action === "STOLEN" ? "🔴 O'g'irlangan" : "🟠 Yo'qolgan"}\nEndi uni tekshirgan har kim ogohlantiriladi. Topilsa, shu yerdan "Topildi" ni bosing.`,
+      { reply_markup: new InlineKeyboard().text("✅ Topildi", `l:f:${phoneId}`).row().text("⬅️ Menyu", "menu") },
     );
-    await announceVerifiedStatus({ ownerUserId: phone.userId, device: phone, status, by });
   });
 
   bot.callbackQuery("l:appeal", async (ctx) => {

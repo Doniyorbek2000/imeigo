@@ -230,6 +230,10 @@ export interface Dictionary {
     mdmCardTitle: string;
     mdmCardText: string;
     mdmCardBtn: string;
+    walletCardTitle: string;
+    walletCardText: string;
+    lostCardTitle: string;
+    lostCardText: string;
     taxId: string;
     imei2Placeholder: string;
     serialPlaceholder: string;
@@ -431,6 +435,13 @@ export interface Dictionary {
     backupPhoneLabel: string;
     backupPhoneHint: string;
     backupTag: string;
+    backupAdd: string;
+    backupEdit: string;
+    backupSave: string;
+    backupCancel: string;
+    backupSaved: string;
+    priceNote: string;
+    topupLink: string;
     holderTag: string;
     imeiLabel: string;
     imeiHint: string;
@@ -793,6 +804,10 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
       mdmCardTitle: "Nasiya savdo",
       mdmCardText: "Telefonni nasiyaga bering: to'lov jadvali, eslatma va kechiksa masofadan bloklash (NasiyaGuard). Shu hisob bilan, qayta parolsiz.",
       mdmCardBtn: "Nasiya panelini ochish",
+      walletCardTitle: "Hamyon: {balance} so'm",
+      walletCardText: "Har bir yozuv hamyondan to'lanadi. Balans va tarixni ko'rish.",
+      lostCardTitle: "Mijoz telefoni holati (SMS-kod)",
+      lostCardText: "Mijoz raqamiga kod yuboring, kod bilan telefonini o'g'irlangan, yo'qolgan yoki topilgan deb belgilang.",
       taxId: "STIR (9 xona) yoki JShShIR (14 xona)",
       imei2Placeholder: "IMEI 2 (ikkinchi SIM, ixtiyoriy)",
       serialPlaceholder: "Seriya raqami (ixtiyoriy, tavsiya etiladi)",
@@ -1004,6 +1019,13 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
       backupPhoneLabel: "Ikkinchi SIM raqami (ixtiyoriy)",
       backupPhoneHint: "Telefon yo'qolsa, shu raqamlardan biriga kelgan SMS-kod bilan uni Telegram botda yo'qolgan deb belgilaysiz.",
       backupTag: "2-SIM: {phone}",
+      backupAdd: "2-SIM raqamini qo'shish",
+      backupEdit: "O'zgartirish",
+      backupSave: "Saqlash",
+      backupCancel: "Bekor qilish",
+      backupSaved: "2-SIM raqami saqlandi.",
+      priceNote: "Telefon qo'shish: {price} so'm · Balans: {balance} so'm.",
+      topupLink: "Hamyonni to'ldirish",
       holderTag: "Egasi: {name}",
       imeiLabel: "IMEI 1",
       imeiHint: "*#06# terib bilib olasiz yoki qutidagi shtrix-kodni skanerlang.",
@@ -1403,6 +1425,10 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
       mdmCardTitle: "Рассрочка",
       mdmCardText: "Продавайте в рассрочку: график платежей, напоминания и удалённая блокировка при просрочке (NasiyaGuard). Тот же аккаунт, без повторного пароля.",
       mdmCardBtn: "Открыть панель рассрочки",
+      walletCardTitle: "Кошелёк: {balance} сум",
+      walletCardText: "Каждая запись оплачивается из кошелька. Баланс и история.",
+      lostCardTitle: "Статус телефона клиента (SMS-код)",
+      lostCardText: "Отправьте код на номер клиента и с этим кодом отметьте телефон украденным, потерянным или найденным.",
       taxId: "ИНН (9 цифр) или ПИНФЛ (14 цифр)",
       imei2Placeholder: "IMEI 2 (вторая SIM, необязательно)",
       serialPlaceholder: "Серийный номер (необязательно, рекомендуется)",
@@ -1614,6 +1640,13 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
       backupPhoneLabel: "Номер второй SIM (необязательно)",
       backupPhoneHint: "Если телефон потеряется, отметьте его в Telegram-боте по SMS-коду на один из этих номеров.",
       backupTag: "2-я SIM: {phone}",
+      backupAdd: "Добавить номер второй SIM",
+      backupEdit: "Изменить",
+      backupSave: "Сохранить",
+      backupCancel: "Отмена",
+      backupSaved: "Номер второй SIM сохранён.",
+      priceNote: "Добавление телефона: {price} сум · Баланс: {balance} сум.",
+      topupLink: "Пополнить кошелёк",
       holderTag: "Владелец: {name}",
       imeiLabel: "IMEI 1",
       imeiHint: "Наберите *#06# или отсканируйте штрих-код на коробке.",
@@ -2013,6 +2046,10 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
       mdmCardTitle: "Installment sales",
       mdmCardText: "Sell on installment: payment schedule, reminders and remote locking when a payment is late (NasiyaGuard). Same account, no second password.",
       mdmCardBtn: "Open installment panel",
+      walletCardTitle: "Wallet: {balance} so'm",
+      walletCardText: "Each record is paid from the wallet. See balance and history.",
+      lostCardTitle: "Customer's phone status (SMS code)",
+      lostCardText: "Send a code to the customer's number and use it to mark their phone stolen, lost or found.",
       taxId: "Tax ID: STIR (9 digits) or PINFL (14 digits)",
       imei2Placeholder: "IMEI 2 (second SIM, optional)",
       serialPlaceholder: "Serial number (optional, recommended)",
@@ -2224,6 +2261,13 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
       backupPhoneLabel: "Second SIM number (optional)",
       backupPhoneHint: "If the phone is lost, mark it in the Telegram bot with an SMS code sent to one of these numbers.",
       backupTag: "SIM 2: {phone}",
+      backupAdd: "Add second SIM number",
+      backupEdit: "Change",
+      backupSave: "Save",
+      backupCancel: "Cancel",
+      backupSaved: "Second SIM number saved.",
+      priceNote: "Adding a phone: {price} so'm · Balance: {balance} so'm.",
+      topupLink: "Top up the wallet",
       holderTag: "Holder: {name}",
       imeiLabel: "IMEI 1",
       imeiHint: "Dial *#06# or scan the barcode on the box.",

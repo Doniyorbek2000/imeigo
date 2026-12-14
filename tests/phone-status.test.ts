@@ -70,3 +70,13 @@ test("admin status replaces open records and CLEAN closes them", async () => {
   assert.equal(cleared.closed, 1);
   assert.equal((await lookupImei(phone.imei)).activeRecord, null);
 });
+
+test("an SMS-proven number can only change phones linked to it", async () => {
+  const { applyLostAction } = await import("../src/lib/lost-verified");
+  const a = await ownerWithPhone();
+  const b = await ownerWithPhone();
+  assert.equal(await applyLostAction({ phone12: a.phone12, phoneId: b.phone.id, action: "STOLEN", store: null }), "NOT_LINKED");
+  assert.equal(await applyLostAction({ phone12: a.phone12, phoneId: a.phone.id, action: "FOUND", store: null }), "NOTHING_OPEN");
+  assert.equal(await applyLostAction({ phone12: a.phone12, phoneId: a.phone.id, action: "LOST", store: null }), "DONE");
+  assert.equal((await lookupImei(a.phone.imei)).activeRecord?.status, "LOST");
+});

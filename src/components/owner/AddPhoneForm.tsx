@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import Link from "next/link";
 import { Hash, Phone, Plus, Smartphone, Tag, UserRound, Users } from "lucide-react";
 import { useApp } from "@/components/AppProvider";
 import { AuthError, AuthField, SubmitButton } from "@/components/auth/AuthFields";
@@ -19,6 +20,17 @@ export function AddPhoneForm({ onAdded, forOther = false }: { onAdded: () => Pro
   const [form, setForm] = useState(EMPTY);
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<{ message: string; nonce: number } | null>(null);
+  const [wallet, setWallet] = useState<{ price: number; balance: number } | null>(null);
+
+  const loadWallet = () =>
+    fetch("/api/wallet", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { price?: number; balance?: number } | null) => setWallet(d && typeof d.price === "number" ? { price: d.price, balance: d.balance ?? 0 } : null))
+      .catch(() => setWallet(null));
+
+  useEffect(() => {
+    void loadWallet();
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -32,6 +44,7 @@ export function AddPhoneForm({ onAdded, forOther = false }: { onAdded: () => Pro
     }
     setError(null);
     setForm(EMPTY);
+    void loadWallet();
     await onAdded();
   };
 
@@ -135,6 +148,16 @@ export function AddPhoneForm({ onAdded, forOther = false }: { onAdded: () => Pro
           onChange={(e) => setForm((f) => ({ ...f, backupPhone: e.target.value }))}
         />
         <div className="space-y-3 sm:col-span-2">
+          {wallet && wallet.price > 0 && (
+            <p className="text-sm text-slate-700 dark:text-slate-300">
+              {m.priceNote.replace("{price}", wallet.price.toLocaleString("ru-RU")).replace("{balance}", wallet.balance.toLocaleString("ru-RU"))}{" "}
+              {wallet.balance < wallet.price && (
+                <Link href="/wallet" className="font-semibold text-blue-700 underline underline-offset-4 dark:text-blue-300">
+                  {m.topupLink}
+                </Link>
+              )}
+            </p>
+          )}
           <AuthError message={error?.message ?? null} nonce={error?.nonce ?? 0} />
           <SubmitButton isLoading={isSaving} label={m.addBtn} loadingLabel={m.loading} icon={Plus} />
         </div>

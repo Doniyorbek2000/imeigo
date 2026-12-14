@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { CheckCircle2, Clock, QrCode, Search, ShieldAlert, ShieldCheck, Smartphone, Trash2, XCircle } from "lucide-react";
+import { CheckCircle2, Clock, Phone, QrCode, Search, ShieldAlert, ShieldCheck, Smartphone, Trash2, XCircle } from "lucide-react";
 import { useApp } from "@/components/AppProvider";
 import { AuthError } from "@/components/auth/AuthFields";
 import { REPORT_LIMITS, type ReportStatus } from "@/lib/community-report";
@@ -106,7 +106,7 @@ export function PhoneCard({ phone, onChanged }: Props) {
         </span>
       </div>
 
-      {((phone.label && model) || phone.imei2 || phone.serialNumber || phone.holderName || phone.backupPhone) && (
+      {((phone.label && model) || phone.imei2 || phone.serialNumber || phone.holderName) && (
         <div className="flex flex-col gap-0.5 text-xs leading-4 text-slate-600 dark:text-slate-400">
           {phone.holderName && (
             <p className="font-semibold text-slate-800 dark:text-slate-200">
@@ -114,7 +114,6 @@ export function PhoneCard({ phone, onChanged }: Props) {
               {phone.holderPhone && ` · ${phone.holderPhone}`}
             </p>
           )}
-          {phone.backupPhone && <p className="font-mono tabular-nums">{m.backupTag.replace("{phone}", `+${phone.backupPhone}`)}</p>}
           {phone.label && model && <p>{model}</p>}
           {(phone.imei2 || phone.serialNumber) && (
             <dl className="flex flex-wrap gap-x-3 gap-y-0.5">
@@ -201,6 +200,7 @@ export function PhoneCard({ phone, onChanged }: Props) {
               </button>
             )}
           </div>
+          <BackupSim phone={phone} onSaved={() => onChanged(m.backupSaved)} />
           {showPassport && <PassportQr imei={phone.imei} title={m.passportTitle} hint={m.passportHint} />}
           <AuthError message={error?.message ?? null} nonce={error?.nonce ?? 0} />
         </>
@@ -293,5 +293,64 @@ function ReportForm({ report, setReport, isBusy, error, onSubmit, onCancel }: Re
         </button>
       </div>
     </form>
+  );
+}
+
+/** The second SIM number: an SMS code to it lets the owner mark the phone lost when the main SIM is gone. */
+function BackupSim({ phone, onSaved }: { phone: OwnedPhoneView; onSaved: () => Promise<void> }) {
+  const { t } = useApp();
+  const m = t.myPhones;
+  const [editing, setEditing] = useState(false);
+  const [value, setValue] = useState(phone.backupPhone ? `+${phone.backupPhone}` : "");
+  const [isBusy, setIsBusy] = useState(false);
+  const [error, setError] = useState<{ message: string; nonce: number } | null>(null);
+
+  const save = async () => {
+    setIsBusy(true);
+    const err = await ownerRequest(`/api/my-phones/${encodeURIComponent(phone.id)}`, "PATCH", { backupPhone: value });
+    setIsBusy(false);
+    if (err) return setError((prev) => ({ message: m.errors[err] ?? m.errors.GENERIC, nonce: (prev?.nonce ?? 0) + 1 }));
+    setEditing(false);
+    await onSaved();
+  };
+
+  if (!editing) {
+    return (
+      <button
+        type="button"
+        onClick={() => setEditing(true)}
+        className="inline-flex min-h-11 items-center gap-1.5 text-left text-xs font-semibold text-blue-700 underline-offset-4 hover:underline dark:text-blue-300"
+      >
+        <Phone aria-hidden className="h-3.5 w-3.5" />
+        {phone.backupPhone ? `${m.backupTag.replace("{phone}", `+${phone.backupPhone}`)} · ${m.backupEdit}` : m.backupAdd}
+      </button>
+    );
+  }
+  return (
+    <div className="space-y-2">
+      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+        {m.backupPhoneLabel}
+        <input
+          type="tel"
+          inputMode="tel"
+          autoComplete="off"
+          maxLength={40}
+          placeholder="+998 90 123 45 67"
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          className={FIELD}
+        />
+      </label>
+      <p className="text-xs text-slate-600 dark:text-slate-400">{m.backupPhoneHint}</p>
+      <div className="grid grid-cols-2 gap-2">
+        <button type="button" disabled={isBusy} onClick={() => void save()} className={`${BTN} bg-blue-600 text-white hover:bg-blue-700`}>
+          {m.backupSave}
+        </button>
+        <button type="button" onClick={() => setEditing(false)} className={`${BTN} ${NEUTRAL_BTN}`}>
+          {m.backupCancel}
+        </button>
+      </div>
+      <AuthError message={error?.message ?? null} nonce={error?.nonce ?? 0} />
+    </div>
   );
 }

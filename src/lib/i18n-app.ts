@@ -41,6 +41,32 @@ export interface AppStrings {
     telegramError: string;
     wallet: string;
   };
+  lost: {
+    title: string;
+    intro: string;
+    storeTitle: string;
+    storeIntro: string;
+    phoneLabel: string;
+    sendBtn: string;
+    codeSent: string;
+    codeLabel: string;
+    verifyBtn: string;
+    otherNumber: string;
+    pickTitle: string;
+    active: string;
+    stolen: string;
+    lost: string;
+    markStolen: string;
+    markLost: string;
+    markFound: string;
+    done: { STOLEN: string; LOST: string; FOUND: string };
+    holder: string;
+    noNumberTitle: string;
+    noNumberText: string;
+    writeAdmin: string;
+    writeReport: string;
+    errors: Record<"INVALID_PHONE" | "NO_PHONES" | "CODE_COOLDOWN" | "CODE_LIMIT" | "SMS_FAILED" | "INVALID_CODE" | "EXPIRED" | "RATE_LIMITED" | "STORE_ONLY" | "GENERIC", string>;
+  };
   wallet: {
     title: string;
     balance: string;
@@ -138,6 +164,47 @@ export const APP_STRINGS: Record<"uz" | "ru" | "en", AppStrings> = {
       telegram: "Telegram botga ulash",
       telegramError: "Telegram havolasini olib bo'lmadi. Keyinroq urinib ko'ring.",
       wallet: "Hamyon",
+    },
+    lost: {
+      title: "Yo'qolgan yoki o'g'irlangan",
+      intro: "Telefonga biriktirilgan raqamlardan birini kiriting: hisob raqamingiz, egasining raqami yoki ikkinchi SIM. Unga SMS-kod keladi, kodni kiritib holatni darhol o'zgartirasiz.",
+      storeTitle: "Mijoz telefoni holati",
+      storeIntro: "Mijozning IMEI ga biriktirilgan raqamini kiriting. Kod mijozga SMS bo'lib boradi: undan kodni so'rab, shu yerga kiriting.",
+      phoneLabel: "Telefon raqami",
+      sendBtn: "Kod yuborish",
+      codeSent: "{masked} raqamiga 4 xonali kod yuborildi. U 5 daqiqa amal qiladi.",
+      codeLabel: "SMS-kod",
+      verifyBtn: "Tasdiqlash",
+      otherNumber: "Boshqa raqam",
+      pickTitle: "Telefonni tanlang va holatini belgilang",
+      active: "Faol",
+      stolen: "O'g'irlangan",
+      lost: "Yo'qolgan",
+      markStolen: "O'g'irlandi",
+      markLost: "Yo'qoldi",
+      markFound: "Topildi",
+      done: {
+        STOLEN: "Holat o'zgardi: o'g'irlangan. Uni tekshirgan har kim ogohlantiriladi.",
+        LOST: "Holat o'zgardi: yo'qolgan. Uni tekshirgan har kim ogohlantiriladi.",
+        FOUND: "Ariza yopildi, telefon yana faol.",
+      },
+      holder: "Egasi: {name}",
+      noNumberTitle: "Raqam yo'qmi yoki ikkilanyapsizmi?",
+      noNumberText: "Adminga Telegram orqali yozing: u telefonni IMEI bo'yicha topib holatini o'zgartiradi. Yoki ariza qoldiring.",
+      writeAdmin: "Adminga yozish",
+      writeReport: "Ariza yozish",
+      errors: {
+        INVALID_PHONE: "Raqamni +998 bilan to'liq kiriting.",
+        NO_PHONES: "Bu raqamga biriktirilgan telefon topilmadi. Boshqa raqamni kiriting yoki adminga yozing.",
+        CODE_COOLDOWN: "Kod hozirgina yuborildi. 1 daqiqadan so'ng qayta urinib ko'ring.",
+        CODE_LIMIT: "Bu raqamga bir soatda juda ko'p kod yuborildi. Keyinroq urinib ko'ring.",
+        SMS_FAILED: "SMS yuborib bo'lmadi. Birozdan so'ng urinib ko'ring.",
+        INVALID_CODE: "Kod noto'g'ri yoki eskirgan.",
+        EXPIRED: "Tasdiqlash muddati tugadi. Qaytadan boshlang.",
+        RATE_LIMITED: "Juda ko'p urinish. Birozdan so'ng qayta urinib ko'ring.",
+        STORE_ONLY: "Bu bo'lim tasdiqlangan do'kon hisobi uchun.",
+        GENERIC: "Xatolik. Qayta urinib ko'ring.",
+      },
     },
     wallet: {
       title: "Hamyon",
@@ -246,6 +313,47 @@ export const APP_STRINGS: Record<"uz" | "ru" | "en", AppStrings> = {
       telegramError: "Не удалось получить ссылку Telegram. Попробуйте позже.",
       wallet: "Кошелёк",
     },
+    lost: {
+      title: "Потерян или украден",
+      intro: "Введите один из номеров, привязанных к телефону: номер аккаунта, номер владельца или второй SIM. На него придёт SMS-код — после ввода статус меняется сразу.",
+      storeTitle: "Статус телефона клиента",
+      storeIntro: "Введите номер клиента, привязанный к IMEI. Код придёт клиенту по SMS: попросите его продиктовать код и введите здесь.",
+      phoneLabel: "Номер телефона",
+      sendBtn: "Отправить код",
+      codeSent: "Код из 4 цифр отправлен на {masked}. Он действует 5 минут.",
+      codeLabel: "SMS-код",
+      verifyBtn: "Подтвердить",
+      otherNumber: "Другой номер",
+      pickTitle: "Выберите телефон и отметьте статус",
+      active: "Активен",
+      stolen: "Украден",
+      lost: "Потерян",
+      markStolen: "Украден",
+      markLost: "Потерян",
+      markFound: "Найден",
+      done: {
+        STOLEN: "Статус изменён: украден. Каждый, кто проверит его, получит предупреждение.",
+        LOST: "Статус изменён: потерян. Каждый, кто проверит его, получит предупреждение.",
+        FOUND: "Заявка закрыта, телефон снова активен.",
+      },
+      holder: "Владелец: {name}",
+      noNumberTitle: "Нет номера или не уверены?",
+      noNumberText: "Напишите администратору в Telegram: он найдёт телефон по IMEI и изменит статус. Или оставьте заявку.",
+      writeAdmin: "Написать админу",
+      writeReport: "Оставить заявку",
+      errors: {
+        INVALID_PHONE: "Введите полный номер с +998.",
+        NO_PHONES: "К этому номеру не привязан ни один телефон. Введите другой номер или напишите админу.",
+        CODE_COOLDOWN: "Код только что отправлен. Повторите через минуту.",
+        CODE_LIMIT: "На этот номер отправлено слишком много кодов за час. Попробуйте позже.",
+        SMS_FAILED: "Не удалось отправить SMS. Попробуйте чуть позже.",
+        INVALID_CODE: "Неверный или устаревший код.",
+        EXPIRED: "Время подтверждения истекло. Начните заново.",
+        RATE_LIMITED: "Слишком много попыток. Попробуйте чуть позже.",
+        STORE_ONLY: "Этот раздел для подтверждённого магазина.",
+        GENERIC: "Ошибка. Попробуйте ещё раз.",
+      },
+    },
     wallet: {
       title: "Кошелёк",
       balance: "Баланс",
@@ -352,6 +460,47 @@ export const APP_STRINGS: Record<"uz" | "ru" | "en", AppStrings> = {
       telegram: "Connect the Telegram bot",
       telegramError: "Couldn't get the Telegram link. Try again later.",
       wallet: "Wallet",
+    },
+    lost: {
+      title: "Lost or stolen",
+      intro: "Enter one of the numbers linked to the phone: your account number, the holder's number or the second SIM. It gets an SMS code; type it in and the status changes at once.",
+      storeTitle: "Customer's phone status",
+      storeIntro: "Enter the customer's number linked to the IMEI. The code goes to the customer by SMS: ask them for it and type it here.",
+      phoneLabel: "Phone number",
+      sendBtn: "Send code",
+      codeSent: "A 4-digit code was sent to {masked}. It is valid for 5 minutes.",
+      codeLabel: "SMS code",
+      verifyBtn: "Confirm",
+      otherNumber: "Another number",
+      pickTitle: "Choose the phone and set its status",
+      active: "Active",
+      stolen: "Stolen",
+      lost: "Lost",
+      markStolen: "Stolen",
+      markLost: "Lost",
+      markFound: "Found",
+      done: {
+        STOLEN: "Status changed: stolen. Anyone who checks it will be warned.",
+        LOST: "Status changed: lost. Anyone who checks it will be warned.",
+        FOUND: "Report closed, the phone is active again.",
+      },
+      holder: "Holder: {name}",
+      noNumberTitle: "No number, or not sure?",
+      noNumberText: "Write to an admin on Telegram: they find the phone by IMEI and change its status. Or file a report.",
+      writeAdmin: "Write to admin",
+      writeReport: "File a report",
+      errors: {
+        INVALID_PHONE: "Enter the full number with +998.",
+        NO_PHONES: "No phone is linked to this number. Try another number or write to an admin.",
+        CODE_COOLDOWN: "A code was just sent. Try again in a minute.",
+        CODE_LIMIT: "Too many codes to this number this hour. Try later.",
+        SMS_FAILED: "Could not send the SMS. Try again shortly.",
+        INVALID_CODE: "Wrong or expired code.",
+        EXPIRED: "Confirmation expired. Start again.",
+        RATE_LIMITED: "Too many attempts. Try again shortly.",
+        STORE_ONLY: "This section is for a verified store account.",
+        GENERIC: "Something went wrong. Try again.",
+      },
     },
     wallet: {
       title: "Wallet",
