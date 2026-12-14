@@ -47,7 +47,7 @@ export function normalizeUzPhone(raw: string): string | null {
 /**
  * Owner accounts sign in by phone, but User.email is the unique login key. Owners get a
  * reserved, never-mailed key in that column instead of a second unique field.
- * shortcut: no SMS check of the number and no password reset; add an OTP provider for both.
+ * The number is proven by an SMS code at registration and password reset (src/lib/otp.ts).
  */
 export function ownerLoginKey(phone12: string): string {
   return `tel:${phone12}`;
