@@ -27,7 +27,7 @@ async function fetchWallet(): Promise<Data | null> {
 const creditedRecently = (history: StoredWalletTxn[], provider: string) =>
   history.some((h) => h.kind === "TOPUP" && h.createdBy === provider && Date.now() - new Date(h.createdAt).getTime() < RECENT_MS);
 
-/** Balance, price per record, top-up through Payme or Click (website only) and the ledger. */
+/** Balance, price per record, top-up through Payme, Click or the admin (website and store app) and the ledger. */
 export function WalletScreen() {
   const { t, locale } = useApp();
   const w = t.app.wallet;
@@ -37,8 +37,6 @@ export function WalletScreen() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [returned, setReturned] = useState<ReturnState>(null);
-  // Store apps must sell digital credit through their own billing, so the installed app shows no top-up.
-  const [inStoreApp, setInStoreApp] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -51,8 +49,18 @@ export function WalletScreen() {
     }
   }, []);
 
+  // The store app opens Payme/Click in the phone's browser: on coming back, show the new balance.
   useEffect(() => {
-    setInStoreApp(/IMEIUZApp/.test(navigator.userAgent));
+    const onVisible = () => {
+      if (document.visibilityState !== "visible") return;
+      setBusy(false);
+      void load();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [load]);
+
+  useEffect(() => {
     const paid = new URLSearchParams(window.location.search).get("paid");
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -139,7 +147,6 @@ export function WalletScreen() {
             {data.price > 0 && <p className="mt-0.5 text-sm text-blue-100">{w.recordsLeft.replace("{n}", String(Math.floor(data.balance / data.price)))}</p>}
           </section>
 
-          {!inStoreApp && (
             <section className="space-y-3 rounded-3xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
               <h2 className="text-base font-bold text-slate-900 dark:text-white">{w.topupTitle}</h2>
               {chosen ? (
@@ -210,7 +217,6 @@ export function WalletScreen() {
               )}
               <AdminTopup username={data.providers.adminTelegram} title={w.adminTitle} hint={w.adminHint} note={w.adminNote} />
             </section>
-          )}
 
           <History items={data.history} labels={w} />
         </>
