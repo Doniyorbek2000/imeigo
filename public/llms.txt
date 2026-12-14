@@ -3,6 +3,7 @@
 > Free IMEI check for phones sold in Uzbekistan. Before buying a used phone, a buyer enters its 15-digit IMEI and sees whether an admin-verified installment (nasiya) store or pawnshop has reported it as on unpaid installment, stolen, lost or MDM-locked. No sign-up, no personal data requested. Interface in Uzbek (default), Russian and English.
 
 Site: https://imei.temdon.uz
+Operator: TGROUP LLC ("TGROUP" MChJ), tax ID 312 963 267, Chust, Namangan region, Uzbekistan. Not a government or bank registry.
 
 ## What a check returns
 

@@ -959,7 +959,7 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
     footer: {
       privacy: "Maxfiylik siyosati",
       legal:
-        "© 2026 IMEGO. Ushbu platforma nasiya do'konlari kiritgan ma'lumotlar asosida ishlaydi hamda rasmiy bank/davlat reyestri hisoblanmaydi.",
+        "© 2026 IMEGO · \"TGROUP\" MChJ, STIR 312 963 267, Chust. Ushbu platforma nasiya do'konlari kiritgan ma'lumotlar asosida ishlaydi hamda rasmiy bank/davlat reyestri hisoblanmaydi.",
       uzimeiNote:
         "Rasmiy davlat ro'yxatidan o'tganlik holatini doimo uzimei.uz orqali ham tekshiring.",
     },
@@ -1580,7 +1580,7 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
     footer: {
       privacy: "Политика конфиденциальности",
       legal:
-        "© 2026 IMEGO. Платформа работает на основе данных магазинов рассрочки и не является официальным государственным или банковским реестром.",
+        "© 2026 IMEGO · ООО «TGROUP», ИНН 312 963 267, Чуст. Платформа работает на основе данных магазинов рассрочки и не является официальным государственным или банковским реестром.",
       uzimeiNote:
         "Официальную регистрацию устройства в Узбекистане всегда дополнительно проверяйте на uzimei.uz.",
     },
@@ -2201,7 +2201,7 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
     footer: {
       privacy: "Privacy policy",
       legal:
-        "© 2026 IMEGO. Operates on installment-store records and is not an official government or bank registry.",
+        "© 2026 IMEGO · TGROUP LLC, tax ID 312 963 267, Chust. Operates on installment-store records and is not an official government or bank registry.",
       uzimeiNote:
         "Always verify official carrier registration independently at uzimei.uz.",
     },

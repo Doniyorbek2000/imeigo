@@ -4,7 +4,9 @@ import { SITE_NAME } from "@/lib/seo";
 
 // Linked from the Play Store / App Store listings; keep it in step with what the app really collects.
 const CONTACT_EMAIL = "victorucbot@gmail.com";
-const UPDATED = "2026-12-09";
+const UPDATED = "2026-12-14";
+const OPERATOR_UZ = `"TGROUP" MChJ (STIR 312 963 267), Namangan viloyati, Chust tumani, Bofanda MFY, Xamid Olimjon ko'chasi, 115-uy`;
+const OPERATOR_EN = `TGROUP LLC (tax ID 312 963 267, D-U-N-S 319879785), 115 Xamid Olimjon street, Bofanda, Chust, Namangan region, Uzbekistan`;
 
 export const metadata: Metadata = {
   title: "Maxfiylik siyosati / Privacy Policy",
@@ -17,7 +19,7 @@ type Section = { title: string; items: string[] };
 const UZ: Section[] = [
   {
     title: "Kim javobgar",
-    items: [`${SITE_NAME} (imei.temdon.uz va Android/iOS ilovasi) — T GROUP. Savollar uchun: ${CONTACT_EMAIL}.`],
+    items: [`${SITE_NAME} (imei.temdon.uz va Android/iOS ilovasi) operatori — ${OPERATOR_UZ}. Savollar uchun: ${CONTACT_EMAIL}.`],
   },
   {
     title: "Qanday ma'lumot to'playmiz",
@@ -26,6 +28,9 @@ const UZ: Section[] = [
       "\"Mening telefonlarim\" akkaunti: telefon raqamingiz, ismingiz, parolingiz (faqat xesh ko'rinishida), ixtiyoriy email va siz saqlagan telefonlarning IMEI/seriya raqamlari.",
       "O'g'irlik/yo'qotish xabari: IMEI, holat tavsifi va bog'lanish uchun telefon raqami. Raqamingizni faqat admin ko'radi.",
       "Nasiya do'konlari: do'kon nomi, manzil, telefon, STIR/JSHSHIR, shartnoma raqami va telefon IMEI'lari.",
+      "Telefonga biriktirilgan raqamlar: egasining va ixtiyoriy ikkinchi SIM raqami. Ular faqat telefon yo'qolganda SMS-kod yuborish uchun ishlatiladi.",
+      "Topilgan telefon xabari: topgan kishining ismi, telefon raqami va xabari. Ular telefon egasiga va adminga ko'rsatiladi.",
+      "Hamyon: balans va to'ldirish/yechish tarixi. Payme orqali to'lovda karta ma'lumotlari Payme'da qoladi, biz ularni ko'rmaymiz va saqlamaymiz.",
       "Texnik ma'lumot: suiiste'molga qarshi so'rovlar sonini cheklash uchun IP manzil (vaqtincha, xotirada), kirish sessiyasi cookie'si, til va mavzu sozlamasi (qurilmangizda).",
     ],
   },
@@ -66,7 +71,7 @@ const UZ: Section[] = [
 const EN: Section[] = [
   {
     title: "Who we are",
-    items: [`${SITE_NAME} (imei.temdon.uz and the Android/iOS app) is operated by T GROUP. Contact: ${CONTACT_EMAIL}.`],
+    items: [`${SITE_NAME} (imei.temdon.uz and the Android/iOS app) is operated by ${OPERATOR_EN}. Contact: ${CONTACT_EMAIL}.`],
   },
   {
     title: "What we collect",
@@ -75,6 +80,9 @@ const EN: Section[] = [
       "\"My phones\" account: phone number, name, password (stored only as a hash), optional email, and the IMEI/serial numbers of phones you save.",
       "Theft/loss reports: IMEI, a description and a contact phone number, visible only to our administrators.",
       "Installment stores: store name, address, phone, tax ID, contract number and device IMEIs.",
+      "Numbers linked to a phone: the holder's and an optional second SIM number, used only to send an SMS code when the phone is lost.",
+      "Found-phone messages: the finder's name, phone number and message, shown to the phone's owner and our administrators.",
+      "Wallet: balance and top-up/charge history. When paying with Payme, card details stay with Payme; we never see or store them.",
       "Technical data: IP address held briefly in memory for rate limiting, a sign-in session cookie, and language/theme preferences stored on your device.",
     ],
   },
