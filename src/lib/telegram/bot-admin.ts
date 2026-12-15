@@ -1,4 +1,5 @@
 import { InlineKeyboard, type Bot } from "grammy";
+import { decideApproval } from "../admin-approval";
 import { listOpenDisputes, resolveDispute } from "../disputes";
 import { getAdminCounts } from "../admin-users";
 import { getAdminOverview } from "../store";
@@ -65,6 +66,21 @@ export function registerAdminHandlers(bot: Bot): void {
     const { data } = await moderateReport(ctx.match[2], approve ? "APPROVE" : "REJECT");
     await ctx.editMessageReplyMarkup().catch(() => undefined);
     await ctx.reply(data ? (approve ? `✅ Tasdiqlandi: ${data.imei}` : `❌ Rad etildi: ${data.imei}`) : "Ariza topilmadi.");
+  });
+
+  // Admin sign-in approval (src/lib/admin-approval.ts): only an admin chat can let a password sign-in through.
+  bot.callbackQuery(/^a2f:(ok|no):([\w-]{22})$/, async (ctx) => {
+    await ctx.answerCallbackQuery().catch(() => undefined);
+    if (!(await requireRole(ctx, ["ADMIN"]))) return;
+    const result = decideApproval(ctx.match[2], ctx.match[1] === "ok");
+    await ctx.editMessageReplyMarkup().catch(() => undefined);
+    await ctx.reply(
+      result === "APPROVED"
+        ? "✅ Kirishga ruxsat berildi."
+        : result === "DENIED"
+          ? "❌ Kirish rad etildi. Kimdir to'g'ri parolni bilmoqda: parolni darhol almashtiring."
+          : "⌛ Bu so'rov eskirgan yoki allaqachon hal qilingan.",
+    );
   });
 
   bot.callbackQuery("a:prt", async (ctx) => {

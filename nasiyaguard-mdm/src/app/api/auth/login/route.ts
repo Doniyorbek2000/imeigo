@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { authenticateMdmUser } from "@/lib/store";
-import { setMdmSessionCookie } from "@/lib/auth";
-import { rateLimit } from "@/lib/rate-limit";
+import { isSuperAdminApprovalRequired, setMdmSessionCookie } from "@/lib/auth";
+import { startSuperAdminApproval } from "@/lib/admin-approval";
+import { clientIp, rateLimit } from "@/lib/rate-limit";
 
 export async function POST(req: NextRequest) {
   const limited = rateLimit(req, "mdm-login", 10, 10 * 60 * 1000);
@@ -18,6 +19,14 @@ export async function POST(req: NextRequest) {
     }
 
     const user = { userId: result.user.id, email: result.user.email, role: result.user.role, storeId: result.user.storeId };
+
+    // The super admin also needs a tap in the admin Telegram chat; the session comes from /api/auth/login-approval.
+    if (user.role === "SUPER_ADMIN" && isSuperAdminApprovalRequired()) {
+      const approvalId = await startSuperAdminApproval(user, clientIp(req), req.headers.get("user-agent") ?? "");
+      if (!approvalId) return NextResponse.json({ error: "Telegram tasdiqlash so'rovini yuborib bo'lmadi" }, { status: 503 });
+      return NextResponse.json({ approvalRequired: true, approvalId }, { status: 202 });
+    }
+
     const res = NextResponse.json({
       ok: true,
       user: { id: user.userId, ...user },

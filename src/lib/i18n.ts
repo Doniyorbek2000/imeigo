@@ -312,6 +312,9 @@ export interface Dictionary {
     errTooMany: string;
     errNotPartner: string;
     errNotAdmin: string;
+    adminApprovalWait: string;
+    adminApprovalDenied: string;
+    adminApprovalExpired: string;
     errGeneric: string;
     errTaxId: string;
     adminTitle: string;
@@ -901,6 +904,9 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
       errTooMany: "Juda ko'p urinish. Bir necha daqiqadan keyin qayta urinib ko'ring.",
       errNotPartner: "Bu hisobda nasiya do'koni profili yo'q.",
       errNotAdmin: "Bu hisobda admin huquqi yo'q.",
+      adminApprovalWait: "Telegram botga tasdiqlash so'rovi yuborildi. «Ruxsat berish» tugmasini bosing (3 daqiqa).",
+      adminApprovalDenied: "Kirish Telegramda rad etildi.",
+      adminApprovalExpired: "Tasdiqlash vaqti tugadi. Qaytadan kiring.",
       errGeneric: "Xatolik yuz berdi. Internetni tekshirib, qayta urinib ko'ring.",
       errTaxId: "STIR 9 xonali yoki JShShIR 14 xonali bo'lishi kerak.",
       adminTitle: "Admin panel",
@@ -1531,6 +1537,9 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
       errTooMany: "Слишком много попыток. Попробуйте через несколько минут.",
       errNotPartner: "У этого аккаунта нет профиля магазина рассрочки.",
       errNotAdmin: "У этого аккаунта нет прав администратора.",
+      adminApprovalWait: "Запрос на подтверждение отправлен в Telegram-бот. Нажмите «Ruxsat berish» (3 минуты).",
+      adminApprovalDenied: "Вход отклонён в Telegram.",
+      adminApprovalExpired: "Время подтверждения истекло. Войдите снова.",
       errGeneric: "Произошла ошибка. Проверьте интернет и попробуйте снова.",
       errTaxId: "ИНН — 9 цифр или ПИНФЛ — 14 цифр.",
       adminTitle: "Панель администратора",
@@ -2161,6 +2170,9 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
       errTooMany: "Too many attempts. Try again in a few minutes.",
       errNotPartner: "This account has no installment store profile.",
       errNotAdmin: "This account has no admin rights.",
+      adminApprovalWait: "An approval request was sent to the Telegram bot. Tap «Ruxsat berish» (3 minutes).",
+      adminApprovalDenied: "Sign-in was denied in Telegram.",
+      adminApprovalExpired: "The approval timed out. Sign in again.",
       errGeneric: "Something went wrong. Check your connection and try again.",
       errTaxId: "STIR must be 9 digits, or PINFL 14 digits.",
       adminTitle: "Admin panel",

@@ -171,20 +171,45 @@ export function WrongRole({ email, need, otherHref, otherLabel, onLogout }: {
   );
 }
 
-/** POSTs a JSON form to an auth endpoint; returns the signed-in user or a readable error. */
-export async function postAuth(path: string, body: unknown): Promise<{ user: SessionUser } | { error: string }> {
+type AuthResult = { user: SessionUser } | { error: string } | { approvalId: string };
+
+/** POSTs a JSON form to an auth endpoint; returns the signed-in user, a pending Telegram approval, or a readable error. */
+export async function postAuth(path: string, body: unknown): Promise<AuthResult> {
   try {
     const res = await fetch(`${BASE_PATH}${path}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
     });
-    const d = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string; user?: SessionUser };
+    const d = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string; user?: SessionUser; approvalId?: string };
     if (d.ok && d.user) return { user: d.user };
+    if (res.status === 202 && d.approvalId) return { approvalId: d.approvalId };
     return { error: d.error ?? `Xatolik yuz berdi (HTTP ${res.status})` };
   } catch {
     return { error: "Server bilan aloqa yo'q. Internetni tekshirib, qayta urinib ko'ring." };
   }
+}
+
+// The server request lives 3 minutes; stop polling a little after that.
+const APPROVAL_WAIT_MS = 3.2 * 60 * 1000;
+const POLL_EVERY_MS = 2000;
+
+/** Polls until an admin Telegram chat answers the super admin sign-in request. */
+async function waitForTelegram(approvalId: string, isCancelled: () => boolean): Promise<{ user: SessionUser } | { error: string }> {
+  const deadline = Date.now() + APPROVAL_WAIT_MS;
+  while (Date.now() < deadline && !isCancelled()) {
+    await new Promise((r) => setTimeout(r, POLL_EVERY_MS));
+    const res = await fetch(`${BASE_PATH}/api/auth/login-approval`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: approvalId }),
+    }).catch(() => null);
+    const d = (await res?.json().catch(() => ({}))) as { status?: string; user?: SessionUser } | undefined;
+    if (!res?.ok || !d || d.status === "PENDING") continue;
+    if (d.status === "APPROVED" && d.user) return { user: d.user };
+    return { error: d.status === "DENIED" ? "Kirish Telegramda rad etildi." : "Tasdiqlash vaqti tugadi. Qaytadan kiring." };
+  }
+  return { error: "Tasdiqlash vaqti tugadi. Qaytadan kiring." };
 }
 
 /** Card frame shared by the sign-in screens: icon, title, subtitle, then the form. */
@@ -234,12 +259,20 @@ export function LoginForm({ demoAccounts, onLoggedIn }: {
   const [form, setForm] = useState({ email: "", password: "" });
   const [error, setError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isWaitingTelegram, setIsWaitingTelegram] = useState(false);
+  const unmounted = useRef(false);
+  useEffect(() => () => void (unmounted.current = true), []);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError("");
     setIsSubmitting(true);
-    const result = await postAuth("/api/auth/login", form);
+    let result = await postAuth("/api/auth/login", form);
+    if ("approvalId" in result) {
+      setIsWaitingTelegram(true);
+      result = await waitForTelegram(result.approvalId, () => unmounted.current);
+      setIsWaitingTelegram(false);
+    }
     setIsSubmitting(false);
     if ("user" in result) onLoggedIn(result.user);
     else setError(result.error);
@@ -272,6 +305,11 @@ export function LoginForm({ demoAccounts, onLoggedIn }: {
               required
             />
           </div>
+          {isWaitingTelegram && (
+            <p role="status" className="rounded-xl bg-surface-2 p-3 text-sm text-ink">
+              Telegram botga tasdiqlash so&apos;rovi yuborildi. «Ruxsat berish» tugmasini bosing (3 daqiqa).
+            </p>
+          )}
           {error && <p role="alert" className="text-sm font-medium text-bad">{error}</p>}
           <button type="submit" disabled={isSubmitting} aria-busy={isSubmitting} className="btn-primary w-full">
             {isSubmitting && <Loader2 aria-hidden className="h-4 w-4 animate-spin" />}

@@ -19,9 +19,14 @@ function getSecret(): Uint8Array {
   return new TextEncoder().encode(secret || "nasiyaguard-dev-only-secret");
 }
 
-/** Sign a JWT for the given session payload */
-export async function signMdmJwt(session: MdmSession): Promise<string> {
-  return new SignJWT({ ...session })
+/** Production super admins need a Telegram tap on top of the password (web app's admin approval); dev and tests do not. */
+export function isSuperAdminApprovalRequired(): boolean {
+  return process.env.NODE_ENV === "production";
+}
+
+/** Sign a JWT for the given session payload. `approved`: the super admin sign-in was confirmed in Telegram. */
+export async function signMdmJwt(session: MdmSession, opts: { approved?: boolean } = {}): Promise<string> {
+  return new SignJWT({ ...session, ...(opts.approved ? { tg2fa: true } : {}) })
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
     .setExpirationTime("7d")
@@ -29,8 +34,8 @@ export async function signMdmJwt(session: MdmSession): Promise<string> {
 }
 
 /** Signs the session and sets it as the httpOnly cookie on the given response. */
-export async function setMdmSessionCookie(res: NextResponse, session: MdmSession): Promise<NextResponse> {
-  res.cookies.set(MDM_SESSION_COOKIE, await signMdmJwt(session), {
+export async function setMdmSessionCookie(res: NextResponse, session: MdmSession, opts: { approved?: boolean } = {}): Promise<NextResponse> {
+  res.cookies.set(MDM_SESSION_COOKIE, await signMdmJwt(session, opts), {
     httpOnly: true,
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",
@@ -53,6 +58,8 @@ export async function verifyMdmJwt(token: string): Promise<MdmSession | null> {
     ) {
       return null;
     }
+    // Ends every super admin session made with the password alone, including those from before Telegram approval.
+    if (payload.role === "SUPER_ADMIN" && isSuperAdminApprovalRequired() && payload.tg2fa !== true) return null;
     return {
       userId: payload.userId,
       email: payload.email,

@@ -1,11 +1,15 @@
 "use client";
 
-import { useState } from "react";
-import { ArrowRight, Lock, Mail, ShieldAlert } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { ArrowRight, Lock, Mail, Send, ShieldAlert } from "lucide-react";
 import { useApp } from "@/components/AppProvider";
 import { AuthError, AuthField, PasswordField, SubmitButton, authErrorMessage } from "./AuthFields";
 
 type Props = { onAuthenticated: () => Promise<void> };
+
+// The server request lives 3 minutes; stop polling a little after that.
+const APPROVAL_WAIT_MS = 3.2 * 60 * 1000;
+const POLL_EVERY_MS = 2000;
 
 /** Centered admin sign-in card; same fields and motion as the store sign-in. */
 export function AdminLogin({ onAuthenticated }: Props) {
@@ -14,7 +18,35 @@ export function AdminLogin({ onAuthenticated }: Props) {
   const [form, setForm] = useState({ email: "", password: "" });
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<{ message: string; nonce: number } | null>(null);
+  const [isWaitingTelegram, setIsWaitingTelegram] = useState(false);
+  const unmounted = useRef(false);
+  useEffect(() => () => void (unmounted.current = true), []);
   const fail = (message: string) => setError((prev) => ({ message, nonce: (prev?.nonce ?? 0) + 1 }));
+
+  /** Polls until an admin chat answers the Telegram request; true once the session cookie is set. */
+  const waitForTelegram = async (id: string): Promise<boolean> => {
+    setIsWaitingTelegram(true);
+    try {
+      const deadline = Date.now() + APPROVAL_WAIT_MS;
+      while (Date.now() < deadline && !unmounted.current) {
+        await new Promise((r) => setTimeout(r, POLL_EVERY_MS));
+        const res = await fetch("/api/auth/admin-approval", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ id }),
+        }).catch(() => null);
+        const json = await res?.json().catch(() => ({}));
+        if (!res?.ok || json?.status === "PENDING") continue;
+        if (json?.status === "APPROVED") return true;
+        fail(json?.status === "DENIED" ? a.adminApprovalDenied : a.adminApprovalExpired);
+        return false;
+      }
+      fail(a.adminApprovalExpired);
+      return false;
+    } finally {
+      setIsWaitingTelegram(false);
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -27,8 +59,12 @@ export function AdminLogin({ onAuthenticated }: Props) {
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) return fail(authErrorMessage(res.status, a));
-      if (json.user?.role !== "ADMIN") return fail(a.errNotAdmin);
       setError(null);
+      if (json.approvalRequired) {
+        if (!(await waitForTelegram(String(json.approvalId)))) return;
+      } else if (json.user?.role !== "ADMIN") {
+        return fail(a.errNotAdmin);
+      }
       await onAuthenticated();
     } catch {
       fail(a.errGeneric);
@@ -81,6 +117,12 @@ export function AdminLogin({ onAuthenticated }: Props) {
             showLabel={a.showPassword}
             hideLabel={a.hidePassword}
           />
+          {isWaitingTelegram && (
+            <p role="status" className="flex items-start gap-2 rounded-xl bg-blue-50 p-3 text-sm text-blue-900 dark:bg-blue-950 dark:text-blue-100">
+              <Send aria-hidden className="mt-0.5 h-4 w-4 shrink-0" />
+              {a.adminApprovalWait}
+            </p>
+          )}
           <AuthError message={error?.message ?? null} nonce={error?.nonce ?? 0} />
           <SubmitButton isLoading={isLoading} label={a.adminBtn} loadingLabel={a.submitting} icon={ArrowRight} />
         </form>

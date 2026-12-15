@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { authenticateUser } from "@/lib/store";
-import { SESSION_COOKIE_NAME, signSessionToken } from "@/lib/auth";
-import { rateLimit } from "@/lib/rate-limit";
+import { isAdminApprovalRequired, signSessionToken, withSessionCookie, type SessionPayload } from "@/lib/auth";
+import { requestAdminApproval } from "@/lib/admin-approval";
+import { clientIp, rateLimit } from "@/lib/rate-limit";
 import { normalizeUzPhone, ownerKeyByEmail, ownerLoginKey } from "@/lib/owner";
 
 export async function POST(request: NextRequest) {
@@ -31,28 +32,27 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const token = await signSessionToken({
+    const session: SessionPayload = {
       userId: auth.user.id,
       email: auth.user.email,
       name: auth.user.name,
       role: auth.user.role,
       partnerStoreId: auth.partnerStore?.id ?? null,
-    });
+    };
 
-    const response = NextResponse.json({
-      user: auth.user,
-      partnerStore: auth.partnerStore,
-    });
+    // Admins also need a tap in the admin Telegram chat; the session is issued by /api/auth/admin-approval.
+    if (session.role === "ADMIN" && isAdminApprovalRequired()) {
+      const approvalId = await requestAdminApproval(
+        { panel: "web", login: session.email, ip: clientIp(request), userAgent: request.headers.get("user-agent") ?? "" },
+        session,
+      );
+      if (!approvalId) {
+        return NextResponse.json({ error: "Telegram tasdiqlash so'rovini yuborib bo'lmadi." }, { status: 503 });
+      }
+      return NextResponse.json({ approvalRequired: true, approvalId }, { status: 202 });
+    }
 
-    response.cookies.set(SESSION_COOKIE_NAME, token, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "lax",
-      path: "/",
-      maxAge: 60 * 60 * 24 * 7,
-    });
-
-    return response;
+    return withSessionCookie(NextResponse.json({ user: auth.user, partnerStore: auth.partnerStore }), await signSessionToken(session));
   } catch {
     return NextResponse.json({ error: "Login failed." }, { status: 400 });
   }
