@@ -37,6 +37,11 @@ android {
         }
     }
     buildTypes {
+        // "IMEGO dev": loads `next dev` via `adb reverse tcp:3000 tcp:3000` (src/debug/assets), installs beside the store app.
+        debug {
+            applicationIdSuffix ".dev"
+            versionNameSuffix "-dev"
+        }
         release {
             signingConfig signingConfigs.release
             minifyEnabled true
