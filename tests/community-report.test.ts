@@ -45,7 +45,7 @@ test("owner report stays hidden until admin approval, and never exposes the repo
   assert.equal(res.status, 201);
   const { id } = (await res.json()) as { id: string };
 
-  assert.equal((await lookupImei(imei)).verdict, "CLEAN", "pending report must not affect buyers");
+  assert.equal((await lookupImei(imei)).verdict, "NOT_FOUND", "pending report must not affect buyers");
 
   await moderateImeiRecord(id, "APPROVE");
   const after = await lookupImei(imei);

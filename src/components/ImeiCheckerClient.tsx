@@ -32,7 +32,7 @@ const SHOW_SAMPLES = process.env.NODE_ENV !== "production";
 const INPUT_CLASS =
   "w-full animate-fade-in rounded-xl border border-slate-300 bg-white py-4 pl-12 pr-4 font-mono text-base font-semibold tracking-wider text-slate-900 outline-none transition placeholder:font-sans placeholder:font-normal placeholder:tracking-normal placeholder:text-slate-500 hover:border-slate-400 focus:border-blue-600 focus:ring-4 focus:ring-blue-600/15 dark:border-slate-700 dark:bg-slate-950 dark:text-white dark:focus:border-blue-400";
 
-const VERDICT_RANK: Record<RiskVerdict, number> = { CLEAN: 0, PAID_OFF: 1, INSTALLMENT: 2, OVERDUE: 3, DANGER: 4 };
+const VERDICT_RANK: Record<RiskVerdict, number> = { NOT_FOUND: 0, CLEAN: 1, PAID_OFF: 2, INSTALLMENT: 3, OVERDUE: 4, DANGER: 5 };
 
 async function fetchImeiCheck(imei: string): Promise<ImeiLookupResponse> {
   const res = await fetch(`/api/imei/check?imei=${encodeURIComponent(imei)}`);

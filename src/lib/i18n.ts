@@ -155,6 +155,11 @@ export interface Dictionary {
     /** "{count}" is replaced with the number of closed contracts */
     paidOffHistory: string;
     soldByStore: string;
+    notFoundBadge: string;
+    notFoundTitle: string;
+    notFoundDesc: string;
+    notFoundNote: string;
+    ownerRegistered: string;
     summaryCredit: string;
     summaryTheft: string;
     summaryRecords: string;
@@ -685,6 +690,12 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
       noActiveRecord: "Ushbu IMEI bo'yicha faol qarzdorlik yoki blok qayd etilmagan.",
       paidOffHistory: "Bu qurilma bo'yicha {count} ta avvalgi nasiya to'liq to'langan va yopilgan.",
       soldByStore: "Bu telefonni «{store}» do'koni {date} kuni sotgan (qonuniy savdo).",
+      notFoundBadge: "IMEGO BAZASIDA TOPILMADI",
+      notFoundTitle: "Bu IMEI IMEGO bazasida yo'q",
+      notFoundDesc:
+        "Bu telefonni na biror do'kon, na egasi IMEGO'da ro'yxatdan o'tkazgan, shuning uchun u haqida ma'lumot yo'q. Bu xavfsiz degani emas: sotuvchidan quti va hujjatlarni so'rang, pastdagi tekshiruv ro'yxatini bajaring.",
+      notFoundNote: "IMEGO bazasida bu IMEI bo'yicha hech qanday yozuv yo'q.",
+      ownerRegistered: "Bu telefon egasi tomonidan IMEGO'da ro'yxatdan o'tkazilgan.",
       summaryCredit: "Muddatli to'lov",
       summaryTheft: "O'g'irlik / yo'qolish",
       summaryRecords: "Platformadagi qaydlar",
@@ -744,6 +755,7 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
         { title: "Muddati o'tgan", desc: "Nasiya to'lovi kechikkan, do'kon telefonni bloklagan. Qarz yopilmaguncha sotib olmang." },
         { title: "Xavfli", desc: "O'g'irlangan yoki yo'qolgan deb belgilangan. Sotib olmang." },
         { title: "Kredit yopilgan", desc: "Avval nasiyada bo'lgan, to'liq to'langan. Boshqa xavflarni tekshiruv ro'yxati bilan tekshiring." },
+        { title: "Bazada yo'q", desc: "Telefon IMEGO'da ro'yxatdan o'tmagan, u haqida ma'lumot yo'q. Bu xavfsiz degani emas: tekshiruv ro'yxatini bajaring." },
       ],
       howHeading: "Qanday ishlaydi",
       rolesHeading: "Kim nima qiladi?",
@@ -1322,6 +1334,12 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
       noActiveRecord: "По этому IMEI нет активной задолженности или блокировки.",
       paidOffHistory: "По этому устройству {count} прежних рассрочек полностью оплачены и закрыты.",
       soldByStore: "Этот телефон продан магазином «{store}» {date} (законная продажа).",
+      notFoundBadge: "НЕ НАЙДЕН В БАЗЕ IMEGO",
+      notFoundTitle: "Этого IMEI нет в базе IMEGO",
+      notFoundDesc:
+        "Этот телефон не регистрировал в IMEGO ни магазин, ни владелец, поэтому данных о нём нет. Это не значит, что он безопасен: попросите у продавца коробку и документы и пройдите чек-лист ниже.",
+      notFoundNote: "В базе IMEGO нет ни одной записи по этому IMEI.",
+      ownerRegistered: "Владелец зарегистрировал этот телефон в IMEGO.",
       summaryCredit: "Рассрочка",
       summaryTheft: "Кража / потеря",
       summaryRecords: "Записей на платформе",
@@ -1381,6 +1399,7 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
         { title: "Просрочка", desc: "Платёж по рассрочке просрочен, магазин заблокировал телефон. Не покупайте до погашения." },
         { title: "Опасно", desc: "Отмечен как украденный или утерянный. Не покупайте." },
         { title: "Кредит закрыт", desc: "Был в рассрочке, полностью оплачен. Другие риски проверьте по чек-листу." },
+        { title: "Нет в базе", desc: "Телефон не зарегистрирован в IMEGO, данных о нём нет. Это не гарантия безопасности: пройдите чек-лист." },
       ],
       howHeading: "Как это работает",
       rolesHeading: "Кто что делает?",
@@ -1959,6 +1978,12 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
       noActiveRecord: "No active debt or block is recorded for this IMEI.",
       paidOffHistory: "{count} earlier installment contract(s) for this device were fully paid and closed.",
       soldByStore: "This phone was sold by the store «{store}» on {date} (a legal sale).",
+      notFoundBadge: "NOT IN IMEGO DATABASE",
+      notFoundTitle: "This IMEI is not in the IMEGO database",
+      notFoundDesc:
+        "No store and no owner has registered this phone in IMEGO, so there is no data on it. That doesn't make it safe: ask the seller for the box and papers and complete the checklist below.",
+      notFoundNote: "The IMEGO database has no record for this IMEI.",
+      ownerRegistered: "The owner has registered this phone in IMEGO.",
       summaryCredit: "Installment",
       summaryTheft: "Theft / loss",
       summaryRecords: "Records on the platform",
@@ -2018,6 +2043,7 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
         { title: "Overdue", desc: "Installment payment is overdue and the store locked the phone. Don't buy until it's settled." },
         { title: "High risk", desc: "Reported stolen or lost. Do not buy." },
         { title: "Credit closed", desc: "Was on installment, fully paid. Check other risks with the checklist." },
+        { title: "Not in database", desc: "The phone isn't registered in IMEGO, so there's no data on it. Not a guarantee of safety: complete the checklist." },
       ],
       howHeading: "How it works",
       rolesHeading: "Who does what?",

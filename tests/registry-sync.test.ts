@@ -75,7 +75,7 @@ test("device deleted in MDM disappears from the public check", async () => {
   assert.equal(((await res.json()) as { removed: boolean }).removed, true);
 
   const after = await lookupImei(imei);
-  assert.equal(after.verdict, "CLEAN");
+  assert.equal(after.verdict, "NOT_FOUND");
   assert.equal(after.historyCount, 0, "withdrawn record is hidden, not shown as paid-off history");
   assert.equal((await checkZeroPiiByHash(hashImeiSha256(imei))).riskCategory, "CLEAR");
 

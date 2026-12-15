@@ -103,7 +103,7 @@ test("verifying a store publishes its pending records", async () => {
   const store = await newStore();
   const imei = randomImei();
   await addRecord(store.id, imei, null, "PENDING");
-  assert.equal((await lookupImei(imei)).verdict, "CLEAN", "pending records stay hidden");
+  assert.equal((await lookupImei(imei)).verdict, "NOT_FOUND", "pending records stay hidden");
   await setPartnerVerification(store.id, true);
   assert.equal((await lookupImei(imei)).verdict, "INSTALLMENT");
 });
@@ -119,7 +119,7 @@ test("a check of an active record shows up in the store's alerts; owner can dele
 
   assert.equal((await deleteOwnRecord(rec.id, other.id)).data, false, "other stores cannot delete it");
   assert.equal((await deleteOwnRecord(rec.id, store.id)).data, true);
-  assert.equal((await lookupImei(imei)).verdict, "CLEAN");
+  assert.equal((await lookupImei(imei)).verdict, "NOT_FOUND");
 });
 
 test("dispute is linked to the record, listed for admin, and leaves the list once resolved", async () => {

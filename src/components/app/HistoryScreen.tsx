@@ -7,8 +7,12 @@ import { useApp } from "../AppProvider";
 import { clearRecentChecks, useRecentChecks } from "../RecentChecks";
 import { BRAND_MARK_DATA_URI } from "@/lib/brand-mark";
 import { CheckRow } from "./CheckRow";
+import type { RiskVerdict } from "@/lib/imei-service";
 
 type Filter = "all" | "clean" | "risky";
+
+/** Verdicts with no risk on record; "not in database" is no risk, just no data. */
+const SAFE_VERDICTS = new Set<RiskVerdict>(["CLEAN", "PAID_OFF", "NOT_FOUND"]);
 
 /** Kit screen _6: this device's checks with filter chips. */
 export function HistoryScreen() {
@@ -18,7 +22,7 @@ export function HistoryScreen() {
   const [filter, setFilter] = useState<Filter>("all");
 
   const items = all.filter((c) =>
-    filter === "all" ? true : filter === "clean" ? c.verdict === "CLEAN" || c.verdict === "PAID_OFF" : c.verdict !== "CLEAN" && c.verdict !== "PAID_OFF",
+    filter === "all" ? true : filter === "clean" ? SAFE_VERDICTS.has(c.verdict) : !SAFE_VERDICTS.has(c.verdict),
   );
   const chips: Array<{ id: Filter; label: string }> = [
     { id: "all", label: h.filters.all },

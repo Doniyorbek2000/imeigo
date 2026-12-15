@@ -7,12 +7,14 @@ import {
   StoredImeiRecord,
 } from "./store";
 import { notifyStoreOfCheck } from "./partner-alerts";
+import { isImeiOwnerRegistered } from "./owner";
 
 /**
  * PAID_OFF = only closed credits on record (not "clean": other risks are not ruled out).
  * OVERDUE = the store MDM-locked the phone for missed payments: a credit problem, not theft.
  */
-export type RiskVerdict = "CLEAN" | "PAID_OFF" | "INSTALLMENT" | "OVERDUE" | "DANGER";
+/** NOT_FOUND: no store record and no owner registration knows this IMEI (no data, not a clean bill). */
+export type RiskVerdict = "NOT_FOUND" | "CLEAN" | "PAID_OFF" | "INSTALLMENT" | "OVERDUE" | "DANGER";
 
 /**
  * What a buyer may see of a record. Proof links and submitter ids are admin-only for every source;
@@ -44,6 +46,8 @@ export interface ImeiLookupResponse {
   matchedSerial?: string;
   /** A clean verdict backed by a store's "Sotdim" (sold) record: who sold it and when. */
   soldBy?: { storeName: string; date: string } | null;
+  /** An owner registered this phone in the app (no owner details are exposed). */
+  ownerRegistered?: boolean;
 }
 
 export type SerialLookupResult =
@@ -130,12 +134,14 @@ export async function lookupImei(
   } else if (records.some((r) => r.status === "PAID_OFF")) {
     verdict = "PAID_OFF";
   }
+  const ownerRegistered = await isImeiOwnerRegistered(luhn.normalized);
+  if (!records.length && !ownerRegistered) verdict = "NOT_FOUND";
 
   await logImeiCheck({
     imei: luhn.normalized,
     tac: luhn.tac,
     luhnValid: true,
-    resultStatus: activeRecord ? activeRecord.status : "CLEAN",
+    resultStatus: activeRecord ? activeRecord.status : verdict === "NOT_FOUND" ? "NOT_FOUND" : "CLEAN",
     channel,
     telegramUser: options?.telegramUser,
     imeiRecordId: activeRecord?.id ?? null,
@@ -155,5 +161,6 @@ export async function lookupImei(
     backend,
     checkedAt: new Date().toISOString(),
     soldBy: verdict === "CLEAN" && soldRecord ? { storeName: soldRecord.storeName as string, date: soldRecord.reportedDate } : null,
+    ownerRegistered,
   };
 }

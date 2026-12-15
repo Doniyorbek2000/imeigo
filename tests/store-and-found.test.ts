@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { NextRequest } from "next/server";
 import { buildValidImei } from "../src/lib/luhn";
 import { issueOtp } from "../src/lib/otp";
-import { registerOwnerAccount } from "../src/lib/owner";
+import { addOwnedPhone, registerOwnerAccount } from "../src/lib/owner";
 import { createImeiReport } from "../src/lib/store";
 import { findLostPhoneContact } from "../src/lib/found";
 import { lookupImei } from "../src/lib/imei-service";
@@ -90,4 +90,22 @@ test("a store signs up by phone with an SMS code (no email, no STIR) and signs i
 
   const again = await otpPost(post("/api/auth/otp", { phone: `+${phone12}`, purpose: "STORE_REGISTER" }));
   assert.equal(again.status, 409, "a registered store number gets no new sign-up code");
+});
+
+test("an IMEI nobody registered is NOT_FOUND; an owner-registered one is CLEAN and says so", async () => {
+  const unknown = await lookupImei(randomImei());
+  assert.equal(unknown.verdict, "NOT_FOUND");
+  assert.equal(unknown.ownerRegistered, false);
+
+  const { data } = await registerOwnerAccount({ phone12: randomPhone12(), name: "Sardor", password: "secret123" });
+  assert.ok(data.user);
+  const imei = randomImei();
+  const imei2 = randomImei();
+  await addOwnedPhone({ userId: data.user.id, imei, imei2, serialNumber: null, label: null });
+
+  for (const checked of [imei, imei2]) {
+    const res = await lookupImei(checked);
+    assert.equal(res.verdict, "CLEAN", "registered by its owner, so it is in the database");
+    assert.equal(res.ownerRegistered, true);
+  }
 });

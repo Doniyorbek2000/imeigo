@@ -16,6 +16,7 @@ import {
   Scale,
   ChevronDown,
   Clock,
+  SearchX,
 } from "lucide-react";
 import { useApp } from "./AppProvider";
 
@@ -27,13 +28,14 @@ const FEATURES = [
   { Icon: ListChecks, tile: "bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300" },
 ];
 
-// Same order as t.home.verdicts: clean, installment, overdue, danger, paid off. Same pills as ImeiResultView.
+// Same order as t.home.verdicts: clean, installment, overdue, danger, paid off, not found. Same pills as ImeiResultView.
 const VERDICT_STYLES = [
   { Icon: CheckCircle2, pill: "bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300" },
   { Icon: AlertTriangle, pill: "bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300" },
   { Icon: Clock, pill: "bg-amber-200 text-amber-900 dark:bg-amber-500/25 dark:text-amber-200" },
   { Icon: ShieldAlert, pill: "bg-rose-100 text-rose-800 dark:bg-rose-500/15 dark:text-rose-300" },
   { Icon: BadgeCheck, pill: "bg-blue-50 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300" },
+  { Icon: SearchX, pill: "bg-slate-200 text-slate-800 dark:bg-slate-700 dark:text-slate-200" },
 ];
 
 const SECTION_HEADING = "text-lg font-semibold tracking-tight text-slate-900 sm:text-xl dark:text-white";
@@ -69,7 +71,7 @@ export function HomeSections() {
         <h2 id="verdict-heading" className={SECTION_HEADING}>
           {t.home.verdictHeading}
         </h2>
-        <ul className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-3 lg:grid-cols-3 xl:grid-cols-5">
+        <ul className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-3 lg:grid-cols-3">
           {t.home.verdicts.map((v, i) => {
             const s = VERDICT_STYLES[i] ?? VERDICT_STYLES[0];
             return (

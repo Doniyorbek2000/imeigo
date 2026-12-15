@@ -20,6 +20,8 @@ import {
   ArrowRight,
   Clock,
   Store,
+  SearchX,
+  UserCheck,
 } from "lucide-react";
 import { useApp } from "./AppProvider";
 import { DisputeForm } from "./DisputeForm";
@@ -29,6 +31,8 @@ import type { Dictionary } from "@/lib/i18n";
 /** Badge, title and description for a verdict, in the current language. */
 export function verdictCopy(r: Dictionary["result"], v: RiskVerdict): { badge: string; title: string; desc: string } {
   switch (v) {
+    case "NOT_FOUND":
+      return { badge: r.notFoundBadge, title: r.notFoundTitle, desc: r.notFoundDesc };
     case "CLEAN":
       return { badge: r.cleanBadge, title: r.cleanTitle, desc: r.cleanDesc };
     case "PAID_OFF":
@@ -50,6 +54,7 @@ function telHref(contact: string): string | null {
 
 // Kit status pills: soft container + dark text + icon, never colour alone.
 const VERDICT_PILL: Record<RiskVerdict, string> = {
+  NOT_FOUND: "bg-slate-200 text-slate-800 dark:bg-slate-700 dark:text-slate-200",
   CLEAN: "bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300",
   PAID_OFF: "bg-blue-50 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300",
   INSTALLMENT: "bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300",
@@ -58,6 +63,7 @@ const VERDICT_PILL: Record<RiskVerdict, string> = {
 };
 
 const VERDICT_CARD: Record<RiskVerdict, string> = {
+  NOT_FOUND: "border-slate-300 dark:border-slate-600",
   CLEAN: "border-emerald-200 dark:border-emerald-500/30",
   PAID_OFF: "border-blue-200 dark:border-blue-500/30",
   INSTALLMENT: "border-amber-300 dark:border-amber-500/40",
@@ -66,6 +72,7 @@ const VERDICT_CARD: Record<RiskVerdict, string> = {
 };
 
 const VERDICT_ICON: Record<RiskVerdict, typeof CheckCircle2> = {
+  NOT_FOUND: SearchX,
   CLEAN: CheckCircle2,
   PAID_OFF: BadgeCheck,
   INSTALLMENT: AlertTriangle,
@@ -300,13 +307,29 @@ export function ImeiResultView({ result, scanned, isCopied, checkedItems, headin
             </div>
           ) : (
             <div className="mt-3 space-y-2 text-sm">
-              <div className="flex items-start gap-2 rounded-xl bg-emerald-50 p-3 text-emerald-800 dark:bg-emerald-500/10 dark:text-emerald-300">
-                <CheckCircle2 aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
-                <div>
-                  <div className="font-mono font-semibold">{result.luhn.normalized}</div>
-                  {t.result.noActiveRecord}
+              {result.verdict === "NOT_FOUND" ? (
+                <div className="flex items-start gap-2 rounded-xl bg-slate-100 p-3 text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                  <SearchX aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
+                  <div>
+                    <div className="font-mono font-semibold">{result.luhn.normalized}</div>
+                    {t.result.notFoundNote}
+                  </div>
                 </div>
-              </div>
+              ) : (
+                <div className="flex items-start gap-2 rounded-xl bg-emerald-50 p-3 text-emerald-800 dark:bg-emerald-500/10 dark:text-emerald-300">
+                  <CheckCircle2 aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
+                  <div>
+                    <div className="font-mono font-semibold">{result.luhn.normalized}</div>
+                    {t.result.noActiveRecord}
+                  </div>
+                </div>
+              )}
+              {result.ownerRegistered && (
+                <div className="flex items-start gap-2 rounded-xl bg-blue-50 p-3 text-blue-800 dark:bg-blue-500/10 dark:text-blue-300">
+                  <UserCheck aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
+                  {t.result.ownerRegistered}
+                </div>
+              )}
               {result.soldBy && (
                 <div className="flex items-start gap-2 rounded-xl bg-emerald-50 p-3 text-emerald-800 dark:bg-emerald-500/10 dark:text-emerald-300">
                   <Store aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
@@ -415,6 +438,8 @@ export function ImeiResultView({ result, scanned, isCopied, checkedItems, headin
 /** Kit result checklist: one row per risk, each with a coloured word (never colour alone). */
 function VerdictSummary({ result, r }: { result: ImeiLookupResponse; r: Dictionary["result"] }) {
   const v = result.verdict;
+  // No data is not a clean bill: neutral grey instead of green.
+  const none = v === "NOT_FOUND" ? "text-slate-600 dark:text-slate-300" : TONE.ok;
   const credit =
     v === "OVERDUE"
       ? { text: r.summaryOverdue, tone: TONE.warn, Icon: Clock }
@@ -422,8 +447,8 @@ function VerdictSummary({ result, r }: { result: ImeiLookupResponse; r: Dictiona
         ? { text: r.summaryActive, tone: TONE.warn, Icon: Clock }
         : result.paidOffHistoryCount > 0
           ? { text: r.summaryClosed, tone: TONE.info, Icon: BadgeCheck }
-          : { text: r.summaryNone, tone: TONE.ok, Icon: Clock };
-  const theft = v === "DANGER" ? { text: r.summaryReported, tone: TONE.bad } : { text: r.summaryNone, tone: TONE.ok };
+          : { text: r.summaryNone, tone: none, Icon: Clock };
+  const theft = v === "DANGER" ? { text: r.summaryReported, tone: TONE.bad } : { text: r.summaryNone, tone: none };
   return (
     <dl className="mt-4 rounded-xl bg-slate-50 px-3 dark:bg-slate-800/50">
       <div className={ROW}>

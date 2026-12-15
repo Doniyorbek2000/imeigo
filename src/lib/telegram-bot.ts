@@ -39,7 +39,11 @@ export function formatTelegramStatusCard(res: ImeiLookupResponse): string {
   let header = "";
   let details = "";
 
-  if (res.verdict === "CLEAN") {
+  if (res.verdict === "NOT_FOUND") {
+    header = "⚪ *IMEGO BAZASIDA TOPILMADI*\n_Нет в базе IMEGO_";
+    details =
+      "Bu telefonni na do'kon, na egasi IMEGO'da ro'yxatdan o'tkazgan: u haqida ma'lumot yo'q. Bu xavfsiz degani emas, sotuvchidan quti va hujjatlarni so'rang.";
+  } else if (res.verdict === "CLEAN") {
     header = "🟢 *BAZADA SALBIY QAYD TOPILMADI*\n_Негативных записей в базе не найдено_";
     details =
       "Tasdiqlangan nasiya do'konlari bazasida faol nasiya, o'g'irlik yoki MDM blok qayd etilmagan.";

@@ -265,6 +265,15 @@ export async function getUserPhone(userId: string): Promise<string | null> {
   return data;
 }
 
+/** True when an owner registered this IMEI (as IMEI1 or IMEI2) in the app. */
+export async function isImeiOwnerRegistered(imei: string): Promise<boolean> {
+  const { data } = await withDb(
+    async () => (await prisma.ownedPhone.count({ where: { OR: [{ imei }, { imei2: imei }] } })) > 0,
+    (db) => ({ result: (db.ownedPhones ?? []).some((p) => p.imei === imei || p.imei2 === imei) })
+  );
+  return data;
+}
+
 /** The owner's phones with the moderation state of any open report, newest first. */
 export async function listOwnedPhones(userId: string) {
   return withDb<OwnedPhoneView[]>(

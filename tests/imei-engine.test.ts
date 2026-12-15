@@ -66,13 +66,13 @@ test("All seeded IMEIs have valid Luhn checksums and cover all statuses", () => 
   }
 });
 
-test("lookupImei returns accurate verdicts across Clean, Installment, Danger, Paid-Off, and Pending", async () => {
+test("lookupImei returns accurate verdicts across Not-found, Installment, Danger, Paid-Off, and Pending", async () => {
   // 1. Clean test IMEI
   const cleanRes = await lookupImei(SAMPLE_CLEAN_TEST_IMEIS[0], {
     channel: "WEB",
   });
   assert.equal(cleanRes.valid, true);
-  assert.equal(cleanRes.verdict, "CLEAN");
+  assert.equal(cleanRes.verdict, "NOT_FOUND");
   assert.equal(cleanRes.activeRecord, null);
 
   // 2. Active Installment (rec_1)
@@ -103,6 +103,6 @@ test("lookupImei returns accurate verdicts across Clean, Installment, Danger, Pa
 
   // 5. Pending moderation record (rec_11) -> not exposed until Admin approves
   const pendingRes = await lookupImei(SEED_IMEI_RECORDS[10].imei);
-  assert.equal(pendingRes.verdict, "CLEAN");
+  assert.equal(pendingRes.verdict, "NOT_FOUND");
   assert.equal(pendingRes.activeRecord, null);
 });

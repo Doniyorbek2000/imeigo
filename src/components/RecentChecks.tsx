@@ -13,13 +13,14 @@ const CHANGE_EVENT = "imego:recent-changed";
 
 export type RecentCheck = { imei: string; device: string; verdict: RiskVerdict; at: number };
 
-// Index into t.home.verdicts (clean, installment, overdue, danger, paid off), the dot colour and the status pill.
+// Index into t.home.verdicts (clean, installment, overdue, danger, paid off, not found), the dot colour and the status pill.
 export const VERDICT_VIEW: Record<RiskVerdict, { index: number; dot: string; pill: string }> = {
   CLEAN: { index: 0, dot: "bg-emerald-500", pill: "bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300" },
   INSTALLMENT: { index: 1, dot: "bg-amber-500", pill: "bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300" },
   OVERDUE: { index: 2, dot: "bg-amber-600", pill: "bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300" },
   DANGER: { index: 3, dot: "bg-rose-500", pill: "bg-rose-100 text-rose-800 dark:bg-rose-500/15 dark:text-rose-300" },
   PAID_OFF: { index: 4, dot: "bg-sky-500", pill: "bg-sky-100 text-sky-800 dark:bg-sky-500/15 dark:text-sky-300" },
+  NOT_FOUND: { index: 5, dot: "bg-slate-400", pill: "bg-slate-200 text-slate-800 dark:bg-slate-700 dark:text-slate-200" },
 };
 
 function readRecent(): RecentCheck[] {
