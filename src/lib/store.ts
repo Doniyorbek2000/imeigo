@@ -126,7 +126,8 @@ export function recordMatchesImei(r: StoredImeiRecord, imei: string): boolean {
   return r.imei === imei || r.imei2 === imei;
 }
 
-const DEMO_DB_PATH = path.join(process.cwd(), ".local-demo-db.json");
+// Tests point DEMO_DB_PATH at a throwaway file so they never touch the developer's demo data.
+const DEMO_DB_PATH = process.env.DEMO_DB_PATH || path.join(process.cwd(), ".local-demo-db.json");
 
 function isFallbackAllowed(): boolean {
   if (process.env.ENABLE_DEMO_FALLBACK === "false") return false;

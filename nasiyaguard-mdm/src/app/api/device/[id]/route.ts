@@ -1,10 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getMdmSession } from "@/lib/auth";
-import { findDeviceById, withDb } from "@/lib/store";
+import { findDeviceById, withDb, writeDemoDb } from "@/lib/store";
 import { prisma } from "@/lib/prisma";
 import { withdrawFromImeiRegistry } from "@/lib/registry-sync";
-import * as fs from "fs";
-import * as path from "path";
 
 // Next 15: dynamic route params arrive as a Promise.
 type Params = { params: Promise<{ id: string }> };
@@ -44,8 +42,7 @@ export async function DELETE(req: NextRequest, { params }: Params) {
       db.devices = db.devices.filter((d) => d.id !== device.id);
       db.paymentSchedules = db.paymentSchedules.filter((s) => s.deviceId !== device.id);
       db.commandLogs = db.commandLogs.filter((c) => c.deviceId !== device.id);
-      const dbPath = path.join(process.cwd(), ".local-demo-db.json");
-      fs.writeFileSync(dbPath, JSON.stringify(db, null, 2), "utf8");
+      writeDemoDb(db);
     }
   );
 

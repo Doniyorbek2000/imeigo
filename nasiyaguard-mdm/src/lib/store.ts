@@ -162,7 +162,8 @@ function isPostgresReachable(): Promise<boolean> {
 
 // ─── Local demo DB helpers ────────────────────────────────────────────────────
 
-const DEMO_DB_PATH = path.join(process.cwd(), ".local-demo-db.json");
+// Tests point DEMO_DB_PATH at a throwaway file so they never touch the developer's demo data.
+const DEMO_DB_PATH = process.env.DEMO_DB_PATH || path.join(process.cwd(), ".local-demo-db.json");
 
 async function readDemoDb(): Promise<LocalDemoDb> {
   if (!fs.existsSync(DEMO_DB_PATH)) {

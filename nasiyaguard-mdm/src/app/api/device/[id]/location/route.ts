@@ -1,8 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { findDeviceByEnrollmentCode, withDb } from "@/lib/store";
+import { findDeviceByEnrollmentCode, withDb, writeDemoDb } from "@/lib/store";
 import { prisma } from "@/lib/prisma";
-import * as fs from "fs";
-import * as path from "path";
 
 // Next 15: dynamic route params arrive as a Promise.
 type Params = { params: Promise<{ id: string }> };
@@ -53,8 +51,7 @@ export async function POST(req: NextRequest, { params }: Params) {
             longitude: body.longitude!,
             lastSeen: new Date().toISOString(),
           };
-          const dbPath = path.join(process.cwd(), ".local-demo-db.json");
-          fs.writeFileSync(dbPath, JSON.stringify(db, null, 2), "utf8");
+          writeDemoDb(db);
         }
       }
     );

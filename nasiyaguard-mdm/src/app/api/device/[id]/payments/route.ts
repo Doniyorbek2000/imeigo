@@ -5,14 +5,13 @@ import {
   issueCommand,
   setScheduleStatusManually,
   withDb,
+  writeDemoDb,
   StoredPaymentSchedule,
   PaymentStatus,
 } from "@/lib/store";
 import { pushCommand } from "@/lib/push";
 import { prisma } from "@/lib/prisma";
 import * as crypto from "crypto";
-import * as fs from "fs";
-import * as path from "path";
 
 // Next 15: dynamic route params arrive as a Promise.
 type Params = { params: Promise<{ id: string }> };
@@ -131,8 +130,7 @@ export async function POST(req: NextRequest, { params }: Params) {
         transactionId: null,
       };
       db.paymentSchedules.push(newSchedule);
-      const dbPath = path.join(process.cwd(), ".local-demo-db.json");
-      fs.writeFileSync(dbPath, JSON.stringify(db, null, 2), "utf8");
+      writeDemoDb(db);
       return newSchedule;
     }
   );

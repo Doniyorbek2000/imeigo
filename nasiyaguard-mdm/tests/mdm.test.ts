@@ -11,9 +11,8 @@ import {
   retryPendingSyncs,
   setScheduleStatusManually,
   withDb,
+  writeDemoDb,
 } from "../src/lib/store";
-import * as fs from "fs";
-import * as path from "path";
 
 function randomImei(): string {
   const first14 = `35693803${String(Math.floor(Math.random() * 1_000_000)).padStart(6, "0")}`;
@@ -145,7 +144,7 @@ test("manual PAID moves the paid total, reaches PAID_OFF, and reverting reopens 
         transactionId: null,
       });
       db.paymentSchedules.push(make(1), make(2));
-      fs.writeFileSync(path.join(process.cwd(), ".local-demo-db.json"), JSON.stringify(db, null, 2), "utf8");
+      writeDemoDb(db);
       return [make(1).id, make(2).id];
     }
   );
@@ -228,7 +227,7 @@ test("a partial payment leaves the rest of the installment due; a paid-off phone
     (db) => {
       const id = `sch-${device.id}`;
       db.paymentSchedules.push({ id, deviceId: device.id, dueDate: "2026-12-01T00:00:00.000Z", amount: 300_000, status: "PENDING", paidAt: null, provider: null, transactionId: null });
-      fs.writeFileSync(path.join(process.cwd(), ".local-demo-db.json"), JSON.stringify(db));
+      writeDemoDb(db);
       return id;
     }
   );
