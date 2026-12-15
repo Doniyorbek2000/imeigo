@@ -263,3 +263,11 @@ test("each enrolled device uses one license credit; with none left enrolling is 
   assert.equal(await enroll(randomImei()), "NO_CREDITS");
   assert.equal((await getStoreById("store-003"))?.licenseCredits, 0, "never below zero");
 });
+
+test("a store whose verification was withdrawn can unlock but not lock", async () => {
+  await updateStore("store-003", { licenseCredits: 1, isVerified: false });
+  const device = await enrollDevice({ imei: randomImei(), serialNumber: "SN-V", model: "Test", platform: "ANDROID", customerName: "T", customerPhone: "+998900000000", totalDebt: 100_000, storeId: "store-003" });
+  assert.ok(device && device !== "NO_CREDITS");
+  assert.equal(await issueCommand({ deviceId: device.id, command: "LOCK", issuedBy: "test" }), null);
+  assert.ok(await issueCommand({ deviceId: device.id, command: "UNLOCK", issuedBy: "test" }));
+});

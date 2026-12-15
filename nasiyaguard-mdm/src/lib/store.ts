@@ -568,6 +568,8 @@ export async function issueCommand(data: {
   if (!device) return null;
   // A paid-off phone must never be locked (it would also show as overdue in the public registry).
   if (data.command === "LOCK" && device.status === "PAID_OFF") return null;
+  // A store whose verification was withdrawn may no longer lock customers' phones (unlock always works).
+  if (data.command === "LOCK" && !(await getStoreById(device.storeId))?.isVerified) return null;
   const status = statusAfterCommand(device, data.command);
   const lockMessage = data.command === "LOCK" ? (data.lockMessage ?? null) : null;
   const statusChanges = data.command === "LOCK" || data.command === "UNLOCK";

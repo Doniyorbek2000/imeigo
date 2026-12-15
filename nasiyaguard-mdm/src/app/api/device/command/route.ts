@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getMdmSession } from "@/lib/auth";
-import { findDeviceById, issueCommand, MdmCommandType } from "@/lib/store";
+import { findDeviceById, getStoreById, issueCommand, MdmCommandType } from "@/lib/store";
 import { pushCommand } from "@/lib/push";
 
 const VALID_COMMANDS: MdmCommandType[] = ["LOCK", "UNLOCK", "SEND_REMINDER", "GET_LOCATION"];
@@ -34,6 +34,9 @@ export async function POST(req: NextRequest) {
 
     if (command === "LOCK" && device.status === "PAID_OFF") {
       return NextResponse.json({ error: "To'liq to'langan qurilmani bloklab bo'lmaydi" }, { status: 409 });
+    }
+    if (command === "LOCK" && !(await getStoreById(session.storeId))?.isVerified) {
+      return NextResponse.json({ error: "Do'kon tasdiqlanmagan: bloklash mumkin emas" }, { status: 403 });
     }
 
     const lockMessage =
