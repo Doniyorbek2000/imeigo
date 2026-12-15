@@ -8,6 +8,7 @@ test("compareVersions compares numerically, part by part", () => {
   assert.ok(compareVersions("1.10", "1.9") > 0);
   assert.equal(compareVersions("1.3", "1.3.0"), 0);
   assert.ok(compareVersions("2", "1.99") > 0);
+  assert.ok(compareVersions("1.4-dev", "1.3") > 0);
 });
 
 test("isAppVersion accepts dotted numbers only", () => {
