@@ -20,9 +20,11 @@ const ID_RE = /^[\w-]{1,64}$/;
 /** Constant-time check of the shared secret; the bridge is off when MDM_BOT_SECRET is unset. */
 function isAuthorized(req: NextRequest): boolean {
   const secret = process.env.MDM_BOT_SECRET?.trim();
-  const given = req.headers.get("x-bot-secret") ?? "";
-  if (!secret || given.length !== secret.length) return false;
-  return crypto.timingSafeEqual(Buffer.from(given), Buffer.from(secret));
+  if (!secret) return false;
+  // Byte lengths, not string lengths: a multibyte header of equal char length would make timingSafeEqual throw.
+  const given = Buffer.from(req.headers.get("x-bot-secret") ?? "");
+  const expected = Buffer.from(secret);
+  return given.length === expected.length && crypto.timingSafeEqual(given, expected);
 }
 
 const bad = (error: string, status = 400) => NextResponse.json({ error }, { status });

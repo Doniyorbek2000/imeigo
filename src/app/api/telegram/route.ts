@@ -1,3 +1,4 @@
+import { timingSafeEqual } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { webhookCallback } from "grammy";
 import { getTelegramBot } from "@/lib/telegram-bot";
@@ -24,10 +25,15 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  // Admin wallet top-ups run through this bot: without the secret anyone could forge an admin's update.
   const secret = process.env.TELEGRAM_WEBHOOK_SECRET?.trim();
+  if (!secret && process.env.NODE_ENV === "production") {
+    return NextResponse.json({ error: "TELEGRAM_WEBHOOK_SECRET_MISSING" }, { status: 503 });
+  }
   if (secret) {
-    const headerSecret = request.headers.get("x-telegram-bot-api-secret-token");
-    if (headerSecret !== secret) {
+    const given = Buffer.from(request.headers.get("x-telegram-bot-api-secret-token") ?? "");
+    const expected = Buffer.from(secret);
+    if (given.length !== expected.length || !timingSafeEqual(given, expected)) {
       return NextResponse.json({ error: "Invalid webhook secret" }, { status: 401 });
     }
   }
