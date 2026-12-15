@@ -19,6 +19,7 @@ import {
   Share2,
   ArrowRight,
   Clock,
+  Store,
 } from "lucide-react";
 import { useApp } from "./AppProvider";
 import { DisputeForm } from "./DisputeForm";
@@ -306,6 +307,14 @@ export function ImeiResultView({ result, scanned, isCopied, checkedItems, headin
                   {t.result.noActiveRecord}
                 </div>
               </div>
+              {result.soldBy && (
+                <div className="flex items-start gap-2 rounded-xl bg-emerald-50 p-3 text-emerald-800 dark:bg-emerald-500/10 dark:text-emerald-300">
+                  <Store aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
+                  {t.result.soldByStore
+                    .replace("{store}", result.soldBy.storeName)
+                    .replace("{date}", new Date(result.soldBy.date).toLocaleDateString("ru-RU"))}
+                </div>
+              )}
               {result.paidOffHistoryCount > 0 && (
                 <div className="flex items-start gap-2 rounded-xl bg-slate-100 p-3 text-slate-700 dark:bg-slate-800 dark:text-slate-300">
                   <Info aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-blue-600 dark:text-blue-400" />

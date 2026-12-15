@@ -69,10 +69,15 @@ export function AdminFoundPanel() {
                   )}
                 </div>
                 <p>
-                  <span className="font-semibold text-slate-900 dark:text-white">Topgan:</span> {r.finderName} ·{" "}
-                  <a href={tel(r.finderPhone)} className="font-mono text-blue-700 underline-offset-4 hover:underline dark:text-blue-300">
-                    {r.finderPhone}
-                  </a>
+                  <span className="font-semibold text-slate-900 dark:text-white">Topgan:</span> {r.finderName}
+                  {r.finderPhone && (
+                    <>
+                      {" · "}
+                      <a href={tel(r.finderPhone)} className="font-mono text-blue-700 underline-offset-4 hover:underline dark:text-blue-300">
+                        {r.finderPhone}
+                      </a>
+                    </>
+                  )}
                 </p>
                 {(r.ownerName || r.ownerPhone) && (
                   <p>

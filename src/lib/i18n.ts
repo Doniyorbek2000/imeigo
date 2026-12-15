@@ -153,6 +153,7 @@ export interface Dictionary {
     noActiveRecord: string;
     /** "{count}" is replaced with the number of closed contracts */
     paidOffHistory: string;
+    soldByStore: string;
     summaryCredit: string;
     summaryTheft: string;
     summaryRecords: string;
@@ -207,6 +208,7 @@ export interface Dictionary {
     registerTab: string;
     demoCredentials: string;
     email: string;
+    loginId: string;
     password: string;
     name: string;
     storeName: string;
@@ -250,6 +252,7 @@ export interface Dictionary {
     imeiLabel: string;
     imeiPlaceholder: string;
     statusLabel: string;
+    statusSold: string;
     contractLabel: string;
     noteLabel: string;
     notePlaceholder: string;
@@ -679,6 +682,7 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
       callStore: "Do'konga qo'ng'iroq qilish",
       noActiveRecord: "Ushbu IMEI bo'yicha faol qarzdorlik yoki blok qayd etilmagan.",
       paidOffHistory: "Bu qurilma bo'yicha {count} ta avvalgi nasiya to'liq to'langan va yopilgan.",
+      soldByStore: "Bu telefonni «{store}» do'koni {date} kuni sotgan (qonuniy savdo).",
       summaryCredit: "Muddatli to'lov",
       summaryTheft: "O'g'irlik / yo'qolish",
       summaryRecords: "Platformadagi qaydlar",
@@ -793,6 +797,7 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
       registerTab: "Ro'yxatdan o'tish",
       demoCredentials: "Sinov uchun tayyor hamkor hisobi:",
       email: "Email",
+      loginId: "Telefon raqami (yoki eski email)",
       password: "Parol",
       name: "Mas'ul shaxs F.I.Sh.",
       storeName: "Do'kon nomi",
@@ -837,6 +842,7 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
       imeiLabel: "IMEI",
       imeiPlaceholder: "15 xonali IMEI",
       statusLabel: "Holat",
+      statusSold: "Sotdim",
       contractLabel: "Shartnoma №",
       noteLabel: "Izoh",
       notePlaceholder: "Masalan: 12 oylik nasiya",
@@ -1312,6 +1318,7 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
       callStore: "Позвонить в магазин",
       noActiveRecord: "По этому IMEI нет активной задолженности или блокировки.",
       paidOffHistory: "По этому устройству {count} прежних рассрочек полностью оплачены и закрыты.",
+      soldByStore: "Этот телефон продан магазином «{store}» {date} (законная продажа).",
       summaryCredit: "Рассрочка",
       summaryTheft: "Кража / потеря",
       summaryRecords: "Записей на платформе",
@@ -1426,6 +1433,7 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
       registerTab: "Регистрация",
       demoCredentials: "Демо-доступ партнёра:",
       email: "Email",
+      loginId: "Номер телефона (или старый email)",
       password: "Пароль",
       name: "ФИО ответственного лица",
       storeName: "Название магазина",
@@ -1470,6 +1478,7 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
       imeiLabel: "IMEI",
       imeiPlaceholder: "IMEI из 15 цифр",
       statusLabel: "Статус",
+      statusSold: "Продал",
       contractLabel: "№ договора",
       noteLabel: "Комментарий",
       notePlaceholder: "Например: рассрочка на 12 месяцев",
@@ -1945,6 +1954,7 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
       callStore: "Call the store",
       noActiveRecord: "No active debt or block is recorded for this IMEI.",
       paidOffHistory: "{count} earlier installment contract(s) for this device were fully paid and closed.",
+      soldByStore: "This phone was sold by the store «{store}» on {date} (a legal sale).",
       summaryCredit: "Installment",
       summaryTheft: "Theft / loss",
       summaryRecords: "Records on the platform",
@@ -2059,6 +2069,7 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
       registerTab: "Register Store",
       demoCredentials: "Demo Partner Credentials:",
       email: "Email",
+      loginId: "Phone number (or old email)",
       password: "Password",
       name: "Contact Person Name",
       storeName: "Store Name",
@@ -2103,6 +2114,7 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
       imeiLabel: "IMEI",
       imeiPlaceholder: "15-digit IMEI",
       statusLabel: "Status",
+      statusSold: "Sold",
       contractLabel: "Contract no.",
       noteLabel: "Notes",
       notePlaceholder: "E.g. 12-month installment",

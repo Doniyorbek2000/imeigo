@@ -3,7 +3,7 @@ import { authenticateUser } from "@/lib/store";
 import { isAdminApprovalRequired, signSessionToken, withSessionCookie, type SessionPayload } from "@/lib/auth";
 import { requestAdminApproval } from "@/lib/admin-approval";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
-import { normalizeUzPhone, ownerKeyByEmail, ownerLoginKey } from "@/lib/owner";
+import { normalizeUzPhone, ownerKeyByEmail, ownerLoginKey, storeLoginKey } from "@/lib/owner";
 
 export async function POST(request: NextRequest) {
   const limited = rateLimit(request, "login", 10, 10 * 60 * 1000);
@@ -12,9 +12,12 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     // Owners ("Mening telefonlarim") sign in by phone or by the email they added; stores and admins by email.
     const phone12 = typeof body?.phone === "string" ? normalizeUzPhone(body.phone) : null;
+    // Stores registered since 2026-12-15 sign in by their phone ("shop:" key); older stores keep their email.
+    const storePhone12 = typeof body?.storePhone === "string" ? normalizeUzPhone(body.storePhone) : null;
     const rawEmail = typeof body?.email === "string" ? body.email : "";
     const ownerKey = rawEmail ? await ownerKeyByEmail(rawEmail.trim().toLowerCase()) : null;
-    const email = ownerKey ?? (rawEmail || (phone12 ? ownerLoginKey(phone12) : ""));
+    const email =
+      ownerKey ?? (rawEmail || (storePhone12 ? storeLoginKey(storePhone12) : phone12 ? ownerLoginKey(phone12) : ""));
     const password = typeof body?.password === "string" ? body.password : "";
 
     if (!email || !password) {

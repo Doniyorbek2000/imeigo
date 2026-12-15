@@ -98,7 +98,7 @@ export async function announceFoundPhone(f: {
   device: string | null;
   matched: boolean;
 }): Promise<void> {
-  const finder = [`👤 ${f.finderName}`, `📞 ${f.finderPhone}`, f.message ? `📝 ${f.message.slice(0, 300)}` : null].filter(Boolean).join("\n");
+  const finder = [`👤 ${f.finderName}`, f.finderPhone ? `📞 ${f.finderPhone}` : null, f.message ? `📝 ${f.message.slice(0, 300)}` : null].filter(Boolean).join("\n");
   const device = `📱 ${f.device ?? "Telefon"}\nIMEI: ${f.imei}`;
   await notifyUser(f.ownerUserId, `📢 Yo'qolgan telefoningizni topgan odam bog'lanmoqchi!\n${device}\n\n${finder}`);
   await notifyAdmins(

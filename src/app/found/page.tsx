@@ -1,16 +1,41 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { CheckCircle2, HandHeart, Info, Phone, Send, Smartphone, UserRound } from "lucide-react";
+import { CheckCircle2, HandHeart, Info, Loader2, Phone, Send, Smartphone, UserRound } from "lucide-react";
 import { useApp } from "@/components/AppProvider";
 import { AuthError, AuthField, SubmitButton } from "@/components/auth/AuthFields";
 import { FOUND_LIMITS } from "@/lib/found-limits";
 import type { AppStrings } from "@/lib/i18n-app";
 
 type ErrorKey = keyof AppStrings["found"]["errors"];
+type OwnerContact = { name: string; phones: string[]; device: string | null };
 
-const EMPTY = { imei: "", name: "", phone: "", message: "" };
+const EMPTY = { imei: "", message: "" };
+const IMEI_DIGITS = 15;
+
+/** "+998901234567" → "+998 90 123 45 67". */
+function prettyPhone(p: string): string {
+  const m = /^\+998(\d{2})(\d{3})(\d{2})(\d{2})$/.exec(p);
+  return m ? `+998 ${m[1]} ${m[2]} ${m[3]} ${m[4]}` : p;
+}
+
+/** The owner's contact once 15 digits are typed — only for a phone its owner marked LOST. */
+function useOwnerContact(imei: string): { contact: OwnerContact | null; isLooking: boolean } {
+  const digits = imei.replace(/\D/g, "");
+  const [state, setState] = useState<{ imei: string; contact: OwnerContact | null } | null>(null);
+  useEffect(() => {
+    if (digits.length !== IMEI_DIGITS) return;
+    const controller = new AbortController();
+    fetch(`/api/found/contact?imei=${digits}`, { signal: controller.signal })
+      .then((res) => (res.ok ? res.json() : { contact: null }))
+      .then((d: { contact?: OwnerContact | null }) => setState({ imei: digits, contact: d.contact ?? null }))
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, [digits]);
+  const isCurrent = state?.imei === digits;
+  return { contact: isCurrent ? state.contact : null, isLooking: digits.length === IMEI_DIGITS && !isCurrent };
+}
 
 const TEXTAREA =
   "w-full resize-y rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-900 outline-none transition " +
@@ -22,7 +47,7 @@ export default function FoundPhonePage() {
   const { t } = useApp();
   const f = t.app.found;
   const [form, setForm] = useState(EMPTY);
-  const [hasConsent, setHasConsent] = useState(false);
+  const { contact, isLooking } = useOwnerContact(form.imei);
   const [isSending, setIsSending] = useState(false);
   const [error, setError] = useState<{ key: ErrorKey; nonce: number } | null>(null);
   const [result, setResult] = useState<{ matched: boolean } | null>(null);
@@ -39,7 +64,7 @@ export default function FoundPhonePage() {
       const res = await fetch("/api/found", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...form, consent: hasConsent }),
+        body: JSON.stringify(form),
       });
       if (res.status === 429) return fail("RATE_LIMITED");
       const data = (await res.json().catch(() => ({}))) as { matched?: boolean; error?: string };
@@ -55,7 +80,6 @@ export default function FoundPhonePage() {
 
   function reset() {
     setForm(EMPTY);
-    setHasConsent(false);
     setResult(null);
   }
 
@@ -113,21 +137,43 @@ export default function FoundPhonePage() {
               onChange={set("imei")}
               className="[&_input]:font-mono"
             />
-            <div className="grid gap-4 sm:grid-cols-2">
-              <AuthField label={f.nameLabel} icon={UserRound} required autoComplete="name" maxLength={FOUND_LIMITS.nameMax} value={form.name} onChange={set("name")} />
-              <AuthField
-                label={f.phoneLabel}
-                icon={Phone}
-                required
-                type="tel"
-                inputMode="tel"
-                autoComplete="tel"
-                placeholder="+998 90 123 45 67"
-                maxLength={40}
-                value={form.phone}
-                onChange={set("phone")}
-              />
-            </div>
+            {isLooking && (
+              <p role="status" className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-400">
+                <Loader2 aria-hidden className="h-4 w-4 animate-spin" />
+                {f.checking}
+              </p>
+            )}
+            {contact && (
+              <section
+                aria-label={f.ownerTitle}
+                className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 dark:border-emerald-500/30 dark:bg-emerald-500/10"
+              >
+                <div className="flex items-center gap-3">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-white">
+                    <UserRound aria-hidden className="h-5 w-5" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold uppercase tracking-wide text-emerald-700 dark:text-emerald-400">{f.ownerTitle}</p>
+                    <p className="truncate text-base font-bold text-slate-900 dark:text-white">{contact.name || "—"}</p>
+                    {contact.device && <p className="text-xs text-slate-600 dark:text-slate-400">{contact.device}</p>}
+                  </div>
+                </div>
+                <p className="mt-3 text-sm text-emerald-900 dark:text-emerald-200">{f.ownerHint}</p>
+                <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                  {contact.phones.map((phone) => (
+                    <a
+                      key={phone}
+                      href={`tel:${phone}`}
+                      aria-label={`${f.call}: ${prettyPhone(phone)}`}
+                      className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 font-mono text-sm font-semibold text-white transition-colors duration-150 hover:bg-emerald-700"
+                    >
+                      <Phone aria-hidden className="h-4 w-4" />
+                      {prettyPhone(phone)}
+                    </a>
+                  ))}
+                </div>
+              </section>
+            )}
             <div>
               <label htmlFor="found-message" className="mb-1.5 block text-xs font-semibold text-slate-900 dark:text-slate-200">
                 {f.messageLabel}
@@ -142,17 +188,6 @@ export default function FoundPhonePage() {
                 className={TEXTAREA}
               />
             </div>
-
-            <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs leading-relaxed text-slate-700 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300">
-              <input
-                type="checkbox"
-                required
-                checked={hasConsent}
-                onChange={(e) => setHasConsent(e.target.checked)}
-                className="mt-0.5 h-4 w-4 shrink-0 accent-blue-600"
-              />
-              {f.consent}
-            </label>
 
             <AuthError message={error ? f.errors[error.key] : null} nonce={error?.nonce ?? 0} />
             <SubmitButton isLoading={isSending} label={f.submit} loadingLabel={f.submit} icon={Send} />

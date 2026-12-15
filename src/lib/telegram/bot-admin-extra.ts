@@ -169,7 +169,7 @@ export function registerAdminExtraHandlers(bot: Bot): void {
       await ctx.reply(
         [
           `📢 IMEI: ${r.imei}${r.recordStatus ? ` · ${[r.brand, r.model].filter(Boolean).join(" ") || "yo'qolgan"}` : " · bazada yo'qolgan emas"}`,
-          `Topgan: ${r.finderName} · 📞 ${r.finderPhone}`,
+          `Topgan: ${r.finderName}${r.finderPhone ? ` · 📞 ${r.finderPhone}` : ""}`,
           r.ownerName || r.ownerPhone ? `Egasi: ${r.ownerName ?? "hisobsiz"}${r.ownerPhone ? ` · 📞 ${r.ownerPhone}` : ""}` : null,
           r.message ? `📝 ${r.message.slice(0, 300)}` : null,
         ]

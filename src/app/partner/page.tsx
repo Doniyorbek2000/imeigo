@@ -58,7 +58,8 @@ interface PartnerRecord {
 
 type Notice = { tone: "ok" | "error"; text: string };
 
-const ADDABLE_STATUSES: SeedImeiStatus[] = ["INSTALLMENT", "MDM_LOCKED", "STOLEN"];
+// CLEAN from a store = "Sotdim" (a sale record: buyers see who sold it). MDM locks come from the MDM panel itself.
+const ADDABLE_STATUSES: SeedImeiStatus[] = ["INSTALLMENT", "CLEAN", "STOLEN"];
 
 const CONTROL =
   "w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-900 outline-none transition " +
@@ -450,7 +451,7 @@ export default function PartnerDashboardPage() {
               >
                 {ADDABLE_STATUSES.map((s) => (
                   <option key={s} value={s}>
-                    {t.statusLabels[s]}
+                    {s === "CLEAN" ? p.statusSold : t.statusLabels[s]}
                   </option>
                 ))}
               </select>
@@ -569,7 +570,7 @@ export default function PartnerDashboardPage() {
                       </td>
                       <td data-label={p.colContract} className="py-3.5 pr-4 font-mono text-[13px] text-slate-600 dark:text-slate-400">{rec.contractNumber || "—"}</td>
                       <td data-label={p.colStatus} className="py-3.5 pr-4">
-                        <StatusBadge status={rec.status} />
+                        <StatusBadge status={rec.status} label={rec.status === "CLEAN" ? p.statusSold : undefined} />
                       </td>
                       <td data-label={p.colChecks} className="py-3.5 pr-4 text-right font-mono text-[13px] font-semibold tabular-nums text-slate-900 dark:text-white">{rec.checkCount}</td>
                       <td data-full className="py-2.5 text-right">

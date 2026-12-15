@@ -42,6 +42,8 @@ export interface ImeiLookupResponse {
   checkedAt: string;
   /** Set when the buyer searched by serial number; the lookup then ran on the record's IMEI. */
   matchedSerial?: string;
+  /** A clean verdict backed by a store's "Sotdim" (sold) record: who sold it and when. */
+  soldBy?: { storeName: string; date: string } | null;
 }
 
 export type SerialLookupResult =
@@ -113,9 +115,9 @@ export async function lookupImei(
   const dangerRecord = records.find((r) => DANGER_STATUSES.has(r.status));
   const overdueRecord = records.find((r) => r.status === "MDM_LOCKED");
   const installmentRecord = records.find((r) => r.status === "INSTALLMENT");
-  const paidOffCount = records.filter(
-    (r) => r.status === "PAID_OFF" || r.status === "CLEAN"
-  ).length;
+  const paidOffCount = records.filter((r) => r.status === "PAID_OFF").length;
+  // A store's "Sotdim": a CLEAN record from a partner (records come newest first).
+  const soldRecord = records.find((r) => r.status === "CLEAN" && r.sourceType === "PARTNER" && r.storeName);
 
   const activeRecord = dangerRecord ?? overdueRecord ?? installmentRecord ?? null;
   let verdict: RiskVerdict = "CLEAN";
@@ -152,5 +154,6 @@ export async function lookupImei(
     paidOffHistoryCount: paidOffCount,
     backend,
     checkedAt: new Date().toISOString(),
+    soldBy: verdict === "CLEAN" && soldRecord ? { storeName: soldRecord.storeName as string, date: soldRecord.reportedDate } : null,
   };
 }

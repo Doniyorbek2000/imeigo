@@ -66,13 +66,15 @@ export function NotificationsScreen() {
                   {f.finderName} · <span className="font-mono">{f.imei}</span>
                 </span>
                 {f.message && <span className="mt-1 block text-xs text-slate-700 dark:text-slate-300">{f.message}</span>}
-                <a
-                  href={`tel:${f.finderPhone.replace(/[^\d+]/g, "")}`}
-                  className="mt-2 inline-flex min-h-11 items-center gap-2 rounded-full bg-violet-700 px-4 text-sm font-bold text-white active:bg-violet-800"
-                >
-                  <Phone aria-hidden className="h-4 w-4" />
-                  {f.finderPhone}
-                </a>
+                {f.finderPhone && (
+                  <a
+                    href={`tel:${f.finderPhone.replace(/[^\d+]/g, "")}`}
+                    className="mt-2 inline-flex min-h-11 items-center gap-2 rounded-full bg-violet-700 px-4 text-sm font-bold text-white active:bg-violet-800"
+                  >
+                    <Phone aria-hidden className="h-4 w-4" />
+                    {f.finderPhone}
+                  </a>
+                )}
               </span>
             </li>
           ))}

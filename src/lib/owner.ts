@@ -53,6 +53,11 @@ export function ownerLoginKey(phone12: string): string {
   return `tel:${phone12}`;
 }
 
+/** A store's sign-in key (User.email): stores register by phone since 2026-12-15, apart from the owner's "tel:" key. */
+export function storeLoginKey(phone12: string): string {
+  return `shop:${phone12}`;
+}
+
 export function toStoredOwnedPhone(row: {
   id: string;
   userId: string;

@@ -5,16 +5,17 @@ import {
   ArrowRight,
   BadgeCheck,
   Building2,
-  Hash,
+  KeyRound,
   Lock,
-  Mail,
   MapPin,
+  MessageSquare,
   Phone,
   ShieldCheck,
   Store,
   User,
 } from "lucide-react";
 import { useApp } from "@/components/AppProvider";
+import { ownerRequest, type OwnerErrorKey } from "@/components/owner/api";
 import { AuthError, AuthField, PasswordField, SubmitButton, authErrorMessage } from "./AuthFields";
 
 type Mode = "login" | "register";
@@ -24,16 +25,20 @@ const LEGEND =
   "mb-3 flex w-full items-center gap-2 border-b border-slate-200 pb-2 text-xs font-semibold uppercase tracking-wide " +
   "text-slate-600 dark:border-slate-800 dark:text-slate-400 [&_svg]:text-blue-600 dark:[&_svg]:text-blue-400";
 
-const EMPTY_REGISTER ={ storeName: "", name: "", city: "Toshkent", phone: "", address: "", taxId: "", email: "", password: "" };
+const EMPTY_REGISTER = { storeName: "", name: "", city: "Toshkent", phone: "+998", address: "", password: "", code: "" };
 
 /** Sign-in / store sign-up for installment stores: brand panel + animated tabbed form, fully responsive. */
 export function PartnerAuth({ onAuthenticated }: Props) {
   const { t } = useApp();
   const a = t.auth;
   const p = t.partnerPage;
+  const m = t.myPhones;
   const [mode, setMode] = useState<Mode>("login");
-  const [login, setLogin] = useState({ email: "", password: "" });
+  const [login, setLogin] = useState({ id: "", password: "" });
   const [reg, setReg] = useState(EMPTY_REGISTER);
+  // Sign-up proves the store's phone (its login) with an SMS code; a changed number needs a new code.
+  const [codeSentTo, setCodeSentTo] = useState<string | null>(null);
+  const awaitingCode = codeSentTo !== null && codeSentTo === reg.phone;
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<{ message: string; nonce: number } | null>(null);
 
@@ -61,7 +66,11 @@ export function PartnerAuth({ onAuthenticated }: Props) {
     e.preventDefault();
     setIsLoading(true);
     try {
-      const { res, data } = await post("/api/auth/login", login);
+      const id = login.id.trim();
+      const { res, data } = await post(
+        "/api/auth/login",
+        id.includes("@") ? { email: id, password: login.password } : { storePhone: id, password: login.password },
+      );
       if (!res.ok) return fail(authErrorMessage(res.status, a));
       if (!data.partnerStore) return fail(a.errNotPartner);
       setError(null);
@@ -73,24 +82,37 @@ export function PartnerAuth({ onAuthenticated }: Props) {
     }
   };
 
+  const failKey = (key: OwnerErrorKey) => fail(m.errors[key] ?? a.errGeneric);
+
+  const sendCode = async () => {
+    const err = await ownerRequest("/api/auth/otp", "POST", { phone: reg.phone, purpose: "STORE_REGISTER" });
+    if (err) return failKey(err);
+    setCodeSentTo(reg.phone);
+    setError(null);
+  };
+
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (reg.taxId.length !== 9 && reg.taxId.length !== 14) return fail(a.errTaxId);
     setIsLoading(true);
     try {
-      const { res } = await post("/api/auth/register", reg);
-      if (!res.ok) return fail(authErrorMessage(res.status, a));
+      if (!awaitingCode) return await sendCode();
+      const err = await ownerRequest("/api/auth/register", "POST", reg);
+      if (err) return failKey(err);
       setError(null);
       await onAuthenticated();
-    } catch {
-      fail(a.errGeneric);
     } finally {
       setIsLoading(false);
     }
   };
 
+  const resend = async () => {
+    setIsLoading(true);
+    await sendCode();
+    setIsLoading(false);
+  };
+
   const setRegField = (key: keyof typeof EMPTY_REGISTER) => (e: React.ChangeEvent<HTMLInputElement>) =>
-    setReg((r) => ({ ...r, [key]: key === "taxId" ? e.target.value.replace(/\D/g, "") : e.target.value }));
+    setReg((r) => ({ ...r, [key]: key === "code" ? e.target.value.replace(/\D/g, "") : e.target.value }));
 
   const isLogin = mode === "login";
 
@@ -116,22 +138,21 @@ export function PartnerAuth({ onAuthenticated }: Props) {
                 {process.env.NODE_ENV !== "production" && (
                   <button
                     type="button"
-                    onClick={() => setLogin({ email: "malika@smartstore.uz", password: "Partner123!" })}
+                    onClick={() => setLogin({ id: "malika@smartstore.uz", password: "Partner123!" })}
                     className="min-h-11 w-full rounded-xl border border-dashed border-slate-300 bg-slate-50 px-4 py-2 text-left font-mono text-[11px] text-slate-600 transition-colors hover:border-blue-400 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-400"
                   >
                     {p.demoCredentials} malika@smartstore.uz / Partner123!
                   </button>
                 )}
                 <AuthField
-                  label={p.email}
-                  icon={Mail}
-                  type="email"
+                  label={p.loginId}
+                  icon={Phone}
                   required
-                  autoComplete="email"
-                  inputMode="email"
-                  value={login.email}
-                  onChange={(e) => setLogin((l) => ({ ...l, email: e.target.value }))}
-                  placeholder="do'kon@example.uz"
+                  autoComplete="username"
+                  inputMode="tel"
+                  value={login.id}
+                  onChange={(e) => setLogin((l) => ({ ...l, id: e.target.value }))}
+                  placeholder="+998 90 123 45 67"
                 />
                 <PasswordField
                   label={p.password}
@@ -156,23 +177,9 @@ export function PartnerAuth({ onAuthenticated }: Props) {
                   </legend>
                   <div className="grid gap-4 sm:grid-cols-2">
                     <AuthField label={p.storeName} icon={Building2} required autoComplete="organization" value={reg.storeName} onChange={setRegField("storeName")} className="sm:col-span-2" />
-                    <AuthField label={p.name} icon={User} required autoComplete="name" value={reg.name} onChange={setRegField("name")} />
-                    <AuthField label={p.phone} icon={Phone} type="tel" required autoComplete="tel" inputMode="tel" placeholder="+998 90 123 45 67" value={reg.phone} onChange={setRegField("phone")} />
+                    <AuthField label={p.name} icon={User} required autoComplete="name" value={reg.name} onChange={setRegField("name")} className="sm:col-span-2" />
                     <AuthField label={p.city} icon={MapPin} required autoComplete="address-level2" value={reg.city} onChange={setRegField("city")} />
                     <AuthField label={p.address} icon={MapPin} autoComplete="street-address" value={reg.address} onChange={setRegField("address")} />
-                    <AuthField
-                      label={p.taxId}
-                      icon={Hash}
-                      required
-                      inputMode="numeric"
-                      pattern="\d{9}|\d{14}"
-                      maxLength={14}
-                      value={reg.taxId}
-                      onChange={setRegField("taxId")}
-                      hint={a.taxIdHint}
-                      aria-invalid={reg.taxId.length > 0 && reg.taxId.length !== 9 && reg.taxId.length !== 14 ? true : undefined}
-                      className="sm:col-span-2 [&_input]:font-mono [&_input]:tracking-wider"
-                    />
                   </div>
                 </fieldset>
 
@@ -182,7 +189,7 @@ export function PartnerAuth({ onAuthenticated }: Props) {
                     {a.sectionAccount}
                   </legend>
                   <div className="grid gap-4 sm:grid-cols-2">
-                    <AuthField label={p.email} icon={Mail} type="email" required autoComplete="email" inputMode="email" value={reg.email} onChange={setRegField("email")} />
+                    <AuthField label={p.phone} icon={Phone} type="tel" required autoComplete="tel" inputMode="tel" placeholder="+998 90 123 45 67" value={reg.phone} onChange={setRegField("phone")} />
                     <PasswordField
                       label={p.password}
                       icon={Lock}
@@ -196,6 +203,36 @@ export function PartnerAuth({ onAuthenticated }: Props) {
                       hideLabel={a.hidePassword}
                     />
                   </div>
+                  {awaitingCode && (
+                    <>
+                      <p role="status" className="flex gap-2 rounded-xl bg-blue-50 px-4 py-3 text-sm leading-5 text-blue-900 dark:bg-blue-500/10 dark:text-blue-100">
+                        <MessageSquare aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-blue-600 dark:text-blue-400" />
+                        {m.codeSent.replace("{phone}", codeSentTo ?? "")}
+                      </p>
+                      <AuthField
+                        label={m.codeLabel}
+                        icon={KeyRound}
+                        inputMode="numeric"
+                        autoComplete="one-time-code"
+                        pattern="\d{4}"
+                        maxLength={4}
+                        required
+                        value={reg.code}
+                        onChange={setRegField("code")}
+                        className="[&_input]:border-blue-600 [&_input]:font-mono [&_input]:text-lg [&_input]:font-semibold [&_input]:tracking-[0.5em] [&_input]:tabular-nums dark:[&_input]:border-blue-400"
+                      />
+                      <div className="-mt-2 flex justify-end">
+                        <button
+                          type="button"
+                          disabled={isLoading}
+                          onClick={() => void resend()}
+                          className="inline-flex min-h-11 items-center rounded-lg px-1 text-sm font-semibold text-blue-700 underline-offset-4 hover:underline disabled:opacity-60 dark:text-blue-400"
+                        >
+                          {m.resendCode}
+                        </button>
+                      </div>
+                    </>
+                  )}
                 </fieldset>
 
                 <p className="flex gap-2 rounded-xl border border-dashed border-blue-300 bg-blue-50 p-4 text-xs leading-relaxed text-blue-900 dark:border-blue-500/40 dark:bg-blue-500/10 dark:text-blue-200">
@@ -203,7 +240,12 @@ export function PartnerAuth({ onAuthenticated }: Props) {
                   {a.reviewNote}
                 </p>
                 <AuthError message={error?.message ?? null} nonce={error?.nonce ?? 0} />
-                <SubmitButton isLoading={isLoading} label={p.registerBtn} loadingLabel={a.submitting} icon={ArrowRight} />
+                <SubmitButton
+                  isLoading={isLoading}
+                  label={awaitingCode ? p.registerBtn : m.sendCode}
+                  loadingLabel={a.submitting}
+                  icon={awaitingCode ? ArrowRight : MessageSquare}
+                />
                 <SwitchLine text={a.haveAccount} action={p.loginTab} onClick={() => switchMode("login")} />
               </form>
             )}

@@ -1,0 +1,93 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { NextRequest } from "next/server";
+import { buildValidImei } from "../src/lib/luhn";
+import { issueOtp } from "../src/lib/otp";
+import { registerOwnerAccount } from "../src/lib/owner";
+import { createImeiReport } from "../src/lib/store";
+import { findLostPhoneContact } from "../src/lib/found";
+import { lookupImei } from "../src/lib/imei-service";
+import { POST as registerPost } from "../src/app/api/auth/register/route";
+import { POST as loginPost } from "../src/app/api/auth/login/route";
+import { POST as otpPost } from "../src/app/api/auth/otp/route";
+
+const randomImei = () => buildValidImei(`35891246${String(Math.floor(Math.random() * 1_000_000)).padStart(6, "0")}`);
+const randomPhone12 = () => `99893${String(Math.floor(Math.random() * 10_000_000)).padStart(7, "0")}`;
+let ipCounter = 0;
+
+/** Each request from its own IP, so the per-IP limits of one test don't spill into the next. */
+function post(url: string, body: unknown) {
+  ipCounter += 1;
+  return new NextRequest(`http://localhost${url}`, {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-real-ip": `10.77.0.${ipCounter}` },
+    body: JSON.stringify(body),
+  });
+}
+
+async function publishedRecord(imei: string, status: "LOST" | "STOLEN" | "CLEAN", extra: Partial<Parameters<typeof createImeiReport>[0]> = {}) {
+  return createImeiReport({
+    imei,
+    tac: imei.slice(0, 8),
+    brand: "Samsung",
+    model: "Galaxy A55",
+    status,
+    moderationStatus: "APPROVED",
+    sourceType: "COMMUNITY",
+    storeName: null,
+    contactInfo: null,
+    description: null,
+    proofUrl: null,
+    contractNumber: null,
+    submittedById: null,
+    ...extra,
+  });
+}
+
+test("a found LOST phone shows its owner's name and number; a STOLEN one shows nothing", async () => {
+  const phone12 = randomPhone12();
+  const { data } = await registerOwnerAccount({ phone12, name: "Aziza", password: "secret123" });
+  assert.ok(data.user);
+
+  const lost = randomImei();
+  await publishedRecord(lost, "LOST", { submittedById: data.user.id });
+  const contact = await findLostPhoneContact(lost);
+  assert.equal(contact?.name, "Aziza");
+  assert.deepEqual(contact?.phones, [`+${phone12}`]);
+
+  const stolen = randomImei();
+  await publishedRecord(stolen, "STOLEN", { submittedById: data.user.id });
+  assert.equal(await findLostPhoneContact(stolen), null, "a thief must not get the owner's number");
+  assert.equal(await findLostPhoneContact(randomImei()), null);
+});
+
+test("a store's 'Sotdim' record makes a clean verdict that names the store", async () => {
+  const imei = randomImei();
+  await publishedRecord(imei, "CLEAN", { sourceType: "PARTNER", storeName: "Sotuv Do'koni" });
+  const res = await lookupImei(imei);
+  assert.equal(res.verdict, "CLEAN");
+  assert.equal(res.soldBy?.storeName, "Sotuv Do'koni");
+  assert.equal(res.paidOffHistoryCount, 0, "a sale is not a closed credit");
+});
+
+test("a store signs up by phone with an SMS code (no email, no STIR) and signs in by phone", async () => {
+  const phone12 = randomPhone12();
+  const form = { storeName: "Telefon Market", name: "Bobur", city: "Namangan", address: "", phone: `+${phone12}`, password: "secret123" };
+
+  assert.equal((await registerPost(post("/api/auth/register", { ...form, code: "0000" }))).status, 400, "no valid code, no account");
+
+  const code = await issueOtp(phone12, "STORE_REGISTER");
+  assert.ok("code" in code);
+  const reg = await registerPost(post("/api/auth/register", { ...form, code: code.code }));
+  assert.equal(reg.status, 201);
+  const body = await reg.json();
+  assert.equal(body.partnerStore.storeName, "Telefon Market");
+  assert.equal(body.partnerStore.verified, false, "the admin still verifies new stores");
+
+  const login = await loginPost(post("/api/auth/login", { storePhone: `+${phone12}`, password: "secret123" }));
+  assert.equal(login.status, 200);
+  assert.ok((await login.json()).partnerStore);
+
+  const again = await otpPost(post("/api/auth/otp", { phone: `+${phone12}`, purpose: "STORE_REGISTER" }));
+  assert.equal(again.status, 409, "a registered store number gets no new sign-up code");
+});

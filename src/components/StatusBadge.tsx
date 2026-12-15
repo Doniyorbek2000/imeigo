@@ -13,8 +13,8 @@ const TONE: Record<SeedImeiStatus, string> = {
   MDM_LOCKED: "bg-amber-200 text-amber-900 dark:bg-amber-500/25 dark:text-amber-200",
 };
 
-/** Localized pill for a record status; unknown values fall back to the raw code. */
-export function StatusBadge({ status }: { status: string }) {
+/** Localized pill for a record status; unknown values fall back to the raw code. `label` overrides the text. */
+export function StatusBadge({ status, label }: { status: string; label?: string }) {
   const { t } = useApp();
   const known = status in TONE ? (status as SeedImeiStatus) : null;
   return (
@@ -24,7 +24,7 @@ export function StatusBadge({ status }: { status: string }) {
         known ? TONE[known] : "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300"
       }`}
     >
-      {known ? t.statusLabels[known] : status}
+      {label ?? (known ? t.statusLabels[known] : status)}
     </span>
   );
 }

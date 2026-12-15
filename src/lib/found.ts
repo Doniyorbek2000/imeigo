@@ -1,4 +1,5 @@
 import { prisma } from "./prisma";
+import { normalizeUzPhone } from "./owner";
 import { makeId, recordMatchesImei, withDb } from "./store";
 
 /** "Topib olingan telefon": a finder leaves their contact; the owner of a published STOLEN/LOST record is told. */
@@ -45,6 +46,65 @@ async function findPublishedLostRecord(imei: string) {
     },
   );
   return data;
+}
+
+export interface LostPhoneContact {
+  name: string;
+  phones: string[]; // "+998901234567": the owner's (or holder's) number and the phone's other SIM
+  device: string | null;
+}
+
+/** "+998…" for a stored number, or null when it is not an Uzbek mobile number. */
+function plusPhone(raw: string | null | undefined): string | null {
+  const phone12 = raw ? normalizeUzPhone(raw) : null;
+  return phone12 ? `+${phone12}` : null;
+}
+
+/**
+ * Who to call about a found phone — only when its owner published it as LOST (not STOLEN: a thief holding
+ * the phone must not get the owner's numbers for "your phone was found" phishing). User's choice, 2026-12-15.
+ */
+export async function findLostPhoneContact(imei: string): Promise<LostPhoneContact | null> {
+  const { data } = await withDb<LostPhoneContact | null>(
+    async () => {
+      const record = await prisma.imeiRecord.findFirst({
+        where: { OR: [{ imei }, { imei2: imei }], moderationStatus: "APPROVED", status: "LOST" },
+        orderBy: { createdAt: "desc" },
+        select: { id: true, brand: true, model: true, submittedBy: { select: { name: true, phone: true } } },
+      });
+      if (!record) return null;
+      const owned = await prisma.ownedPhone.findFirst({
+        where: { reportRecordId: record.id },
+        select: { holderName: true, holderPhone: true, backupPhone: true, user: { select: { name: true, phone: true } } },
+      });
+      return contactOf(record, owned ?? null, record.submittedBy);
+    },
+    (db) => {
+      const record = db.imeiRecords
+        .filter((r) => recordMatchesImei(r, imei) && r.moderationStatus === "APPROVED" && r.status === "LOST")
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+      if (!record) return { result: null };
+      const owned = (db.ownedPhones ?? []).find((p) => p.reportRecordId === record.id);
+      const ownerUser = db.users.find((u) => u.id === (owned?.userId ?? record.submittedById));
+      return {
+        result: contactOf(record, owned ? { ...owned, user: ownerUser ?? null } : null, owned ? null : (ownerUser ?? null)),
+      };
+    },
+  );
+  return data;
+}
+
+function contactOf(
+  record: { brand: string | null; model: string | null },
+  owned: { holderName?: string | null; holderPhone?: string | null; backupPhone?: string | null; user: { name: string; phone?: string | null } | null } | null,
+  reporter: { name: string; phone?: string | null } | null,
+): LostPhoneContact | null {
+  const name = owned?.holderName || owned?.user?.name || reporter?.name || "";
+  const phones = [plusPhone(owned?.holderPhone ?? owned?.user?.phone ?? reporter?.phone), plusPhone(owned?.backupPhone)].filter(
+    (p): p is string => Boolean(p),
+  );
+  if (phones.length === 0) return null;
+  return { name, phones: [...new Set(phones)], device: [record.brand, record.model].filter(Boolean).join(" ") || null };
 }
 
 export async function createFoundReport(input: {

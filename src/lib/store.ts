@@ -812,7 +812,7 @@ export async function registerPartnerAccount(input: {
   city: string;
   address: string;
   phone: string;
-  taxId: string;
+  taxId: string | null;
 }) {
   const normalizedEmail = input.email.trim().toLowerCase();
   const passwordHash = await bcrypt.hash(input.password, 10);
