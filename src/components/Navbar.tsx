@@ -17,11 +17,15 @@ import {
   Sun,
   Moon,
   Menu,
+  UserRound,
   X,
 } from "lucide-react";
 import { useApp } from "./AppProvider";
 import { LOCALE_OPTIONS } from "@/lib/i18n";
 import { BRAND_MARK_DATA_URI } from "@/lib/brand-mark";
+
+// Signed-in roles land in their own cabinet.
+const CABINET_BY_ROLE: Record<string, string> = { USER: "/my-phones", PARTNER: "/partner", ADMIN: "/admin" };
 
 // App screens that draw their own top bar (kit: back button + title), so the brand bar steps aside.
 const OWN_HEADER_PATHS = ["/history", "/profile", "/settings", "/notifications"];
@@ -32,6 +36,7 @@ export function Navbar() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [langOpen, setLangOpen] = useState(false);
   const langRef = useRef<HTMLDivElement>(null);
+  const [cabinetHref, setCabinetHref] = useState<string | null>(null);
   const hasOwnHeader = OWN_HEADER_PATHS.some((p) => pathname.startsWith(p));
   // Installed app: the bar names the current screen, as in the kit; home shows the wordmark.
   const appTitles: Record<string, string> = { "/check": t.app.tabs.check, "/my-phones": t.myPhones.navLink, "/report": t.report.navLink };
@@ -48,6 +53,20 @@ export function Navbar() {
 
   const locales = LOCALE_OPTIONS;
   const currentLocale = locales.find((l) => l.code === locale) ?? locales[0];
+
+  // Re-read on every navigation: sign-in and sign-out both end on another page.
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/auth/me", { cache: "no-store" })
+      .then((res) => (res.ok ? (res.json() as Promise<{ session: { role: string } | null }>) : null))
+      .then((data) => {
+        if (!cancelled) setCabinetHref(data?.session ? (CABINET_BY_ROLE[data.session.role] ?? null) : null);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [pathname]);
 
   // Close the mobile menu on navigation (including back/forward) and on Escape.
   useEffect(() => setMobileOpen(false), [pathname]);
@@ -116,15 +135,15 @@ export function Navbar() {
 
         {/* Controls */}
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-          {/* One entry for every role: /login lets the visitor pick user, partner or installment store. */}
+          {/* One entry for every role: /login lets the visitor pick user, partner or installment store; once signed in it opens the cabinet. */}
           <Link
-            href="/login"
-            aria-label={t.nav.login}
-            aria-current={pathname === "/login" ? "page" : undefined}
+            href={cabinetHref ?? "/login"}
+            aria-label={cabinetHref ? t.nav.account : t.nav.login}
+            aria-current={pathname === (cabinetHref ?? "/login") ? "page" : undefined}
             className="flex h-10 items-center gap-1.5 rounded-lg bg-blue-600 px-3 text-sm font-semibold text-white transition-colors hover:bg-blue-500 standalone:hidden"
           >
-            <LogIn aria-hidden className="h-4 w-4" />
-            <span className="hidden min-[400px]:inline">{t.nav.login}</span>
+            {cabinetHref ? <UserRound aria-hidden className="h-4 w-4" /> : <LogIn aria-hidden className="h-4 w-4" />}
+            <span className="hidden min-[400px]:inline">{cabinetHref ? t.nav.account : t.nav.login}</span>
           </Link>
           {/* App: notifications; language and theme live on the Settings screen. */}
           <Link

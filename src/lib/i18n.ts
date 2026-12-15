@@ -46,6 +46,8 @@ export interface Dictionary {
     menuToggle: string;
     settings: string;
     login: string;
+    /** Shown in place of "Sign in" once signed in: opens the cabinet of the account's role. */
+    account: string;
   };
   /** /login: the user picks who they are, then signs in or registers in that section. */
   roles: {
@@ -530,6 +532,7 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
       menuToggle: "Menyuni ochish / yopish",
       settings: "Sozlamalar",
       login: "Kirish",
+      account: "Kabinet",
     },
     roles: {
       pageTitle: "Kim sifatida kirasiz?",
@@ -1159,6 +1162,7 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
       menuToggle: "Открыть / закрыть меню",
       settings: "Настройки",
       login: "Войти",
+      account: "Кабинет",
     },
     roles: {
       pageTitle: "Кто вы?",
@@ -1788,6 +1792,7 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
       menuToggle: "Open / close menu",
       settings: "Settings",
       login: "Sign in",
+      account: "Cabinet",
     },
     roles: {
       pageTitle: "Who are you?",
