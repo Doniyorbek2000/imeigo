@@ -37,3 +37,6 @@ google-services.json
 # Store binaries
 *.aab
 *.apk
+
+# Scanner OCR runtime, copied from node_modules by scripts/copy-zxing-wasm.mjs
+/public/tesseract/

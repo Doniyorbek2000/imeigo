@@ -91,6 +91,7 @@ export interface Dictionary {
     scanTorch: string;
     scanStarting: string;
     scanNoCode: string;
+    scanReadingPhoto: string;
     scanCameraDenied: string;
     appScanTitle: string;
     appScanHint: string;
@@ -604,13 +605,14 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
       luhnIncomplete: "15 ta raqam kiriting",
       scanBtn: "Kamera bilan skanerlash",
       scanTitle: "Shtrix-kodni skanerlash",
-      scanHint: "Qutidagi yoki telefon ekranidagi IMEI shtrix-kodini kameraga tuting.",
+      scanHint: "Qutidagi yoki telefon ekranidagi IMEI shtrix-kodini kameraga tuting. Yoki *#06# ekrani skrinshoti / quti rasmini yuklang.",
       scanUnsupported: "Bu brauzer skanerlashni qo'llamaydi. IMEI raqamini qo'lda kiriting.",
       scanClose: "Yopish",
       scanPhoto: "Rasmdan o'qish",
       scanTorch: "Chiroq",
       scanStarting: "Kamera ishga tushmoqda…",
-      scanNoCode: "Rasmda IMEI shtrix-kodi topilmadi. Yaqinroqdan, yorug' joyda qayta suratga oling.",
+      scanNoCode: "Rasmda IMEI topilmadi. IMEI raqami aniq ko'rinadigan qilib, yaqinroqdan va yorug' joyda qayta suratga oling.",
+      scanReadingPhoto: "Rasm o'qilmoqda…",
       scanCameraDenied: "Kameraga ruxsat berilmadi. Brauzer sozlamalarida ruxsat bering yoki rasmdan o'qing.",
       appScanTitle: "Skanerlash",
       appScanHint: "Quti yoki *#06# ekranidagi shtrix-kod",
@@ -1240,13 +1242,14 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
       luhnIncomplete: "Введите 15 цифр",
       scanBtn: "Сканировать камерой",
       scanTitle: "Сканирование штрих-кода",
-      scanHint: "Наведите камеру на штрих-код IMEI на коробке или экране телефона.",
+      scanHint: "Наведите камеру на штрих-код IMEI на коробке или экране телефона. Или загрузите скриншот *#06# / фото коробки.",
       scanUnsupported: "Этот браузер не поддерживает сканирование. Введите IMEI вручную.",
       scanClose: "Закрыть",
       scanPhoto: "Считать с фото",
       scanTorch: "Фонарик",
       scanStarting: "Запуск камеры…",
-      scanNoCode: "На фото не найден штрих-код IMEI. Снимите ближе и при хорошем освещении.",
+      scanNoCode: "На фото не найден IMEI. Снимите ближе и при хорошем освещении, чтобы номер IMEI был чётко виден.",
+      scanReadingPhoto: "Читаем фото…",
       scanCameraDenied: "Нет доступа к камере. Разрешите его в настройках браузера или считайте с фото.",
       appScanTitle: "Сканировать",
       appScanHint: "Штрихкод на коробке или на экране *#06#",
@@ -1876,13 +1879,14 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
       luhnIncomplete: "Enter 15 digits",
       scanBtn: "Scan with camera",
       scanTitle: "Scan barcode",
-      scanHint: "Point the camera at the IMEI barcode on the box or phone screen.",
+      scanHint: "Point the camera at the IMEI barcode on the box or phone screen. Or upload a *#06# screenshot / box photo.",
       scanUnsupported: "This browser can't scan barcodes. Type the IMEI instead.",
       scanClose: "Close",
       scanPhoto: "Read from photo",
       scanTorch: "Torch",
       scanStarting: "Starting camera…",
-      scanNoCode: "No IMEI barcode found in the photo. Retake it closer, in good light.",
+      scanNoCode: "No IMEI found in the photo. Retake it closer, in good light, with the IMEI number clearly visible.",
+      scanReadingPhoto: "Reading photo…",
       scanCameraDenied: "Camera access denied. Allow it in browser settings or read from a photo.",
       appScanTitle: "Scan",
       appScanHint: "Barcode on the box or the *#06# screen",

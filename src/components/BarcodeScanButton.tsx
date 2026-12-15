@@ -31,6 +31,41 @@ export function extractImeis(raw: string): string[] {
   return found;
 }
 
+/** Letters OCR often reads in place of digits inside a number. */
+const OCR_DIGIT_FIX: Record<string, string> = { O: "0", o: "0", D: "0", Q: "0", I: "1", l: "1", "|": "1", Z: "2", S: "5", s: "5", B: "8", g: "9" };
+
+/**
+ * IMEIs in OCR text from a photo (*#06# screen, box label). Unlike a barcode value, printed IMEIs are
+ * often grouped ("35 209900 176148 1") and digits get misread as letters, so per line: fix digit-like
+ * letters inside numeric tokens, then join neighbouring digit groups that add up to exactly 15 digits.
+ */
+export function extractImeisFromText(text: string): string[] {
+  const found: string[] = [];
+  const add = (imei: string) => !found.includes(imei) && found.push(imei);
+  for (const line of text.split(/\r?\n/)) {
+    const fixed = line.replace(/[0-9OoDQIl|ZSsBg]{2,}/g, (token) =>
+      (token.match(/\d/g)?.length ?? 0) * 2 >= token.length ? token.replace(/[^0-9]/g, (c) => OCR_DIGIT_FIX[c] ?? c) : token,
+    );
+    // Groups split only by spaces or dashes belong to one printed number; letters ("IMEI2:") start a new
+    // one, and digits glued to a label (the "1" of "IMEI1") never start it.
+    for (const run of fixed.match(/(?<![A-Za-z\d])\d+(?:[ \-.]{1,2}\d+)*/g) ?? []) {
+      const groups = run.split(/[ \-.]+/);
+      for (let i = 0; i < groups.length; i++) {
+        if (groups[i].length > 15) {
+          extractImeis(groups[i]).forEach(add);
+          continue;
+        }
+        let joined = "";
+        for (let j = i; j < groups.length && joined.length < 15; j++) {
+          joined += groups[j];
+          if (joined.length === 15 && validateImeiLuhn(joined).isValid) add(joined);
+        }
+      }
+    }
+  }
+  return found;
+}
+
 /** First Luhn-valid 15-digit run in a scanned value. */
 export function extractImei(raw: string): string | null {
   return extractImeis(raw)[0] ?? null;
@@ -50,6 +85,33 @@ async function loadDetector(): Promise<Detector> {
     locateFile: (path: string, prefix: string) => (path.endsWith(".wasm") ? "/zxing_reader.wasm" : prefix + path),
   });
   return new mod.BarcodeDetector({ formats: FORMATS as never }) as unknown as Detector;
+}
+
+/** Larger photos only slow OCR down; printed IMEI digits stay legible at this size. */
+const OCR_MAX_SIDE = 2400;
+
+/** Reads printed IMEI digits from a photo. Runtime files are self-hosted in /public/tesseract (CSP). */
+async function readImeisByOcr(bitmap: ImageBitmap): Promise<string[]> {
+  const scale = Math.min(1, OCR_MAX_SIDE / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(bitmap.width * scale);
+  canvas.height = Math.round(bitmap.height * scale);
+  canvas.getContext("2d")?.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+
+  const { createWorker, OEM } = await import("tesseract.js");
+  const worker = await createWorker("eng", OEM.LSTM_ONLY, {
+    workerPath: "/tesseract/worker.min.js",
+    corePath: "/tesseract",
+    langPath: "/tesseract",
+    // A blob: worker would be blocked by worker-src 'self'.
+    workerBlobURL: false,
+  });
+  try {
+    const { data } = await worker.recognize(canvas);
+    return extractImeisFromText(data.text);
+  } finally {
+    await worker.terminate();
+  }
 }
 
 type Props = {
@@ -177,16 +239,21 @@ export function BarcodeScanButton({ onDetected, openSignal = 0, triggerClassName
     if (!file) return;
     setIsReadingPhoto(true);
     setError(null);
+    let bitmap: ImageBitmap | null = null;
     try {
-      const [detector, bitmap] = await Promise.all([getDetector(), createImageBitmap(file)]);
-      const codes = await detector.detect(bitmap);
-      bitmap.close();
-      const imeis = [...new Set(codes.flatMap((c) => extractImeis(c.rawValue)))];
+      bitmap = await createImageBitmap(file);
+      // Barcode first (instant, exact); then the printed digits (*#06# screenshot, label without a code).
+      const codes = await getDetector()
+        .then((detector) => detector.detect(bitmap as ImageBitmap))
+        .catch(() => []);
+      let imeis = [...new Set(codes.flatMap((c) => extractImeis(c.rawValue)))];
+      if (!imeis.length) imeis = await readImeisByOcr(bitmap);
       if (imeis.length) finish(imeis);
       else setError(t.hero.scanNoCode);
     } catch {
       setError(t.hero.scanNoCode);
     } finally {
+      bitmap?.close();
       setIsReadingPhoto(false);
       if (fileRef.current) fileRef.current.value = "";
     }
@@ -276,7 +343,7 @@ export function BarcodeScanButton({ onDetected, openSignal = 0, triggerClassName
                 className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl border border-slate-300 px-4 text-sm font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-60 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
               >
                 {isReadingPhoto ? <Loader2 aria-hidden className="h-4 w-4 animate-spin" /> : <ImageUp aria-hidden className="h-4 w-4" />}
-                {t.hero.scanPhoto}
+                {isReadingPhoto ? t.hero.scanReadingPhoto : t.hero.scanPhoto}
               </button>
               <input
                 ref={fileRef}

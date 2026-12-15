@@ -5,6 +5,7 @@ import Link from "next/link";
 import { CheckCircle2, HandHeart, Info, Loader2, Phone, Send, Smartphone, UserRound } from "lucide-react";
 import { useApp } from "@/components/AppProvider";
 import { AuthError, AuthField, SubmitButton } from "@/components/auth/AuthFields";
+import { BarcodeScanButton } from "@/components/BarcodeScanButton";
 import { FOUND_LIMITS } from "@/lib/found-limits";
 import type { AppStrings } from "@/lib/i18n-app";
 
@@ -137,6 +138,7 @@ export default function FoundPhonePage() {
               onChange={set("imei")}
               className="[&_input]:font-mono"
             />
+            <BarcodeScanButton onDetected={(imeis) => imeis[0] && setForm((s) => ({ ...s, imei: imeis[0] }))} />
             {isLooking && (
               <p role="status" className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-400">
                 <Loader2 aria-hidden className="h-4 w-4 animate-spin" />

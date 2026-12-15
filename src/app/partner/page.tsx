@@ -27,6 +27,7 @@ import { PartnerAlerts } from "@/components/PartnerAlerts";
 import { PartnerAuth } from "@/components/auth/PartnerAuth";
 import { AuthField } from "@/components/auth/AuthFields";
 import { StatusBadge } from "@/components/StatusBadge";
+import { BarcodeScanButton } from "@/components/BarcodeScanButton";
 import { validateImeiLuhn } from "@/lib/luhn";
 import type { SeedImeiStatus } from "@/lib/seed-data";
 import type { StoreAlert } from "@/lib/partner-alerts";
@@ -401,12 +402,20 @@ export default function PartnerDashboardPage() {
       {/* Add Single & Bulk Forms */}
       <div className="mt-4 grid gap-4 sm:mt-6 sm:gap-6 lg:grid-cols-2">
         <form onSubmit={handleAddSingle} aria-labelledby="add-single-title" className={CARD}>
-          <h2 id="add-single-title" className={SECTION_TITLE}>
-            <span aria-hidden className={ICON_TILE}>
-              <Plus className="h-5 w-5" />
-            </span>
-            {p.addSingleTitle}
-          </h2>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 id="add-single-title" className={SECTION_TITLE}>
+              <span aria-hidden className={ICON_TILE}>
+                <Plus className="h-5 w-5" />
+              </span>
+              {p.addSingleTitle}
+            </h2>
+            <BarcodeScanButton
+              onDetected={(imeis) => {
+                if (imeis[0]) setSingleImei(imeis[0]);
+                if (imeis[1]) setSingleImei2(imeis[1]);
+              }}
+            />
+          </div>
           <div className="mt-4 grid gap-4 sm:grid-cols-2">
             <AuthField
               label={p.imeiLabel}

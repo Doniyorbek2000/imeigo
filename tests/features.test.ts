@@ -7,7 +7,7 @@ import { lookupImei, lookupSerial } from "../src/lib/imei-service";
 import { createImeiReport, registerPartnerAccount, setPartnerVerification, withDb } from "../src/lib/store";
 import { createDispute, listOpenDisputes, resolveDispute } from "../src/lib/disputes";
 import { deleteOwnRecord, getStoreAlerts } from "../src/lib/partner-alerts";
-import { extractImei, extractImeis } from "../src/components/BarcodeScanButton";
+import { extractImei, extractImeis, extractImeisFromText } from "../src/components/BarcodeScanButton";
 import { POST as syncPost } from "../src/app/api/v1/registry/sync/route";
 
 process.env.REGISTRY_SYNC_API_KEY = "test-registry-key";
@@ -147,6 +147,21 @@ test("extractImeis returns both IMEIs of a dual-SIM label, deduplicated", () => 
   // Concatenated without separator, as some QR codes encode them.
   assert.deepEqual(extractImeis(`${a}${b}`).slice(0, 1), [a]);
   assert.deepEqual(extractImeis("no digits here"), []);
+});
+
+test("extractImeisFromText reads printed IMEIs from photo OCR text", () => {
+  const a = "352099001761481"; // Luhn-valid
+  const b = randomImei();
+  // *#06# screen: each IMEI on its own line, labels around them.
+  assert.deepEqual(extractImeisFromText(`IMEI\nIMEI1: ${a}\nIMEI2: ${b}\nMEID: A0000048AB1234`), [a, b]);
+  // Box label prints digits in groups.
+  assert.deepEqual(extractImeisFromText("IMEI 35 209900 176148 1"), [a]);
+  // OCR misreads: O for 0, l for 1, S for 5.
+  assert.deepEqual(extractImeisFromText("IMEI1: 3S2O99OO l76l48l"), [a]);
+  // Two grouped IMEIs on one line stay separate.
+  assert.deepEqual(extractImeisFromText(`IMEI1 35 209900 176148 1 IMEI2 ${b}`), [a, b]);
+  // A Luhn-invalid number and plain words yield nothing.
+  assert.deepEqual(extractImeisFromText("IMEI 352099001761482\nSerial: SOLD 2024"), []);
 });
 
 test("demo backend is in use for these tests", async () => {

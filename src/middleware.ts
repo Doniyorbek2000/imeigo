@@ -37,7 +37,7 @@ export const config = {
     {
       // HTML pages only: API JSON, static assets and metadata files need no CSP.
       source:
-        "/((?!api/|_next/static|_next/image|favicon.ico|icon.svg|apple-icon|opengraph-image|robots.txt|sitemap.xml|manifest.webmanifest|llms.txt|pwa-icon|zxing_reader.wasm|sw.js|offline.html|.well-known).*)",
+        "/((?!api/|_next/static|_next/image|favicon.ico|icon.svg|apple-icon|opengraph-image|robots.txt|sitemap.xml|manifest.webmanifest|llms.txt|pwa-icon|zxing_reader.wasm|tesseract/|sw.js|offline.html|.well-known).*)",
       missing: [
         { type: "header", key: "next-router-prefetch" },
         { type: "header", key: "purpose", value: "prefetch" },
