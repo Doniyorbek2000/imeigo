@@ -113,7 +113,7 @@ export type StatTile = { label: string; value: number | undefined; tone?: string
 export function StatTiles({ label, stats }: { label: string; stats: StatTile[] }) {
   return (
     <section aria-label={label}>
-      <dl className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
+      <dl className={`grid grid-cols-2 gap-4 sm:grid-cols-3 ${stats.length > 5 ? "lg:grid-cols-6" : "lg:grid-cols-5"}`}>
         {stats.map((s) => (
           <div key={s.label} className="flex flex-col gap-1 rounded-2xl border border-line bg-surface p-4">
             <dt className="text-xs text-muted">{s.label}</dt>

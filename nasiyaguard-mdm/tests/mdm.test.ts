@@ -10,6 +10,8 @@ import {
   markPaymentPaid,
   retryPendingSyncs,
   setScheduleStatusManually,
+  getStoreById,
+  updateStore,
   withDb,
   writeDemoDb,
 } from "../src/lib/store";
@@ -54,7 +56,7 @@ test("failed registry sync is remembered and retried", async () => {
       totalDebt: 1_000_000,
       storeId: "store-001",
     });
-    assert.ok(device);
+    assert.ok(device && device !== "NO_CREDITS");
     assert.equal((await findDeviceById(device.id))?.registrySynced, false);
   } finally {
     delete process.env.IMEI_REGISTRY_URL;
@@ -76,7 +78,7 @@ test("payment is applied once per transaction and full payment unlocks as PAID_O
     totalDebt: 1_000_000,
     storeId: "store-001",
   });
-  assert.ok(device);
+  assert.ok(device && device !== "NO_CREDITS");
   assert.equal(await enrollDevice({ ...device, storeId: "store-001" }), null, "duplicate IMEI rejected");
 
   await issueCommand({ deviceId: device.id, command: "LOCK", issuedBy: "test" });
@@ -124,7 +126,7 @@ test("manual PAID moves the paid total, reaches PAID_OFF, and reverting reopens 
     totalDebt: 500_000,
     storeId: "store-001",
   });
-  assert.ok(device);
+  assert.ok(device && device !== "NO_CREDITS");
   await issueCommand({ deviceId: device.id, command: "LOCK", issuedBy: "test" });
 
   // Demo-DB only (tests run without Postgres): add two schedule entries the way the POST route does.
@@ -185,7 +187,7 @@ test("gateway-paid entries cannot be reverted by hand", async () => {
     totalDebt: 1_000_000,
     storeId: "store-001",
   });
-  assert.ok(device);
+  assert.ok(device && device !== "NO_CREDITS");
   await markPaymentPaid({ transactionId: `CLICK:${device.id}`, deviceId: device.id, amount: 100_000, provider: "CLICK" });
   const scheduleId = await withDb(
     async () => {
@@ -219,7 +221,7 @@ const newDevice = (totalDebt: number) =>
 
 test("a partial payment leaves the rest of the installment due; a paid-off phone can't be locked", async () => {
   const device = await newDevice(300_000);
-  assert.ok(device);
+  assert.ok(device && device !== "NO_CREDITS");
   const rowId = await withDb(
     async () => {
       throw new Error("tests expect the demo DB");
@@ -247,4 +249,17 @@ test("a gateway transaction leaves a state only once (Perform vs Cancel race)", 
   await saveGatewayTx({ id, provider: "PAYME", deviceId: "x", amount: 1000, state: 1, reason: null, createTime: new Date().toISOString(), performTime: null, cancelTime: null });
   assert.equal((await transitionGatewayTx(id, 1, { state: 2, performTime: new Date().toISOString() }))?.state, 2);
   assert.equal(await transitionGatewayTx(id, 1, { state: -1, reason: 3, cancelTime: new Date().toISOString() }), null);
+});
+
+test("each enrolled device uses one license credit; with none left enrolling is refused", async () => {
+  await updateStore("store-003", { licenseCredits: 1 });
+  const enroll = (imei: string) =>
+    enrollDevice({ imei, serialNumber: "SN-LIC", model: "Test", platform: "ANDROID", customerName: "T", customerPhone: "+998900000000", totalDebt: 100_000, storeId: "store-003" });
+  const imei = randomImei();
+  const first = await enroll(imei);
+  assert.ok(first && first !== "NO_CREDITS");
+  assert.equal((await getStoreById("store-003"))?.licenseCredits, 0);
+  assert.equal(await enroll(imei), null, "a duplicate is refused before any credit check");
+  assert.equal(await enroll(randomImei()), "NO_CREDITS");
+  assert.equal((await getStoreById("store-003"))?.licenseCredits, 0, "never below zero");
 });

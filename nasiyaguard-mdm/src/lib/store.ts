@@ -395,7 +395,10 @@ export async function findDeviceByEnrollmentCode(code: string): Promise<StoredDe
   );
 }
 
-/** Store admin registers a device sold on installment. Returns null if the IMEI already exists. */
+/**
+ * Store admin registers a device sold on installment; each device uses one of the store's license credits.
+ * Returns null if the IMEI already exists, "NO_CREDITS" when the store has none left.
+ */
 export async function enrollDevice(data: {
   imei: string;
   imei2?: string | null;
@@ -406,7 +409,7 @@ export async function enrollDevice(data: {
   customerPhone: string;
   totalDebt: number;
   storeId: string;
-}): Promise<StoredDevice | null> {
+}): Promise<StoredDevice | null | "NO_CREDITS"> {
   // Either SIM slot of the new phone must not already be any device's IMEI1 or IMEI2.
   const imeis = data.imei2 ? [data.imei, data.imei2] : [data.imei];
   const taken = await withDb(
@@ -415,13 +418,21 @@ export async function enrollDevice(data: {
   );
   if (taken) return null;
   const enrollmentCode = newEnrollmentCode();
-  const device = await withDb<StoredDevice | null>(
+  const device = await withDb<StoredDevice | null | "NO_CREDITS">(
     async () => {
       try {
-        const d = await prisma.device.create({
-          data: { ...data, enrollmentCode, status: "ACTIVE", paidAmount: 0 },
+        // Credit and device in one transaction: a failed create (duplicate IMEI) gives the credit back.
+        return await prisma.$transaction(async (tx) => {
+          const charged = await tx.store.updateMany({
+            where: { id: data.storeId, licenseCredits: { gt: 0 } },
+            data: { licenseCredits: { decrement: 1 } },
+          });
+          if (charged.count !== 1) return "NO_CREDITS" as const;
+          const d = await tx.device.create({
+            data: { ...data, enrollmentCode, status: "ACTIVE", paidAmount: 0 },
+          });
+          return toStoredDevice(d);
         });
-        return toStoredDevice(d);
       } catch (err) {
         // Two stores enrolling the same IMEI at once: the loser gets "already registered" (409), not a 500.
         if ((err as { code?: string }).code === "P2002") return null;
@@ -429,6 +440,8 @@ export async function enrollDevice(data: {
       }
     },
     (db) => {
+      const store = db.stores.find((s) => s.id === data.storeId);
+      if (!store || store.licenseCredits <= 0) return "NO_CREDITS";
       const d: StoredDevice = {
         id: nanoid(),
         ...data,
@@ -443,12 +456,15 @@ export async function enrollDevice(data: {
         lockMessage: null,
         createdAt: new Date().toISOString(),
       };
-      db.devices.push(d);
-      writeDemoDb(db);
+      writeDemoDb({
+        ...db,
+        stores: db.stores.map((s) => (s.id === store.id ? { ...s, licenseCredits: s.licenseCredits - 1 } : s)),
+        devices: [...db.devices, d],
+      });
       return d;
     }
   );
-  if (device) await syncDevice(device);
+  if (device && device !== "NO_CREDITS") await syncDevice(device);
   return device;
 }
 

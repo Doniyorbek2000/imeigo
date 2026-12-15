@@ -80,6 +80,12 @@ export async function POST(req: NextRequest) {
       totalDebt,
       storeId: session.storeId,
     });
+    if (device === "NO_CREDITS") {
+      return NextResponse.json(
+        { error: "Litsenziya krediti tugagan. Kredit olish uchun administrator bilan bog'laning." },
+        { status: 403 }
+      );
+    }
     if (!device) {
       return NextResponse.json({ error: "Bu IMEI allaqachon ro'yxatga olingan" }, { status: 409 });
     }

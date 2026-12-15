@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback, useRef } from "react";
-import { Calendar, ClipboardList, Clock, Loader2, Lock, Plus, QrCode, RefreshCw, Smartphone } from "lucide-react";
+import { Calendar, ClipboardList, Clock, KeyRound, Loader2, Lock, Plus, QrCode, RefreshCw, Smartphone } from "lucide-react";
 import { BASE_PATH } from "@/lib/base-path";
 import { StoreAuthCard } from "@/components/StoreAuthCard";
 import {
@@ -284,11 +284,14 @@ export default function DashboardPage() {
 
   // Until the dashboard loads, assume verified so the button does not flicker for normal stores.
   const isPendingApproval = data?.store ? !data.store.isVerified : false;
+  // Each new device uses one license credit; the super admin tops them up.
+  const isOutOfCredits = !isPendingApproval && data?.store ? data.store.licenseCredits <= 0 : false;
   const devices = data?.devices ?? [];
   const schedules = data?.schedules ?? [];
   const commands = data?.commands ?? [];
   const countBy = (s: DeviceStatus) => devices.filter((d) => d.status === s).length;
   const stats = [
+    { label: "Litsenziya", value: data?.store ? data.store.licenseCredits : undefined },
     { label: "Jami", value: data ? devices.length : undefined },
     ...(Object.keys(DEVICE_STATUS) as DeviceStatus[]).map((s) => ({
       label: DEVICE_STATUS[s].label,
@@ -319,8 +322,8 @@ export default function DashboardPage() {
           <button
             type="button"
             onClick={() => { setEnrollError(""); setShowEnrollForm(true); }}
-            disabled={isPendingApproval}
-            title={isPendingApproval ? "Do'kon tasdiqlangach ochiladi" : undefined}
+            disabled={isPendingApproval || isOutOfCredits}
+            title={isPendingApproval ? "Do'kon tasdiqlangach ochiladi" : isOutOfCredits ? "Litsenziya krediti tugagan" : undefined}
             className="btn-primary"
           >
             <Plus aria-hidden className="h-4 w-4" />
@@ -339,6 +342,19 @@ export default function DashboardPage() {
             <p className="mt-1 leading-5">
               Administrator do&apos;koningizni tekshirib tasdiqlaydi. Shundan keyin nasiyaga sotilgan telefonlarni qo&apos;sha
               olasiz. Sahifani &quot;Yangilash&quot; tugmasi bilan tekshirib turing.
+            </p>
+          </div>
+        </div>
+      )}
+
+      {isOutOfCredits && (
+        <div role="status" className="flex items-start gap-3 rounded-2xl border border-warn/30 bg-warn-soft px-4 py-3 text-sm text-warn-ink">
+          <KeyRound aria-hidden className="mt-0.5 h-5 w-5 shrink-0" />
+          <div>
+            <p className="font-semibold">Litsenziya krediti tugagan</p>
+            <p className="mt-1 leading-5">
+              Har bir yangi qurilma 1 kredit oladi. Kredit olish uchun administrator bilan bog&apos;laning, so&apos;ng
+              &quot;Yangilash&quot; tugmasini bosing.
             </p>
           </div>
         </div>

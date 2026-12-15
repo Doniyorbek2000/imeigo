@@ -42,7 +42,7 @@ test("debtors list overdue devices and the bot records the earliest unpaid entry
     totalDebt: 600_000,
     storeId: "store-001",
   });
-  assert.ok(device);
+  assert.ok(device && device !== "NO_CREDITS");
   // Demo DB only (tests run without Postgres): one overdue and one future entry.
   await withDb(
     async () => {
