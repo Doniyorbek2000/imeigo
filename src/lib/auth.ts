@@ -1,5 +1,7 @@
+import { createHash } from "node:crypto";
 import { SignJWT, jwtVerify } from "jose";
 import { cookies } from "next/headers";
+import { getUserPasswordHash } from "./store";
 
 export const SESSION_COOKIE_NAME = "imei_uz_session";
 
@@ -19,8 +21,14 @@ function getAuthSecret(): Uint8Array {
   return new TextEncoder().encode(secret || "imei-uz-dev-only-secret");
 }
 
+/** Short fingerprint of the password hash: a new password (or a deleted account) ends every older session. */
+function passwordStamp(hash: string): string {
+  return createHash("sha256").update(hash).digest("base64url").slice(0, 16);
+}
+
 export async function signSessionToken(payload: SessionPayload): Promise<string> {
-  return new SignJWT({ ...payload })
+  const hash = await getUserPasswordHash(payload.userId);
+  return new SignJWT({ ...payload, pv: hash ? passwordStamp(hash) : "" })
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
     .setExpirationTime("7d")
@@ -39,6 +47,10 @@ export async function verifySessionToken(
     ) {
       return null;
     }
+    const hash = await getUserPasswordHash(payload.userId);
+    if (!hash) return null;
+    // shortcut: tokens signed before the stamp existed (no "pv") stay valid until they expire (7 days, from 2026-12-15).
+    if (typeof payload.pv === "string" && payload.pv !== passwordStamp(hash)) return null;
     return {
       userId: payload.userId,
       email: payload.email,

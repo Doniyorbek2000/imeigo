@@ -257,6 +257,15 @@ async function isPostgresReachable(): Promise<boolean> {
   return reachable;
 }
 
+/** The user's current password hash, or null once the account is gone: every session is checked against it. */
+export async function getUserPasswordHash(userId: string): Promise<string | null> {
+  const { data } = await withDb(
+    async () => (await prisma.user.findUnique({ where: { id: userId }, select: { passwordHash: true } }))?.passwordHash ?? null,
+    (db) => ({ result: db.users.find((u) => u.id === userId)?.passwordHash ?? null })
+  );
+  return data;
+}
+
 export async function withDb<T>(
   prismaFn: () => Promise<T>,
   demoFn: (db: DemoDbShape) => { result: T; dirty?: boolean }

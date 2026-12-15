@@ -2,7 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { NextRequest } from "next/server";
 import { issueOtp } from "../src/lib/otp";
-import { addOwnedPhone, deleteOwnerAccount, getOwnerAccount, isEmailTaken, listOwnedPhones, normalizeEmail, ownerExists, registerOwnerAccount, setOwnerEmail } from "../src/lib/owner";
+import { signSessionToken, verifySessionToken } from "../src/lib/auth";
+import { addOwnedPhone, deleteOwnerAccount, resetOwnerPassword, getOwnerAccount, isEmailTaken, listOwnedPhones, normalizeEmail, ownerExists, registerOwnerAccount, setOwnerEmail } from "../src/lib/owner";
 import { detectPlatform, isInAppBrowser, isIosBrowser } from "../src/lib/install-detect";
 import { POST as loginPost } from "../src/app/api/auth/login/route";
 import { POST as registerPost } from "../src/app/api/auth/owner-register/route";
@@ -116,4 +117,17 @@ test("owner account deletion needs the password and removes the account and its 
 
 test("non-owner accounts cannot be deleted through the owner flow", async () => {
   assert.equal(await deleteOwnerAccount("no-such-user", "secret123"), "NOT_OWNER");
+});
+
+test("a password reset or account deletion ends the sessions signed before it", async () => {
+  const { phone12, userId } = await newOwner();
+  const payload = { userId, email: `tel:${phone12}`, name: "Test Egasi", role: "USER" as const, partnerStoreId: null };
+  const before = await signSessionToken(payload);
+  assert.ok(await verifySessionToken(before), "fresh session works");
+  assert.ok(await resetOwnerPassword(phone12, "new-secret-1"));
+  assert.equal(await verifySessionToken(before), null, "old session ended by the reset");
+  const after = await signSessionToken(payload);
+  assert.ok(await verifySessionToken(after), "a session signed after the reset works");
+  assert.equal(await deleteOwnerAccount(userId, "new-secret-1"), "DELETED");
+  assert.equal(await verifySessionToken(after), null, "a deleted account has no session");
 });
