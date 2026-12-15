@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import * as crypto from "crypto";
 import { findDeviceByImei, issueCommand, markPaymentPaid } from "@/lib/store";
 import { gatewaySecret, safeEqual } from "@/lib/gateway";
+import { pushCommand } from "@/lib/push";
 
 /**
  * Click SHOP API (Prepare action=0, Complete action=1). Docs: https://docs.click.uz/
@@ -48,7 +49,8 @@ export async function POST(req: NextRequest) {
     if (!device) return reply(-5, "Qurilma topilmadi");
 
     const amount = Number(f.amount);
-    if (!Number.isFinite(amount) || amount <= 0) return reply(-2, "Noto'g'ri summa");
+    // Whole so'm only: amounts are stored as Int.
+    if (!Number.isInteger(amount) || amount <= 0) return reply(-2, "Noto'g'ri summa");
 
     if (f.action === "0") {
       // Amount vs remaining debt is checked at Prepare; Complete is signed over the same amount.
@@ -69,7 +71,9 @@ export async function POST(req: NextRequest) {
     if (payment.outcome === "DUPLICATE") return reply(-4, "Already paid");
 
     if (device.status === "LOCKED") {
-      await issueCommand({ deviceId: device.id, command: "UNLOCK", issuedBy: "click-webhook" });
+      const log = await issueCommand({ deviceId: device.id, command: "UNLOCK", issuedBy: "click-webhook" });
+      // Wake the phone now (FCM/APNs) instead of waiting for its next poll.
+      if (log) void pushCommand(device, "UNLOCK", log.id).catch((e) => console.error("[webhooks/click] push failed", e));
     }
     return reply(0, "Success", { merchant_confirm_id: f.click_trans_id });
   } catch (err) {

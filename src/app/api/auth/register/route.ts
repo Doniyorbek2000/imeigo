@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { registerPartnerAccount } from "@/lib/store";
+import { normalizeEmail } from "@/lib/owner";
 import { announceNewPartner } from "@/lib/telegram/events";
 import { SESSION_COOKIE_NAME, signSessionToken } from "@/lib/auth";
 import { rateLimit } from "@/lib/rate-limit";
@@ -9,7 +10,8 @@ export async function POST(request: NextRequest) {
   if (limited) return limited;
   try {
     const body = await request.json();
-    const email = typeof body?.email === "string" ? body.email.trim() : "";
+    // A real address only: a "tel:..." login would squat a phone owner's sign-in key.
+    const email = normalizeEmail(typeof body?.email === "string" ? body.email : "") ?? "";
     const password = typeof body?.password === "string" ? body.password : "";
     const name = typeof body?.name === "string" ? body.name.trim() : "";
     const storeName =
@@ -78,6 +80,7 @@ export async function POST(request: NextRequest) {
 
     response.cookies.set(SESSION_COOKIE_NAME, token, {
       httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
       sameSite: "lax",
       path: "/",
       maxAge: 60 * 60 * 24 * 7,

@@ -4,12 +4,15 @@ import {
   findDeviceById,
   getGatewayTx,
   issueCommand,
+  listGatewayTxs,
   markPaymentPaid,
   saveGatewayTx,
+  transitionGatewayTx,
   StoredDevice,
   StoredGatewayTx,
 } from "@/lib/store";
 import { gatewaySecret, safeEqual } from "@/lib/gateway";
+import { pushCommand } from "@/lib/push";
 
 /**
  * Payme Merchant API (JSON-RPC 2.0). Docs: https://developer.help.paycom.uz/
@@ -32,9 +35,11 @@ async function resolveAccount(params: RpcParams): Promise<StoredDevice | RpcErro
   const imei = typeof account?.imei === "string" ? account.imei.replace(/\D/g, "") : "";
   const device = imei ? await findDeviceByImei(imei) : null;
   if (!device) return err(-31050, "Qurilma topilmadi", "imei");
-  const amountUzs = Number(params.amount) / 100;
+  // Tiyin, in whole so'm only: amounts are stored as Int so'm.
+  const tiyin = Number(params.amount);
+  const amountUzs = tiyin / 100;
   const remaining = device.totalDebt - device.paidAmount;
-  if (!Number.isFinite(amountUzs) || amountUzs <= 0 || amountUzs > remaining) {
+  if (!Number.isInteger(tiyin) || tiyin % 100 !== 0 || amountUzs <= 0 || amountUzs > remaining) {
     return err(-31001, "Noto'g'ri summa");
   }
   return device;
@@ -50,6 +55,12 @@ function txView(tx: StoredGatewayTx) {
     state: tx.state,
     reason: tx.reason,
   };
+}
+
+/** Queues UNLOCK and wakes the phone now (FCM/APNs) instead of waiting for its next poll. */
+async function unlockAndPush(device: StoredDevice, issuedBy: string): Promise<void> {
+  const log = await issueCommand({ deviceId: device.id, command: "UNLOCK", issuedBy });
+  if (log) void pushCommand(device, "UNLOCK", log.id).catch((e) => console.error("[webhooks/payme] push failed", e));
 }
 
 async function handle(method: string, params: RpcParams): Promise<RpcResult> {
@@ -89,22 +100,30 @@ async function handle(method: string, params: RpcParams): Promise<RpcResult> {
       if (tx.state === 2) return { result: txView(tx) };
       if (tx.state !== 1) return err(-31008, "Tranzaksiyani bajarib bo'lmaydi");
       if (Date.now() - new Date(tx.createTime).getTime() > TX_TIMEOUT_MS) {
-        await saveGatewayTx({ ...tx, state: -1, reason: 4, cancelTime: new Date().toISOString() });
+        await transitionGatewayTx(tx.id, 1, { state: -1, reason: 4, cancelTime: new Date().toISOString() });
         return err(-31008, "Tranzaksiya muddati o'tgan");
       }
 
-      const before = await findDeviceById(tx.deviceId);
-      const payment = await markPaymentPaid({
-        transactionId: tx.id,
-        deviceId: tx.deviceId,
-        amount: tx.amount,
-        provider: "PAYME",
-      });
-      if (payment.outcome === "DEVICE_NOT_FOUND") return err(-31050, "Qurilma topilmadi", "imei");
-      if (before?.status === "LOCKED") {
-        await issueCommand({ deviceId: tx.deviceId, command: "UNLOCK", issuedBy: "payme-webhook" });
+      // Claim 1 -> 2 first: a Cancel racing this call now fails instead of cancelling a credited payment.
+      const done = await transitionGatewayTx(tx.id, 1, { state: 2, performTime: new Date().toISOString() });
+      if (!done) {
+        const now = await getGatewayTx(txId);
+        return now?.state === 2 ? { result: txView(now) } : err(-31008, "Tranzaksiyani bajarib bo'lmaydi");
       }
-      const done = await saveGatewayTx({ ...tx, state: 2, performTime: new Date().toISOString() });
+      const reopen = () => transitionGatewayTx(tx.id, 2, { state: 1, performTime: null });
+      const before = await findDeviceById(tx.deviceId);
+      let payment: Awaited<ReturnType<typeof markPaymentPaid>>;
+      try {
+        payment = await markPaymentPaid({ transactionId: tx.id, deviceId: tx.deviceId, amount: tx.amount, provider: "PAYME" });
+      } catch (e) {
+        await reopen(); // Payme retries Perform; the money was not booked
+        throw e;
+      }
+      if (payment.outcome === "DEVICE_NOT_FOUND") {
+        await reopen();
+        return err(-31050, "Qurilma topilmadi", "imei");
+      }
+      if (before?.status === "LOCKED") await unlockAndPush(before, "payme-webhook");
       return { result: txView(done) };
     }
 
@@ -113,18 +132,36 @@ async function handle(method: string, params: RpcParams): Promise<RpcResult> {
       if (!tx) return err(-31003, "Tranzaksiya topilmadi");
       if (tx.state === 2) return err(-31007, "Bajarilgan to'lovni bekor qilib bo'lmaydi");
       if (tx.state < 0) return { result: txView(tx) };
-      const cancelled = await saveGatewayTx({
-        ...tx,
+      const cancelled = await transitionGatewayTx(tx.id, 1, {
         state: -1,
         reason: Number(params.reason) || null,
         cancelTime: new Date().toISOString(),
       });
+      if (!cancelled) return err(-31007, "Bajarilgan to'lovni bekor qilib bo'lmaydi"); // a Perform won the race
       return { result: txView(cancelled) };
     }
 
     case "CheckTransaction": {
       const tx = await getGatewayTx(txId);
       return tx ? { result: txView(tx) } : err(-31003, "Tranzaksiya topilmadi");
+    }
+
+    case "GetStatement": {
+      const from = Number(params.from);
+      const to = Number(params.to);
+      if (!Number.isFinite(from) || !Number.isFinite(to)) return err(-32600, "from/to");
+      const txs = await listGatewayTxs("PAYME", from, to);
+      return {
+        result: {
+          transactions: txs.map((t) => ({
+            id: t.id.replace(/^PAYME:/, ""),
+            time: new Date(t.createTime).getTime(),
+            amount: t.amount * 100,
+            account: { imei: t.imei ?? "" },
+            ...txView(t),
+          })),
+        },
+      };
     }
 
     default:

@@ -158,7 +158,7 @@ export default function PartnerDashboardPage() {
         description: singleDesc,
       });
       if (!res.ok) {
-        setNotice({ tone: "error", text: data.error === "INSUFFICIENT_FUNDS" ? p.insufficientFunds : data.error || p.actionFailed });
+        setNotice({ tone: "error", text: data.error === "INSUFFICIENT_FUNDS" ? p.insufficientFunds : data.error === "DUPLICATE" ? p.duplicateRecord : data.error || p.actionFailed });
         return;
       }
       setSingleImei("");
@@ -201,7 +201,7 @@ export default function PartnerDashboardPage() {
     try {
       const { res, data } = await postRecords({ status: "INSTALLMENT", entries });
       if (!res.ok) {
-        setNotice({ tone: "error", text: data.error === "INSUFFICIENT_FUNDS" ? p.insufficientFunds : data.error || p.actionFailed });
+        setNotice({ tone: "error", text: data.error === "INSUFFICIENT_FUNDS" ? p.insufficientFunds : data.error === "DUPLICATE" ? p.duplicateRecord : data.error || p.actionFailed });
         return;
       }
       setBulkText("");
@@ -211,7 +211,7 @@ export default function PartnerDashboardPage() {
           .replace("{created}", String(data.createdCount ?? 0))
           .replace("{errors}", String(data.errorCount ?? 0))}${
           (data.errors ?? []).some((er: { error?: string }) => er.error === "INSUFFICIENT_FUNDS") ? ` ${p.insufficientFunds}` : ""
-        }`,
+        }${(data.errors ?? []).some((er: { error?: string }) => er.error === "DUPLICATE") ? ` ${p.duplicateRecord}` : ""}`,
       });
       await loadDashboard();
     } catch {

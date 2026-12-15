@@ -1,3 +1,4 @@
+import { effectivePaymentStatus } from "@/lib/payment-due";
 import { TBODY, TD, TH, THEAD_ROW } from "@/components/PanelShell";
 import { MarkPaidButton } from "./MarkPaidButton";
 import { formatMoney, paymentStatus, telHref, type Device, type PaymentSchedule } from "./model";
@@ -24,9 +25,10 @@ export function ScheduleTable({ schedules, devices, busyId, onMarkPaid }: {
         <tbody className={TBODY}>
           {rows.map((s) => {
             const device = devices.find((d) => d.id === s.deviceId);
-            const isOverdue = s.status === "OVERDUE";
+            const effective = effectivePaymentStatus(s);
+            const isOverdue = effective === "OVERDUE";
             const isPaid = s.status === "PAID";
-            const status = paymentStatus(s.status);
+            const status = paymentStatus(effective);
             return (
               <tr key={s.id} className={`transition-colors hover:bg-surface-2/60 ${isOverdue ? "bg-bad-soft/40" : ""}`}>
                 <td data-label="Mijoz" className={TD}>

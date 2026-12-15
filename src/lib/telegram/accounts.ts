@@ -1,4 +1,4 @@
-import crypto from "crypto";
+import { isLinkTokenFresh, newLinkToken } from "../link-token";
 import { prisma } from "../prisma";
 import { withDb } from "../store";
 
@@ -26,9 +26,9 @@ export function envAdminChatIds(): string[] {
     .filter((id) => /^-?\d{1,20}$/.test(id));
 }
 
-/** One-time token for t.me/<bot>?start=u_<token>; 128-bit random. */
+/** One-time token for t.me/<bot>?start=u_<token>; 128-bit random, expires after LINK_TOKEN_TTL_MS. */
 export async function createUserLinkToken(userId: string): Promise<string> {
-  const token = crypto.randomBytes(16).toString("base64url");
+  const token = newLinkToken();
   await withDb(
     async () => {
       await prisma.user.update({ where: { id: userId }, data: { telegramLinkToken: token } });
@@ -45,14 +45,17 @@ export async function createUserLinkToken(userId: string): Promise<string> {
 
 /** Binds the chat to the token's user, burns the token and frees the chat from any other account. */
 export async function linkUserChat(token: string, chatId: string): Promise<TelegramIdentity | null> {
-  if (!/^[\w-]{16,64}$/.test(token)) return null;
+  if (!isLinkTokenFresh(token)) return null;
   const { data } = await withDb<TelegramIdentity | null>(
     async () => {
       const user = await prisma.user.findFirst({ where: { telegramLinkToken: token }, include: { partnerStore: true } });
       if (!user) return null;
+      // Burn first and go on only if this call burned it: two concurrent /start taps can't both link.
+      const burned = await prisma.user.updateMany({ where: { id: user.id, telegramLinkToken: token }, data: { telegramLinkToken: null } });
+      if (burned.count !== 1) return null;
       await prisma.$transaction([
         prisma.user.updateMany({ where: { telegramChatId: chatId, NOT: { id: user.id } }, data: { telegramChatId: null } }),
-        prisma.user.update({ where: { id: user.id }, data: { telegramChatId: chatId, telegramLinkToken: null } }),
+        prisma.user.update({ where: { id: user.id }, data: { telegramChatId: chatId } }),
       ]);
       return { userId: user.id, name: user.name, role: user.role, partnerStoreId: user.partnerStore?.id ?? null };
     },

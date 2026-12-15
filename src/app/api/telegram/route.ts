@@ -38,6 +38,12 @@ export async function POST(request: NextRequest) {
     }
   }
 
-  const handleUpdate = webhookCallback(bot, "std/http");
-  return handleUpdate(request);
+  // Always 200: a timeout or a thrown handler would make Telegram redeliver the update, repeating actions like a payment.
+  const handleUpdate = webhookCallback(bot, "std/http", { onTimeout: "return", timeoutMilliseconds: 25_000 });
+  try {
+    return await handleUpdate(request);
+  } catch (err) {
+    console.error("[telegram-webhook]", err);
+    return NextResponse.json({ ok: true });
+  }
 }

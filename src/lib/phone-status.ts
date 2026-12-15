@@ -1,5 +1,5 @@
 import { prisma } from "./prisma";
-import { createImeiReport, withDb } from "./store";
+import { createImeiReport, withDb, type StoredImeiRecord } from "./store";
 import { decodeTac } from "./tac-db";
 import {
   isReportOpen,
@@ -13,8 +13,9 @@ import {
 import type { ReportStatus } from "./community-report";
 
 /**
- * Status changes that skip moderation because the right to make them was proven: an SMS code to a
- * number linked to the phone (owner, holder or the other SIM), or an admin decision.
+ * Status changes backed by a proof: an SMS code to a number linked to the phone (owner, holder or the
+ * other SIM), or an admin decision. Anyone can link any IMEI to their own number, so an SMS-proven
+ * STOLEN/LOST goes to admin moderation first; only an admin decision is public at once.
  */
 
 const MAX_PHONES_PER_NUMBER = 10;
@@ -60,7 +61,10 @@ export async function listPhonesByNumber(phone12: string): Promise<OwnedPhoneVie
   return data;
 }
 
-/** Publishes STOLEN/LOST at once: approves and re-labels an open report, or files a new approved one. */
+/**
+ * Files an SMS-proven STOLEN/LOST for moderation, or re-labels the phone's open report (keeping its
+ * moderation state). Returns the new pending record, or null when an open one was re-labelled.
+ */
 export async function publishVerifiedReport(input: {
   phone: StoredOwnedPhone;
   status: ReportStatus;
@@ -68,24 +72,24 @@ export async function publishVerifiedReport(input: {
   note: string;
   storeName?: string | null;
   partnerStoreId?: string | null;
-}): Promise<void> {
+}): Promise<StoredImeiRecord | null> {
   const recordId = input.phone.reportRecordId;
   if (recordId && (await isReportOpen(recordId))) {
     await withDb(
       async () => {
         await prisma.imeiRecord.update({
           where: { id: recordId },
-          data: { status: input.status, moderationStatus: "APPROVED", description: input.note },
+          data: { status: input.status, description: input.note },
         });
         return true;
       },
       (db) => {
         const idx = db.imeiRecords.findIndex((r) => r.id === recordId);
-        if (idx >= 0) db.imeiRecords[idx] = { ...db.imeiRecords[idx], status: input.status, moderationStatus: "APPROVED", description: input.note };
+        if (idx >= 0) db.imeiRecords[idx] = { ...db.imeiRecords[idx], status: input.status, description: input.note };
         return { result: true, dirty: true };
       },
     );
-    return;
+    return null;
   }
   const tac = decodeTac(input.phone.imei);
   const { data: record } = await createImeiReport({
@@ -96,7 +100,7 @@ export async function publishVerifiedReport(input: {
     brand: input.phone.brand ?? tac.brand,
     model: input.phone.model ?? tac.model,
     status: input.status,
-    moderationStatus: "APPROVED",
+    moderationStatus: "PENDING",
     sourceType: "COMMUNITY",
     storeName: input.storeName ?? null,
     contactInfo: input.contact,
@@ -107,6 +111,7 @@ export async function publishVerifiedReport(input: {
     submittedById: input.phone.userId,
   });
   await linkReport(input.phone.id, record.id);
+  return record;
 }
 
 /** The phone is back: same as the owner pressing "found". */
@@ -158,7 +163,8 @@ export async function adminSetImeiStatus(imei: string, status: AdminStatus, admi
   const first = owned[0];
   const { data: record } = await createImeiReport({
     imei,
-    imei2: first?.imei === imei ? first.imei2 : null,
+    // Entered by IMEI2: keep IMEI1 on the record too, so a check by either SIM slot finds it.
+    imei2: first ? (first.imei === imei ? first.imei2 : first.imei) : null,
     serialNumber: first?.serialNumber ?? null,
     tac: tac.tac,
     brand: first?.brand ?? tac.brand,
@@ -173,7 +179,7 @@ export async function adminSetImeiStatus(imei: string, status: AdminStatus, admi
     contractNumber: null,
     submittedById: null,
   });
-  // A stolen/lost record is the owners' report: they can close it themselves with "found".
+  // Linked so owners see the flag on their phone; only an admin clears it (markOwnedPhoneFound closes own reports only).
   if (status === "STOLEN" || status === "LOST") await Promise.all(owned.map((p) => linkReport(p.id, record.id)));
   return { closed, ownerIds };
 }

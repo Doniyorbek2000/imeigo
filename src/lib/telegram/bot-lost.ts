@@ -95,7 +95,7 @@ export function registerLostHandlers(bot: Bot): void {
       return void (await ctx.reply(outcome === "DONE" ? "✅ Ariza yopildi, telefon yana \"Faol\"." : "Bu telefon bo'yicha ochiq ariza yo'q.", { reply_markup: BACK_TO_MENU }));
     }
     await ctx.reply(
-      `✅ Holat o'zgardi: ${action === "STOLEN" ? "🔴 O'g'irlangan" : "🟠 Yo'qolgan"}\nEndi uni tekshirgan har kim ogohlantiriladi. Topilsa, shu yerdan "Topildi" ni bosing.`,
+      `📨 Ariza yuborildi: ${action === "STOLEN" ? "🔴 O'g'irlangan" : "🟠 Yo'qolgan"}\nAdministrator tekshirib tasdiqlagach, uni tekshirgan har kim ogohlantiriladi. Topilsa, shu yerdan "Topildi" ni bosing.`,
       { reply_markup: new InlineKeyboard().text("✅ Topildi", `l:f:${phoneId}`).row().text("⬅️ Menyu", "menu") },
     );
   });

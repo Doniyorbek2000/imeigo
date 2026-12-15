@@ -1,6 +1,6 @@
 import { parseOptionalImei2, parseOptionalSerial, validateImeiLuhn } from "./luhn";
 import type { SeedImeiStatus } from "./seed-data";
-import { createImeiReport, type StoredImeiRecord, type StoredPartnerStore } from "./store";
+import { createImeiReport, hasOpenStoreRecord, type StoredImeiRecord, type StoredPartnerStore } from "./store";
 import { decodeTac } from "./tac-db";
 import { chargeForRecord, refundCharge } from "./wallet";
 
@@ -30,6 +30,9 @@ export async function addPartnerRecord(
   if (imei2 === "invalid") return { error: "Invalid IMEI2 (Luhn, or same as IMEI1)" };
   const serialNumber = parseOptionalSerial(entry.serialNumber);
   if (serialNumber === "invalid") return { error: "Invalid serial number (5-20 letters/digits)" };
+  // Checked before charging: a repeated IMEI would bill twice and keep the phone flagged after one payoff.
+  const imeis = imei2 ? [luhn.normalized, imei2] : [luhn.normalized];
+  if (await hasOpenStoreRecord(store.id, imeis)) return { error: "DUPLICATE" };
 
   // Paid from the store owner's wallet before the record exists; given back if creating it fails.
   const charge = await chargeForRecord(store.userId, "PARTNER", `Yozuv: ${luhn.normalized}`);

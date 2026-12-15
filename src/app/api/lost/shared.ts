@@ -55,6 +55,7 @@ export async function phonesView(phone12: string) {
     imei: p.imei,
     holderName: p.holderName ?? null,
     open: p.reportState === "PENDING" || p.reportState === "PUBLISHED",
+    pending: p.reportState === "PENDING",
     status: p.reportStatus,
   }));
 }

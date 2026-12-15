@@ -109,7 +109,9 @@ export async function handlePartnerAddInput(ctx: Context, chatId: string, step: 
     "error" in result
       ? noFunds
         ? "💳 Hamyonda mablag' yetarli emas. Hamyonni to'ldiring (Payme yoki Click) va qayta qo'shing."
-        : "❌ IMEI noto'g'ri (Luhn nazorati mos kelmadi). Qaytadan: ➕ Telefon qo'shish."
+        : result.error === "DUPLICATE"
+          ? "ℹ️ Bu IMEI do'koningizda allaqachon ochiq yozuv sifatida bor. Qayta qo'shilmadi, pul yechilmadi."
+          : "❌ IMEI noto'g'ri (Luhn nazorati mos kelmadi). Qaytadan: ➕ Telefon qo'shish."
       : `✅ Qo'shildi: ${result.record.imei}${data.store.verified ? "" : "\n🕓 Do'koningiz tasdiqlangach bazada ko'rinadi."}`,
     { reply_markup: noFunds ? new InlineKeyboard().text("💳 Hamyonni to'ldirish", "w:show").row().text("⬅️ Menyu", "menu") : BACK_TO_MENU },
   );

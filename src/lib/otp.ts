@@ -111,10 +111,9 @@ export async function verifyOtp(phone12: string, purpose: OtpPurpose, code: stri
   );
   if (!otp || otp.attempts >= OTP_MAX_ATTEMPTS) return false;
 
-  if (!(await bcrypt.compare(code, otp.codeHash))) {
-    await updateOtp(otp.id, { attempts: { increment: 1 } }, (o) => ({ ...o, attempts: o.attempts + 1 }));
-    return false;
-  }
+  // Spend the attempt before comparing: parallel guesses each need their own slot, so the cap can't be raced.
+  if (!(await updateOtp(otp.id, { attempts: { increment: 1 } }, (o) => ({ ...o, attempts: o.attempts + 1 })))) return false;
+  if (!(await bcrypt.compare(code, otp.codeHash))) return false;
   // Conditional update: of two parallel requests with the right code, only one consumes it.
   return updateOtp(otp.id, { consumedAt: new Date(now) }, (o) =>
     o.consumedAt ? null : { ...o, consumedAt: new Date(now).toISOString() }
@@ -129,13 +128,13 @@ async function updateOtp(
   const { data: updated } = await withDb<boolean>(
     async () =>
       (await prisma.phoneOtp.updateMany({
-        where: { id, consumedAt: null, attempts: { lt: OTP_MAX_ATTEMPTS } },
+        where: { id, consumedAt: null, ...("attempts" in data ? { attempts: { lt: OTP_MAX_ATTEMPTS } } : {}) },
         data,
       })).count === 1,
     (db) => {
       const idx = (db.otps ?? []).findIndex((o) => o.id === id);
       const current = idx >= 0 && db.otps ? db.otps[idx] : null;
-      if (!current || current.consumedAt || current.attempts >= OTP_MAX_ATTEMPTS) return { result: false };
+      if (!current || current.consumedAt || ("attempts" in data && current.attempts >= OTP_MAX_ATTEMPTS)) return { result: false };
       const next = demo(current);
       if (!next || !db.otps) return { result: false };
       db.otps[idx] = next;

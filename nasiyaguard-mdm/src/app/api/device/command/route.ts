@@ -32,6 +32,10 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Qurilma topilmadi" }, { status: 404 });
     }
 
+    if (command === "LOCK" && device.status === "PAID_OFF") {
+      return NextResponse.json({ error: "To'liq to'langan qurilmani bloklab bo'lmaydi" }, { status: 409 });
+    }
+
     const lockMessage =
       typeof body.lockMessage === "string" ? body.lockMessage.trim().slice(0, 300) : undefined;
 

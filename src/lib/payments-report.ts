@@ -1,4 +1,6 @@
 import { prisma } from "./prisma";
+import { DAY_MS, tashkentDayStart } from "./tashkent-time";
+export { tashkentDayStart };
 import { withDb } from "./store";
 import { topupProviders, type TopupProviders } from "./wallet-checkout";
 
@@ -35,14 +37,8 @@ export interface PaymentsReport {
   rows: PaymentRow[];
 }
 
-const DAY_MS = 24 * 60 * 60 * 1000;
-const TASHKENT_OFFSET_MS = 5 * 60 * 60 * 1000; // UTC+5, no DST
 const ROW_LIMIT = 200;
 
-/** Start of the current day in Tashkent, as a UTC instant. */
-export function tashkentDayStart(now: number): number {
-  return Math.floor((now + TASHKENT_OFFSET_MS) / DAY_MS) * DAY_MS - TASHKENT_OFFSET_MS;
-}
 
 const PAYME_STATUS: Record<number, PaymentStatus> = { 1: "PENDING", 2: "PAID", [-1]: "CANCELLED", [-2]: "REFUNDED" };
 const CLICK_STATUS: Record<number, PaymentStatus> = { 0: "PENDING", 1: "PAID", [-1]: "CANCELLED" };

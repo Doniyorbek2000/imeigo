@@ -1,3 +1,4 @@
+import { effectivePaymentStatus } from "@/lib/payment-due";
 import { BatteryLow, BatteryMedium, Bell, Eye, Loader2, Lock, LockOpen, MapPin, QrCode } from "lucide-react";
 import { BASE_PATH } from "@/lib/base-path";
 import { StatusBadge } from "@/components/ui";
@@ -28,7 +29,7 @@ export function DevicesTable({ devices, schedules, busyId, onDetail, onQr, onCom
         </thead>
         <tbody className={TBODY}>
           {devices.map((d) => {
-            const overdue = schedules.filter((s) => s.deviceId === d.id && s.status === "OVERDUE").length;
+            const overdue = schedules.filter((s) => s.deviceId === d.id && effectivePaymentStatus(s) === "OVERDUE").length;
             const isBusy = busyId === d.id;
             const isLowBattery = d.batteryPercent !== null && d.batteryPercent < 20;
             const BatteryIcon = isLowBattery ? BatteryLow : BatteryMedium;

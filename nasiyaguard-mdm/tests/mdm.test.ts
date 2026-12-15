@@ -197,3 +197,55 @@ test("gateway-paid entries cannot be reverted by hand", async () => {
   const res = await setScheduleStatusManually({ deviceId: device.id, scheduleId, status: "PENDING" });
   assert.equal(res.outcome, "GATEWAY_PAID");
 });
+
+test("an unpaid entry becomes overdue once its due day has ended in Tashkent", async () => {
+  const { effectivePaymentStatus } = await import("../src/lib/payment-due");
+  const due = { status: "PENDING", dueDate: "2026-12-15T00:00:00.000Z" };
+  assert.equal(effectivePaymentStatus(due, Date.parse("2026-12-15T18:59:00Z")), "PENDING"); // 23:59 Tashkent, same day
+  assert.equal(effectivePaymentStatus(due, Date.parse("2026-12-15T19:00:00Z")), "OVERDUE"); // 00:00 next day
+  assert.equal(effectivePaymentStatus({ ...due, status: "PAID" }, Date.parse("2027-01-01Z")), "PAID");
+});
+
+const newDevice = (totalDebt: number) =>
+  enrollDevice({
+    imei: randomImei(),
+    serialNumber: "SN-PAY",
+    model: "Test Phone",
+    platform: "ANDROID",
+    customerName: "Test",
+    customerPhone: "+998900000000",
+    totalDebt,
+    storeId: "store-001",
+  });
+
+test("a partial payment leaves the rest of the installment due; a paid-off phone can't be locked", async () => {
+  const device = await newDevice(300_000);
+  assert.ok(device);
+  const rowId = await withDb(
+    async () => {
+      throw new Error("tests expect the demo DB");
+    },
+    (db) => {
+      const id = `sch-${device.id}`;
+      db.paymentSchedules.push({ id, deviceId: device.id, dueDate: "2026-12-01T00:00:00.000Z", amount: 300_000, status: "PENDING", paidAt: null, provider: null, transactionId: null });
+      fs.writeFileSync(path.join(process.cwd(), ".local-demo-db.json"), JSON.stringify(db));
+      return id;
+    }
+  );
+  await markPaymentPaid({ transactionId: `CLICK:p1-${device.id}`, deviceId: device.id, amount: 100_000, provider: "CLICK" });
+  const row = await withDb(async () => null, (db) => db.paymentSchedules.find((s) => s.id === rowId)!);
+  assert.equal(row?.status, "PENDING");
+  assert.equal(row?.amount, 200_000);
+
+  await markPaymentPaid({ transactionId: `CLICK:p2-${device.id}`, deviceId: device.id, amount: 200_000, provider: "CLICK" });
+  assert.equal((await findDeviceById(device.id))?.status, "PAID_OFF");
+  assert.equal(await issueCommand({ deviceId: device.id, command: "LOCK", issuedBy: "test" }), null);
+});
+
+test("a gateway transaction leaves a state only once (Perform vs Cancel race)", async () => {
+  const { saveGatewayTx, transitionGatewayTx } = await import("../src/lib/store");
+  const id = `PAYME:race-${Date.now()}`;
+  await saveGatewayTx({ id, provider: "PAYME", deviceId: "x", amount: 1000, state: 1, reason: null, createTime: new Date().toISOString(), performTime: null, cancelTime: null });
+  assert.equal((await transitionGatewayTx(id, 1, { state: 2, performTime: new Date().toISOString() }))?.state, 2);
+  assert.equal(await transitionGatewayTx(id, 1, { state: -1, reason: 3, cancelTime: new Date().toISOString() }), null);
+});

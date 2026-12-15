@@ -53,3 +53,24 @@ test("pending bot questions are per chat and can be cleared", () => {
 test("Cyrillic app strings keep the brand name", () => {
   assert.equal(latinToCyrillic("IMEGO botiga xush kelibsiz"), "IMEGO ботига хуш келибсиз");
 });
+
+test("link tokens expire after the TTL; old tokens without a time suffix are refused", async () => {
+  const { newLinkToken, isLinkTokenFresh, LINK_TOKEN_TTL_MS } = await import("../src/lib/link-token");
+  const now = Date.now();
+  const token = newLinkToken(now);
+  assert.ok(isLinkTokenFresh(token, now + 1000));
+  assert.equal(isLinkTokenFresh(token, now + LINK_TOKEN_TTL_MS + 1), false);
+  assert.equal(isLinkTokenFresh("AAAAAAAAAAAAAAAAAAAAAA", now), false);
+});
+
+test("status card escapes store-entered Markdown", async () => {
+  const { formatTelegramStatusCard } = await import("../src/lib/telegram-bot");
+  const card = formatTelegramStatusCard({
+    valid: true,
+    luhn: { normalized: "356938035643809", tac: "35693803" },
+    device: { tac: "35693803", brand: "Apple", model: "iPhone" },
+    verdict: "INSTALLMENT",
+    activeRecord: { storeName: "A_B", contractNumber: "AB_12", reportedDate: "2026-12-01T00:00:00Z", description: "5% *x [l](https://e)" },
+  } as never);
+  assert.ok(card.includes("A\\_B") && card.includes("AB\\_12") && card.includes("\\*x \\[l](https://e)"));
+});

@@ -1,4 +1,4 @@
-import crypto from "crypto";
+import { isLinkTokenFresh, newLinkToken } from "./link-token";
 import { Api } from "grammy";
 import { prisma } from "./prisma";
 import { withDb, type StoredImeiRecord } from "./store";
@@ -87,7 +87,7 @@ export function botApi(): Api | null {
 export async function createTelegramLink(partnerStoreId: string): Promise<string | null> {
   const api = botApi();
   if (!api) return null;
-  const token = crypto.randomBytes(16).toString("base64url");
+  const token = newLinkToken();
   await withDb(
     async () => {
       await prisma.partnerStore.update({ where: { id: partnerStoreId }, data: { telegramLinkToken: token } });
@@ -105,15 +105,16 @@ export async function createTelegramLink(partnerStoreId: string): Promise<string
 
 /** Bot side of the deep link: stores the chat id and burns the token. Returns the store name or null. */
 export async function linkTelegramChat(token: string, chatId: string) {
+  if (!isLinkTokenFresh(token)) return null;
   const { data } = await withDb<string | null>(
     async () => {
       const store = await prisma.partnerStore.findFirst({ where: { telegramLinkToken: token } });
       if (!store) return null;
-      await prisma.partnerStore.update({
-        where: { id: store.id },
+      const claimed = await prisma.partnerStore.updateMany({
+        where: { id: store.id, telegramLinkToken: token },
         data: { telegramChatId: chatId, telegramLinkToken: null },
       });
-      return store.storeName;
+      return claimed.count === 1 ? store.storeName : null;
     },
     (db) => {
       const store = db.partnerStores.find((s) => s.telegramLinkToken === token);

@@ -261,6 +261,7 @@ export interface Dictionary {
     addedActive: string;
     addedPending: string;
     insufficientFunds: string;
+    duplicateRecord: string;
     /** "{created}" and "{errors}" are replaced with counts */
     bulkResult: string;
     recordsEmpty: string;
@@ -843,6 +844,7 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
       addedActive: "IMEI bazaga qo'shildi va darhol faollashtirildi.",
       addedPending: "IMEI qo'shildi. Do'kon tasdiqlanguncha xaridorlarga ko'rinmaydi.",
       insufficientFunds: "Hamyonda mablag' yetarli emas. Profil → Hamyon bo'limidan to'ldiring.",
+      duplicateRecord: "Bu IMEI do'koningizda allaqachon ochiq yozuv sifatida bor. Qayta qo'shilmadi, pul yechilmadi.",
       bulkResult: "Qo'shildi: {created} ta. Xato (Luhn): {errors} ta.",
       recordsEmpty: "Hali IMEI kiritilmagan. Nasiyaga bergan birinchi telefoningizni yuqoridagi formadan qo'shing.",
       actionFailed: "Amal bajarilmadi. Sahifani yangilab, qayta urinib ko'ring.",
@@ -1471,6 +1473,7 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
       addedActive: "IMEI добавлен в базу и сразу активирован.",
       addedPending: "IMEI добавлен. Покупатели увидят его после подтверждения магазина.",
       insufficientFunds: "Недостаточно средств в кошельке. Пополните его: Профиль → Кошелёк.",
+      duplicateRecord: "Этот IMEI уже есть в открытых записях вашего магазина. Не добавлен, деньги не списаны.",
       bulkResult: "Добавлено: {created}. Ошибок (Luhn): {errors}.",
       recordsEmpty: "IMEI пока не добавлены. Внесите первый проданный в рассрочку телефон через форму выше.",
       actionFailed: "Не удалось выполнить действие. Обновите страницу и попробуйте снова.",
@@ -2099,6 +2102,7 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
       addedActive: "IMEI added and active right away.",
       addedPending: "IMEI added. Buyers see it once your store is verified.",
       insufficientFunds: "Not enough money in the wallet. Top it up in Profile → Wallet.",
+      duplicateRecord: "This IMEI already has an open record in your store. Not added, nothing charged.",
       bulkResult: "Added: {created}. Errors (Luhn): {errors}.",
       recordsEmpty: "No IMEIs yet. Add the first phone you sold on installment with the form above.",
       actionFailed: "That didn't work. Refresh the page and try again.",

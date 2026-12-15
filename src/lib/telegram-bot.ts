@@ -3,6 +3,7 @@ import { lookupImei, ImeiLookupResponse } from "./imei-service";
 import { linkTelegramChat } from "./partner-alerts";
 import { deviceName } from "./tac-db";
 import { registerAdminHandlers } from "./telegram/bot-admin";
+import { chatIdOf, clearPending } from "./telegram/bot-kit";
 import { registerAdminExtraHandlers } from "./telegram/bot-admin-extra";
 import { registerLostHandlers } from "./telegram/bot-lost";
 import { handleLinkPayload, handlePendingInput, registerMenuHandlers } from "./telegram/bot-menu";
@@ -13,6 +14,11 @@ import { registerWalletHandlers } from "./telegram/bot-wallet";
 
 let cachedBot: Bot | null = null;
 let cachedToken: string | null = null;
+
+/** Escapes legacy-Markdown markers so store-entered text can neither break the message (400) nor inject links. */
+function md(text: string | null | undefined): string {
+  return (text ?? "").replace(/([_*`\[])/g, "\\$1");
+}
 
 export function formatTelegramStatusCard(res: ImeiLookupResponse): string {
   if (!res.valid) {
@@ -26,7 +32,7 @@ export function formatTelegramStatusCard(res: ImeiLookupResponse): string {
   }
 
   const specs = [
-    `📱 *Qurilma / Устройство:* ${deviceName(res.device) || "aniqlanmadi / не определено"}`,
+    `📱 *Qurilma / Устройство:* ${md(deviceName(res.device)) || "aniqlanmadi / не определено"}`,
     `🔢 *IMEI:* \`${res.luhn.normalized}\` (TAC: \`${res.device.tac}\`)`,
   ];
 
@@ -47,22 +53,22 @@ export function formatTelegramStatusCard(res: ImeiLookupResponse): string {
         ? "🟠 *KREDIT MUDDATI O'TGAN*\n_Просрочка по рассрочке: магазин заблокировал устройство_"
         : "🟡 *NASIYA / KREDIT QAYDI MAVJUD*\n_Обнаружена запись о рассрочке_";
     details = [
-      `🏪 *Do'kon / Источник:* ${res.activeRecord?.storeName ?? "Hamkor do'kon"}`,
+      `🏪 *Do'kon / Источник:* ${md(res.activeRecord?.storeName) || "Hamkor do'kon"}`,
       res.activeRecord?.contractNumber
-        ? `📄 *Shartnoma №:* \`${res.activeRecord.contractNumber}\``
+        ? `📄 *Shartnoma №:* ${md(res.activeRecord.contractNumber)}`
         : null,
       `📅 *Sana:* ${res.activeRecord?.reportedDate.slice(0, 10) ?? "-"}`,
-      res.activeRecord?.description ? `📝 *Izoh:* ${res.activeRecord.description}` : null,
+      res.activeRecord?.description ? `📝 *Izoh:* ${md(res.activeRecord.description)}` : null,
     ]
       .filter(Boolean)
       .join("\n");
   } else {
     header = "🔴 *XAVFLI: O'G'IRLANGAN / YO'QOLGAN*\n_ОПАСНО: кража или потеря_";
     details = [
-      `⚠️ *Holat:* ${res.activeRecord?.status}`,
-      `📍 *Manba:* ${res.activeRecord?.storeName ?? "Tasdiqlangan ariza"}`,
+      `⚠️ *Holat:* ${md(res.activeRecord?.status)}`,
+      `📍 *Manba:* ${md(res.activeRecord?.storeName) || "Tasdiqlangan ariza"}`,
       `📅 *Sana:* ${res.activeRecord?.reportedDate.slice(0, 10) ?? "-"}`,
-      res.activeRecord?.description ? `📝 *Izoh:* ${res.activeRecord.description}` : null,
+      res.activeRecord?.description ? `📝 *Izoh:* ${md(res.activeRecord.description)}` : null,
     ]
       .filter(Boolean)
       .join("\n");
@@ -128,6 +134,13 @@ export function getTelegramBot(): Bot | null {
   }
 
   const bot = new Bot(token);
+  // A tap or a /command abandons any open question (else e.g. an IMEI is read as a wallet amount);
+  // handlers that ask a new question set it again after this runs.
+  bot.use(async (ctx, next) => {
+    const chatId = chatIdOf(ctx);
+    if (chatId && (ctx.callbackQuery || ctx.message?.text?.startsWith("/"))) clearPending(chatId);
+    await next();
+  });
   const baseUrl = process.env.NEXT_PUBLIC_APP_URL || "https://imei.temdon.uz";
 
   // Only verified installment stores add records (via /partner); bot users can only check.

@@ -89,9 +89,10 @@ export async function POST(request: NextRequest) {
 
     if (created.length === 0 && errors.length > 0) {
       const broke = errors.some((e) => e.error === "INSUFFICIENT_FUNDS");
+      const duplicate = errors.every((e) => e.error === "DUPLICATE");
       return NextResponse.json(
-        { error: broke ? "INSUFFICIENT_FUNDS" : "No valid IMEIs found", errors },
-        { status: broke ? 402 : 400 }
+        { error: broke ? "INSUFFICIENT_FUNDS" : duplicate ? "DUPLICATE" : "No valid IMEIs found", errors },
+        { status: broke ? 402 : duplicate ? 409 : 400 }
       );
     }
 

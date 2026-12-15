@@ -60,6 +60,7 @@ export interface AppStrings {
     markLost: string;
     markFound: string;
     done: { STOLEN: string; LOST: string; FOUND: string };
+    pending: string;
     holder: string;
     noNumberTitle: string;
     noNumberText: string;
@@ -179,7 +180,7 @@ export const APP_STRINGS: Record<"uz" | "ru" | "en", AppStrings> = {
     },
     lost: {
       title: "Yo'qolgan yoki o'g'irlangan",
-      intro: "Telefonga biriktirilgan raqamlardan birini kiriting: hisob raqamingiz, egasining raqami yoki ikkinchi SIM. Unga SMS-kod keladi, kodni kiritib holatni darhol o'zgartirasiz.",
+      intro: "Telefonga biriktirilgan raqamlardan birini kiriting: hisob raqamingiz, egasining raqami yoki ikkinchi SIM. Unga SMS-kod keladi: kodni kiritib ariza yuborasiz yoki uni yopasiz.",
       storeTitle: "Mijoz telefoni holati",
       storeIntro: "Mijozning IMEI ga biriktirilgan raqamini kiriting. Kod mijozga SMS bo'lib boradi: undan kodni so'rab, shu yerga kiriting.",
       phoneLabel: "Telefon raqami",
@@ -196,10 +197,11 @@ export const APP_STRINGS: Record<"uz" | "ru" | "en", AppStrings> = {
       markLost: "Yo'qoldi",
       markFound: "Topildi",
       done: {
-        STOLEN: "Holat o'zgardi: o'g'irlangan. Uni tekshirgan har kim ogohlantiriladi.",
-        LOST: "Holat o'zgardi: yo'qolgan. Uni tekshirgan har kim ogohlantiriladi.",
+        STOLEN: "Ariza yuborildi: o'g'irlangan. Administrator tasdiqlagach, uni tekshirgan har kim ogohlantiriladi.",
+        LOST: "Ariza yuborildi: yo'qolgan. Administrator tasdiqlagach, uni tekshirgan har kim ogohlantiriladi.",
         FOUND: "Ariza yopildi, telefon yana faol.",
       },
+      pending: "tekshiruvda",
       holder: "Egasi: {name}",
       noNumberTitle: "Raqam yo'qmi yoki ikkilanyapsizmi?",
       noNumberText: "Adminga Telegram orqali yozing: u telefonni IMEI bo'yicha topib holatini o'zgartiradi. Yoki ariza qoldiring.",
@@ -343,7 +345,7 @@ export const APP_STRINGS: Record<"uz" | "ru" | "en", AppStrings> = {
     },
     lost: {
       title: "Потерян или украден",
-      intro: "Введите один из номеров, привязанных к телефону: номер аккаунта, номер владельца или второй SIM. На него придёт SMS-код — после ввода статус меняется сразу.",
+      intro: "Введите один из номеров, привязанных к телефону: номер аккаунта, номер владельца или второй SIM. На него придёт SMS-код — после ввода вы отправите заявку или закроете её.",
       storeTitle: "Статус телефона клиента",
       storeIntro: "Введите номер клиента, привязанный к IMEI. Код придёт клиенту по SMS: попросите его продиктовать код и введите здесь.",
       phoneLabel: "Номер телефона",
@@ -360,10 +362,11 @@ export const APP_STRINGS: Record<"uz" | "ru" | "en", AppStrings> = {
       markLost: "Потерян",
       markFound: "Найден",
       done: {
-        STOLEN: "Статус изменён: украден. Каждый, кто проверит его, получит предупреждение.",
-        LOST: "Статус изменён: потерян. Каждый, кто проверит его, получит предупреждение.",
+        STOLEN: "Заявка отправлена: украден. После одобрения администратором каждый, кто проверит его, получит предупреждение.",
+        LOST: "Заявка отправлена: потерян. После одобрения администратором каждый, кто проверит его, получит предупреждение.",
         FOUND: "Заявка закрыта, телефон снова активен.",
       },
+      pending: "на проверке",
       holder: "Владелец: {name}",
       noNumberTitle: "Нет номера или не уверены?",
       noNumberText: "Напишите администратору в Telegram: он найдёт телефон по IMEI и изменит статус. Или оставьте заявку.",
@@ -507,7 +510,7 @@ export const APP_STRINGS: Record<"uz" | "ru" | "en", AppStrings> = {
     },
     lost: {
       title: "Lost or stolen",
-      intro: "Enter one of the numbers linked to the phone: your account number, the holder's number or the second SIM. It gets an SMS code; type it in and the status changes at once.",
+      intro: "Enter one of the numbers linked to the phone: your account number, the holder's number or the second SIM. It gets an SMS code; type it in to file a report or close it.",
       storeTitle: "Customer's phone status",
       storeIntro: "Enter the customer's number linked to the IMEI. The code goes to the customer by SMS: ask them for it and type it here.",
       phoneLabel: "Phone number",
@@ -524,10 +527,11 @@ export const APP_STRINGS: Record<"uz" | "ru" | "en", AppStrings> = {
       markLost: "Lost",
       markFound: "Found",
       done: {
-        STOLEN: "Status changed: stolen. Anyone who checks it will be warned.",
-        LOST: "Status changed: lost. Anyone who checks it will be warned.",
+        STOLEN: "Report sent: stolen. Once an admin approves it, anyone who checks the phone will be warned.",
+        LOST: "Report sent: lost. Once an admin approves it, anyone who checks the phone will be warned.",
         FOUND: "Report closed, the phone is active again.",
       },
+      pending: "under review",
       holder: "Holder: {name}",
       noNumberTitle: "No number, or not sure?",
       noNumberText: "Write to an admin on Telegram: they find the phone by IMEI and change its status. Or file a report.",

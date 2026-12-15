@@ -1,6 +1,6 @@
 import { closeVerifiedReport, listPhonesByNumber, publishVerifiedReport } from "./phone-status";
 import { getPartnerStore, type StoredPartnerStore } from "./store";
-import { announceVerifiedStatus } from "./telegram/events";
+import { announceNewReport, announceVerifiedStatus } from "./telegram/events";
 
 /**
  * The step after an SMS code was typed back: changing one linked phone's status. Shared by the
@@ -38,7 +38,7 @@ export async function applyLostAction(input: {
   if (input.action === "FOUND") {
     if (!(await closeVerifiedReport(phone))) return "NOTHING_OPEN";
   } else {
-    await publishVerifiedReport({
+    const pending = await publishVerifiedReport({
       phone,
       status: input.action,
       contact: `+${input.phone12}`,
@@ -46,6 +46,7 @@ export async function applyLostAction(input: {
       storeName: input.store?.storeName ?? null,
       partnerStoreId: input.store?.id ?? null,
     });
+    if (pending) await announceNewReport(pending); // admins get approve/reject buttons
   }
   await announceVerifiedStatus({ ownerUserId: phone.userId, device: phone, status: input.action, by });
   return "DONE";

@@ -428,21 +428,29 @@ export async function reportOwnedPhone(input: {
   return "REPORTED";
 }
 
-/** Owner got the phone back: hide the report from buyers (kept for the audit trail) and unlink it. */
+/**
+ * Owner got the phone back: hide the report from buyers (kept for the audit trail) and unlink it.
+ * Only the account's own report closes: anyone can save any IMEI, so an admin-set flag stays until an admin clears it.
+ */
 export async function markOwnedPhoneFound(phone: StoredOwnedPhone): Promise<boolean> {
   const recordId = phone.reportRecordId;
   if (!recordId) return false;
-  await withDb(
-    async () => {
-      await prisma.imeiRecord.update({ where: { id: recordId }, data: { moderationStatus: "REJECTED" } });
-      return true;
-    },
+  const { data: closed } = await withDb<boolean>(
+    async () =>
+      (
+        await prisma.imeiRecord.updateMany({
+          where: { id: recordId, submittedById: phone.userId },
+          data: { moderationStatus: "REJECTED" },
+        })
+      ).count === 1,
     (db) => {
-      const idx = db.imeiRecords.findIndex((r) => r.id === recordId);
-      if (idx >= 0) db.imeiRecords[idx] = { ...db.imeiRecords[idx], moderationStatus: "REJECTED" };
+      const idx = db.imeiRecords.findIndex((r) => r.id === recordId && r.submittedById === phone.userId);
+      if (idx < 0) return { result: false };
+      db.imeiRecords[idx] = { ...db.imeiRecords[idx], moderationStatus: "REJECTED" };
       return { result: true, dirty: true };
     }
   );
+  if (!closed) return false;
   await linkReport(phone.id, null);
   return true;
 }

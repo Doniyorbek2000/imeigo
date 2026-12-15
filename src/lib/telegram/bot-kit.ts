@@ -6,8 +6,9 @@ import { findChatIdentity, type BotRole, type TelegramIdentity } from "./account
 export const BACK_TO_MENU = new InlineKeyboard().text("⬅️ Menyu", "menu");
 export const LIST_LIMIT = 10;
 
+/** Account actions are private-chat only: in a group every member would act as the linked account. */
 export function chatIdOf(ctx: Context): string | null {
-  return ctx.chat ? String(ctx.chat.id) : null;
+  return ctx.chat?.type === "private" ? String(ctx.chat.id) : null;
 }
 
 export function som(amount: number): string {

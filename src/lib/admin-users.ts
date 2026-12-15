@@ -1,4 +1,5 @@
 import { toCsv } from "./csv";
+import { tashkentDayStart } from "./tashkent-time";
 import { prisma } from "./prisma";
 import { withDb } from "./store";
 
@@ -69,9 +70,7 @@ export function usersCsv(rows: AdminUserRow[]): string {
 }
 
 function startOfToday(): Date {
-  const d = new Date();
-  d.setHours(0, 0, 0, 0);
-  return d;
+  return new Date(tashkentDayStart(Date.now()));
 }
 
 export async function getAdminCounts(): Promise<AdminCounts> {

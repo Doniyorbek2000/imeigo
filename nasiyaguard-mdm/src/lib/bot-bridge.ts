@@ -1,4 +1,5 @@
-import crypto from "crypto";
+import { effectivePaymentStatus } from "./payment-due";
+import { isLinkTokenFresh, newLinkToken } from "./link-token";
 import { prisma } from "./prisma";
 import {
   getAdminOverview,
@@ -35,9 +36,9 @@ function toIdentity(user: Pick<StoredUser, "id" | "email" | "role" | "storeId">,
   };
 }
 
-/** One-time token for t.me/<bot>?start=m_<token>. */
+/** One-time token for t.me/<bot>?start=m_<token>; expires after LINK_TOKEN_TTL_MS. */
 export async function createMdmLinkToken(userId: string): Promise<string> {
-  const token = crypto.randomBytes(16).toString("base64url");
+  const token = newLinkToken();
   await withDb(
     async () => {
       await prisma.user.update({ where: { id: userId }, data: { telegramLinkToken: token } });
@@ -53,14 +54,17 @@ export async function createMdmLinkToken(userId: string): Promise<string> {
 
 /** Binds the chat to the token's user, burns the token and frees the chat from other panel users. */
 export async function linkMdmChat(token: string, chatId: string): Promise<BotIdentity | null> {
-  if (!/^[\w-]{16,64}$/.test(token)) return null;
+  if (!isLinkTokenFresh(token)) return null;
   const user = await withDb(
     async () => {
       const found = await prisma.user.findFirst({ where: { telegramLinkToken: token } });
       if (!found) return null;
+      // Burn first and go on only if this call burned it: two concurrent /start taps can't both link.
+      const burned = await prisma.user.updateMany({ where: { id: found.id, telegramLinkToken: token }, data: { telegramLinkToken: null } });
+      if (burned.count !== 1) return null;
       await prisma.$transaction([
         prisma.user.updateMany({ where: { telegramChatId: chatId, NOT: { id: found.id } }, data: { telegramChatId: null } }),
-        prisma.user.update({ where: { id: found.id }, data: { telegramChatId: chatId, telegramLinkToken: null } }),
+        prisma.user.update({ where: { id: found.id }, data: { telegramChatId: chatId } }),
       ]);
       return { id: found.id, email: found.email, role: found.role as UserRole, storeId: found.storeId };
     },
@@ -119,7 +123,7 @@ export async function unlinkMdmChat(chatId: string): Promise<void> {
 /** Customers behind on payments (or already warned/locked), biggest overdue sum first. */
 export async function listDebtors(storeId: string, now = Date.now()) {
   const { devices, schedules } = await getStoreDevices(storeId);
-  const isOverdue = (s: (typeof schedules)[number]) => s.status === "OVERDUE" || (s.status === "PENDING" && Date.parse(s.dueDate) < now);
+  const isOverdue = (s: (typeof schedules)[number]) => effectivePaymentStatus(s, now) === "OVERDUE";
   return devices
     .filter((d) => d.status !== "PAID_OFF")
     .map((d) => {

@@ -150,7 +150,7 @@ export async function announceVerifiedStatus(p: {
   status: "STOLEN" | "LOST" | "FOUND";
   by: string;
 }): Promise<void> {
-  const label = p.status === "FOUND" ? "Topildi (ariza yopildi)" : STATUS_UZ[p.status];
+  const label = p.status === "FOUND" ? "Topildi (ariza yopildi)" : `${STATUS_UZ[p.status]} (moderatsiyada)`;
   const text = `🔐 SMS-kod bilan tasdiqlandi: ${label}\n${deviceLine(p.device)}\n👤 ${p.by}`;
   await Promise.all([notifyUser(p.ownerUserId, text), notifyAdmins(text)]);
 }

@@ -18,6 +18,7 @@ export async function ownerSessionResponse(
   const response = NextResponse.json({ user: { name: user.name } }, { status });
   response.cookies.set(SESSION_COOKIE_NAME, token, {
     httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
     sameSite: "lax",
     path: "/",
     maxAge: 60 * 60 * 24 * 7,

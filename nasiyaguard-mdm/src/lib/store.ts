@@ -253,7 +253,28 @@ export async function getStoreById(storeId: string): Promise<StoredStore | null>
 }
 
 /** Push the device's current credit status to the public IMEI registry; remember failures for retry. */
+/** Never throws: a failed push is marked registrySynced=false and retried, so callers (enroll, payments) don't 500. */
 async function syncDevice(device: StoredDevice): Promise<void> {
+  try {
+    await syncDeviceOnce(device);
+  } catch (err) {
+    console.error("[registry-sync]", device.id, err);
+    await withDb(
+      async () => {
+        await prisma.device.update({ where: { id: device.id }, data: { registrySynced: false } });
+      },
+      (db) => {
+        const d = db.devices.find((x) => x.id === device.id);
+        if (d) {
+          d.registrySynced = false;
+          writeDemoDb(db);
+        }
+      }
+    ).catch(() => undefined);
+  }
+}
+
+async function syncDeviceOnce(device: StoredDevice): Promise<void> {
   const store = await getStoreById(device.storeId);
   const result = await syncToImeiRegistry({
     imei: device.imei,
@@ -266,7 +287,8 @@ async function syncDevice(device: StoredDevice): Promise<void> {
     externalRef: device.id,
   });
   const synced = result !== "FAILED";
-  if (synced === (device.registrySynced ?? true)) return;
+  // A still-failing retry is written too: it bumps updatedAt, so the oldest-first retry batch moves on.
+  if (synced && device.registrySynced !== false) return;
   await withDb(
     async () => {
       await prisma.device.update({ where: { id: device.id }, data: { registrySynced: synced } });
@@ -287,7 +309,7 @@ const RETRY_BATCH = 50;
 export async function retryPendingSyncs(): Promise<number> {
   const pending = await withDb(
     async () =>
-      (await prisma.device.findMany({ where: { registrySynced: false }, take: RETRY_BATCH })).map(
+      (await prisma.device.findMany({ where: { registrySynced: false }, orderBy: { updatedAt: "asc" }, take: RETRY_BATCH })).map(
         toStoredDevice
       ),
     (db) => db.devices.filter((d) => d.registrySynced === false).slice(0, RETRY_BATCH)
@@ -384,14 +406,26 @@ export async function enrollDevice(data: {
   totalDebt: number;
   storeId: string;
 }): Promise<StoredDevice | null> {
-  if (await findDeviceByImei(data.imei)) return null;
+  // Either SIM slot of the new phone must not already be any device's IMEI1 or IMEI2.
+  const imeis = data.imei2 ? [data.imei, data.imei2] : [data.imei];
+  const taken = await withDb(
+    async () => (await prisma.device.count({ where: { OR: [{ imei: { in: imeis } }, { imei2: { in: imeis } }] } })) > 0,
+    (db) => db.devices.some((d) => imeis.includes(d.imei) || (d.imei2 != null && imeis.includes(d.imei2)))
+  );
+  if (taken) return null;
   const enrollmentCode = newEnrollmentCode();
-  const device = await withDb(
+  const device = await withDb<StoredDevice | null>(
     async () => {
-      const d = await prisma.device.create({
-        data: { ...data, enrollmentCode, status: "ACTIVE", paidAmount: 0 },
-      });
-      return toStoredDevice(d);
+      try {
+        const d = await prisma.device.create({
+          data: { ...data, enrollmentCode, status: "ACTIVE", paidAmount: 0 },
+        });
+        return toStoredDevice(d);
+      } catch (err) {
+        // Two stores enrolling the same IMEI at once: the loser gets "already registered" (409), not a 500.
+        if ((err as { code?: string }).code === "P2002") return null;
+        throw err;
+      }
     },
     (db) => {
       const d: StoredDevice = {
@@ -413,7 +447,7 @@ export async function enrollDevice(data: {
       return d;
     }
   );
-  await syncDevice(device);
+  if (device) await syncDevice(device);
   return device;
 }
 
@@ -447,12 +481,22 @@ export async function bindAgentToDevice(data: {
   );
 }
 
-export async function updateDeviceHeartbeat(data: {
+export async function updateDeviceHeartbeat(raw: {
   enrollmentCode: string;
-  batteryPercent: number;
+  batteryPercent?: number;
   latitude?: number;
   longitude?: number;
 }): Promise<StoredDevice | null> {
+  // Agent input: battery is an Int column (a fraction would throw), coordinates must be real ones.
+  const inRange = (v: number | undefined, max: number) => (v !== undefined && Math.abs(v) <= max ? v : undefined);
+  const hasFix = inRange(raw.latitude, 90) !== undefined && inRange(raw.longitude, 180) !== undefined;
+  const data = {
+    enrollmentCode: raw.enrollmentCode,
+    batteryPercent:
+      raw.batteryPercent === undefined ? undefined : Math.min(100, Math.max(0, Math.round(raw.batteryPercent))),
+    latitude: hasFix ? raw.latitude : undefined,
+    longitude: hasFix ? raw.longitude : undefined,
+  };
   return withDb(
     async () => {
       const existing = await prisma.device.findUnique({
@@ -476,7 +520,7 @@ export async function updateDeviceHeartbeat(data: {
       db.devices[idx] = {
         ...db.devices[idx],
         lastSeen: new Date().toISOString(),
-        batteryPercent: data.batteryPercent,
+        batteryPercent: data.batteryPercent ?? db.devices[idx].batteryPercent,
         latitude: data.latitude ?? db.devices[idx].latitude,
         longitude: data.longitude ?? db.devices[idx].longitude,
       };
@@ -505,6 +549,8 @@ export async function issueCommand(data: {
 }): Promise<StoredCommandLog | null> {
   const device = await findDeviceById(data.deviceId);
   if (!device) return null;
+  // A paid-off phone must never be locked (it would also show as overdue in the public registry).
+  if (data.command === "LOCK" && device.status === "PAID_OFF") return null;
   const status = statusAfterCommand(device, data.command);
   const lockMessage = data.command === "LOCK" ? (data.lockMessage ?? null) : null;
   const statusChanges = data.command === "LOCK" || data.command === "UNLOCK";
@@ -614,25 +660,32 @@ export async function markPaymentPaid(data: {
           provider: data.provider,
           transactionId: data.transactionId,
         };
+        const open = { in: ["PENDING", "OVERDUE"] as ("PENDING" | "OVERDUE")[] };
         const schedule = await tx.paymentSchedule.findFirst({
-          where: { deviceId: device.id, status: { in: ["PENDING", "OVERDUE"] } },
+          where: { deviceId: device.id, status: open },
           orderBy: { dueDate: "asc" },
         });
-        if (schedule) {
-          await tx.paymentSchedule.update({ where: { id: schedule.id }, data: paid });
+        const extraRow = (dueDate: Date) =>
+          tx.paymentSchedule.create({ data: { deviceId: device.id, dueDate, amount: data.amount, ...paid } });
+        if (schedule && data.amount < schedule.amount) {
+          // Partial payment: the installment keeps the rest due, the paid part is its own row.
+          await tx.paymentSchedule.update({ where: { id: schedule.id }, data: { amount: { decrement: data.amount } } });
+          await extraRow(schedule.dueDate);
+        } else if (schedule) {
+          // Conditional: if a manual "paid" raced us, book this payment as its own row instead.
+          const { count } = await tx.paymentSchedule.updateMany({ where: { id: schedule.id, status: open }, data: paid });
+          if (count !== 1) await extraRow(new Date());
         } else {
-          await tx.paymentSchedule.create({
-            data: { deviceId: device.id, dueDate: new Date(), amount: data.amount, ...paid },
-          });
+          await extraRow(new Date());
         }
-        const paidAmount = device.paidAmount + data.amount;
-        const updated = await tx.device.update({
+        // Atomic increment: two payments landing together must both count.
+        let updated = await tx.device.update({
           where: { id: device.id },
-          data: {
-            paidAmount,
-            ...(paidAmount >= device.totalDebt ? { status: "PAID_OFF", lockMessage: null } : {}),
-          },
+          data: { paidAmount: { increment: data.amount } },
         });
+        if (updated.paidAmount >= updated.totalDebt && updated.status !== "PAID_OFF") {
+          updated = await tx.device.update({ where: { id: device.id }, data: { status: "PAID_OFF", lockMessage: null } });
+        }
         return { outcome: "APPLIED", device: toStoredDevice(updated) };
       }),
     (db) => {
@@ -650,7 +703,11 @@ export async function markPaymentPaid(data: {
       const open = db.paymentSchedules
         .filter((s) => s.deviceId === data.deviceId && s.status !== "PAID")
         .sort((a, b) => a.dueDate.localeCompare(b.dueDate))[0];
-      if (open) {
+      if (open && data.amount < open.amount) {
+        const si = db.paymentSchedules.findIndex((s) => s.id === open.id);
+        db.paymentSchedules[si] = { ...open, amount: open.amount - data.amount };
+        db.paymentSchedules.push({ id: nanoid(), deviceId: data.deviceId, dueDate: open.dueDate, amount: data.amount, ...paid });
+      } else if (open) {
         const si = db.paymentSchedules.findIndex((s) => s.id === open.id);
         db.paymentSchedules[si] = { ...open, ...paid };
       } else {
@@ -722,23 +779,28 @@ export async function setScheduleStatusManually(data: {
         if (isGatewayPaid(existing) && data.status !== "PAID") return { outcome: "GATEWAY_PAID" as const };
 
         const toPaid = data.status === "PAID";
-        const row = await tx.paymentSchedule.update({
-          where: { id: existing.id },
+        // Conditional on the status we read: a double click (or two staff) moves the money only once.
+        const { count } = await tx.paymentSchedule.updateMany({
+          where: { id: existing.id, status: existing.status },
           data: {
             status: data.status,
             paidAt: toPaid ? (existing.paidAt ?? new Date()) : null,
             provider: toPaid ? (existing.provider ?? "MANUAL") : null,
           },
         });
-        const paidAmount = Math.max(
-          0,
-          device.paidAmount + paidAmountDelta(existing.status as PaymentStatus, data.status, existing.amount)
-        );
-        const status = statusAfterManualPayment(toStoredDevice(device), paidAmount);
-        const updated = await tx.device.update({
-          where: { id: device.id },
-          data: { paidAmount, status, ...(status === "PAID_OFF" ? { lockMessage: null } : {}) },
-        });
+        const delta = count === 1 ? paidAmountDelta(existing.status as PaymentStatus, data.status, existing.amount) : 0;
+        const row = (await tx.paymentSchedule.findUnique({ where: { id: existing.id } }))!;
+        let updated = delta
+          ? await tx.device.update({ where: { id: device.id }, data: { paidAmount: { increment: delta } } })
+          : device;
+        if (updated.paidAmount < 0) updated = await tx.device.update({ where: { id: device.id }, data: { paidAmount: 0 } });
+        const status = statusAfterManualPayment(toStoredDevice(updated), updated.paidAmount);
+        if (status !== updated.status) {
+          updated = await tx.device.update({
+            where: { id: device.id },
+            data: { status, ...(status === "PAID_OFF" ? { lockMessage: null } : {}) },
+          });
+        }
         return {
           outcome: "UPDATED" as const,
           schedule: {
@@ -840,6 +902,67 @@ export async function saveGatewayTx(tx: StoredGatewayTx): Promise<StoredGatewayT
       db.gatewayTransactions = [...list, tx];
       writeDemoDb(db);
       return tx;
+    }
+  );
+}
+
+/** Gateway transactions created in [from, to] (ms), oldest first, with the device IMEI (Payme GetStatement). */
+export async function listGatewayTxs(
+  provider: string,
+  from: number,
+  to: number
+): Promise<Array<StoredGatewayTx & { imei: string | null }>> {
+  return withDb(
+    async () => {
+      const rows = await prisma.gatewayTransaction.findMany({
+        where: { provider, createTime: { gte: new Date(from), lte: new Date(to) } },
+        orderBy: { createTime: "asc" },
+        take: 1000,
+      });
+      const devices = await prisma.device.findMany({
+        where: { id: { in: [...new Set(rows.map((r) => r.deviceId))] } },
+        select: { id: true, imei: true },
+      });
+      const imeiOf = new Map(devices.map((d) => [d.id, d.imei]));
+      return rows.map((r) => ({ ...toStoredGatewayTx(r), imei: imeiOf.get(r.deviceId) ?? null }));
+    },
+    (db) =>
+      (db.gatewayTransactions ?? [])
+        .filter((t) => t.provider === provider && Date.parse(t.createTime) >= from && Date.parse(t.createTime) <= to)
+        .map((t) => ({ ...t, imei: db.devices.find((d) => d.id === t.deviceId)?.imei ?? null }))
+  );
+}
+
+/**
+ * Moves a gateway transaction out of `fromState` only if it is still there, so a concurrent
+ * Perform and Cancel can't both win. Returns the updated row, or null when another call moved it first.
+ */
+export async function transitionGatewayTx(
+  id: string,
+  fromState: number,
+  change: Pick<StoredGatewayTx, "state"> & Partial<Pick<StoredGatewayTx, "reason" | "performTime" | "cancelTime">>
+): Promise<StoredGatewayTx | null> {
+  const data = {
+    state: change.state,
+    ...(change.reason !== undefined ? { reason: change.reason } : {}),
+    ...(change.performTime !== undefined ? { performTime: change.performTime ? new Date(change.performTime) : null } : {}),
+    ...(change.cancelTime !== undefined ? { cancelTime: change.cancelTime ? new Date(change.cancelTime) : null } : {}),
+  };
+  return withDb(
+    async () => {
+      const { count } = await prisma.gatewayTransaction.updateMany({ where: { id, state: fromState }, data });
+      if (count !== 1) return null;
+      const row = await prisma.gatewayTransaction.findUnique({ where: { id } });
+      return row ? toStoredGatewayTx(row) : null;
+    },
+    (db) => {
+      const list = db.gatewayTransactions ?? [];
+      const idx = list.findIndex((t) => t.id === id && t.state === fromState);
+      if (idx < 0) return null;
+      list[idx] = { ...list[idx], ...change };
+      db.gatewayTransactions = list;
+      writeDemoDb(db);
+      return list[idx];
     }
   );
 }

@@ -12,6 +12,10 @@ import {
 const prisma = new PrismaClient();
 
 async function main() {
+  // Demo data has public passwords (Admin123!) and fake stolen IMEIs that would mislead real buyers.
+  if (process.env.NODE_ENV === "production") {
+    throw new Error("Refusing to seed demo data into a production database.");
+  }
   console.log("Seeding IMEI Check & Device Verification Platform (UZ)...");
 
   for (const user of SEED_USERS) {

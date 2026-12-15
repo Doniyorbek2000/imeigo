@@ -92,7 +92,8 @@ export async function POST(req: NextRequest, { params }: Params) {
     );
   }
 
-  const validStatuses: PaymentStatus[] = ["PAID", "PENDING", "OVERDUE"];
+  // No PAID on create: a paid row must also move paidAmount, which only PATCH (setScheduleStatusManually) does.
+  const validStatuses: PaymentStatus[] = ["PENDING", "OVERDUE"];
   const status: PaymentStatus = validStatuses.includes(body.status as PaymentStatus)
     ? (body.status as PaymentStatus)
     : "PENDING";

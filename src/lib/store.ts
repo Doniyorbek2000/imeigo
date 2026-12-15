@@ -7,6 +7,7 @@ import type { StoredWalletPaymeTx } from "./wallet-payme";
 import type { StoredWalletClickTx } from "./wallet-click";
 import type { StoredAppRelease } from "./app-release";
 import crypto from "crypto";
+import { tashkentDayStart } from "./tashkent-time";
 import fs from "fs";
 import net from "net";
 import path from "path";
@@ -431,6 +432,7 @@ export async function logImeiCheck(input: {
   telegramUser?: string | null;
   imeiRecordId?: string | null;
 }) {
+  // A failed log write must never hide a theft flag from the buyer: log it and answer anyway.
   return withDb(
     async () => {
       await prisma.checkLog.create({
@@ -460,7 +462,36 @@ export async function logImeiCheck(input: {
       });
       return { result: true, dirty: true };
     }
+  ).catch((err) => {
+    console.error("[checkLog] write failed", err);
+    return { data: false, backend: "postgresql" as const };
+  });
+}
+
+/** True when this store already has an open (not paid off, not rejected) record on any of these IMEIs. */
+export async function hasOpenStoreRecord(partnerStoreId: string, imeis: string[]): Promise<boolean> {
+  const { data } = await withDb<boolean>(
+    async () =>
+      (await prisma.imeiRecord.count({
+        where: {
+          partnerStoreId,
+          moderationStatus: { not: "REJECTED" },
+          status: { notIn: ["PAID_OFF", "CLEAN"] },
+          OR: [{ imei: { in: imeis } }, { imei2: { in: imeis } }],
+        },
+      })) > 0,
+    (db) => ({
+      result: db.imeiRecords.some(
+        (r) =>
+          r.partnerStoreId === partnerStoreId &&
+          r.moderationStatus !== "REJECTED" &&
+          r.status !== "PAID_OFF" &&
+          r.status !== "CLEAN" &&
+          (imeis.includes(r.imei) || (r.imei2 != null && imeis.includes(r.imei2)))
+      ),
+    })
   );
+  return data;
 }
 
 export async function createImeiReport(input: {
@@ -699,6 +730,9 @@ export async function withdrawExternalRecord(externalRef: string) {
   );
 }
 
+// Hash of a random secret nobody knows: an unknown email still pays one bcrypt compare, so timing doesn't reveal accounts.
+const NO_USER_HASH = "$2a$10$s2568.nFnAifsTra.r0jreoGzGYKdQ4k79PYzY622VdaPeoX9N8aC";
+
 export async function authenticateUser(email: string, password: string) {
   const normalizedEmail = email.trim().toLowerCase();
   return withDb(
@@ -707,7 +741,10 @@ export async function authenticateUser(email: string, password: string) {
         where: { email: normalizedEmail },
         include: { partnerStore: true },
       });
-      if (!user) return null;
+      if (!user) {
+        await bcrypt.compare(password, NO_USER_HASH);
+        return null;
+      }
       const valid = await bcrypt.compare(password, user.passwordHash);
       if (!valid) return null;
       return {
@@ -908,11 +945,14 @@ export async function getPartnerDashboardData(partnerStoreId: string) {
   );
 }
 
+// Only an open credit can be paid off; a theft/loss flag or a closed record stays as it is.
+const PAYABLE_STATUSES: Array<"INSTALLMENT" | "MDM_LOCKED"> = ["INSTALLMENT", "MDM_LOCKED"];
+
 export async function markRecordPaidOff(recordId: string, partnerStoreId: string) {
   return withDb(
     async () => {
       const existing = await prisma.imeiRecord.findFirst({
-        where: { id: recordId, partnerStoreId },
+        where: { id: recordId, partnerStoreId, status: { in: PAYABLE_STATUSES } },
       });
       if (!existing) return null;
       const updated = await prisma.imeiRecord.update({
@@ -926,7 +966,7 @@ export async function markRecordPaidOff(recordId: string, partnerStoreId: string
     },
     (db) => {
       const rec = db.imeiRecords.find(
-        (r) => r.id === recordId && r.partnerStoreId === partnerStoreId
+        (r) => r.id === recordId && r.partnerStoreId === partnerStoreId && (PAYABLE_STATUSES as string[]).includes(r.status)
       );
       if (!rec) return { result: null };
       rec.status = "PAID_OFF";
@@ -937,8 +977,7 @@ export async function markRecordPaidOff(recordId: string, partnerStoreId: string
 }
 
 export async function getAdminOverview() {
-  const todayStart = new Date();
-  todayStart.setHours(0, 0, 0, 0);
+  const todayStart = new Date(tashkentDayStart(Date.now()));
 
   return withDb(
     async () => {

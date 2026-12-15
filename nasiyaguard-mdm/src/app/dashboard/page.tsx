@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { Calendar, ClipboardList, Clock, Loader2, Lock, Plus, QrCode, RefreshCw, Smartphone } from "lucide-react";
 import { BASE_PATH } from "@/lib/base-path";
 import { StoreAuthCard } from "@/components/StoreAuthCard";
@@ -56,7 +56,10 @@ export default function DashboardPage() {
   const [isEnrolling, setIsEnrolling] = useState(false);
   const [lockTarget, setLockTarget] = useState<Device | null>(null);
   const [lockText, setLockText] = useState(DEFAULT_LOCK_MESSAGE);
-  const [detailDevice, setDetailDevice] = useState<Device | null>(null);
+  const [detailSnapshot, setDetailDevice] = useState<Device | null>(null);
+  // The open device follows reloads (status, paid amount, lock button) instead of a stale copy.
+  const detailDevice = detailSnapshot ? (data?.devices.find((d) => d.id === detailSnapshot.id) ?? detailSnapshot) : null;
+  const detailRequest = useRef(0);
   const [detailPayments, setDetailPayments] = useState<PaymentSchedule[]>([]);
   const [detailCommands, setDetailCommands] = useState<CommandLog[]>([]);
   const [isLoadingDetail, setIsLoadingDetail] = useState(false);
@@ -145,7 +148,7 @@ export default function DashboardPage() {
           command === "LOCK"
             ? `${device.customerName} qurilmasiga bloklash buyrug'i yuborildi.`
             : command === "UNLOCK"
-            ? `${device.customerName} qurilmasi blokdan chiqarildi.`
+            ? `${device.customerName} qurilmasiga blokdan chiqarish buyrug'i yuborildi.`
             : command === "SEND_REMINDER"
             ? `${device.customerName} uchun to'lov eslatmasi yuborildi.`
             : `${device.customerName} qurilmasidan joylashuv so'raldi.`,
@@ -208,25 +211,31 @@ export default function DashboardPage() {
   }
 
   async function openDetail(device: Device) {
+    const request = ++detailRequest.current; // a slower answer for a previously opened device is dropped
     setDetailDevice(device);
+    setDetailPayments([]);
+    setDetailCommands([]);
     setIsLoadingDetail(true);
     try {
       const [paymentsRes, commandsRes] = await Promise.all([
         fetch(`${BASE_PATH}/api/device/${encodeURIComponent(device.id)}/payments`),
         fetch(`${BASE_PATH}/api/dashboard`),
       ]);
+      if (request !== detailRequest.current) return;
       if (paymentsRes.ok) {
         const pd = (await paymentsRes.json()) as { schedules: PaymentSchedule[] };
-        setDetailPayments(pd.schedules);
+        if (request === detailRequest.current) setDetailPayments(pd.schedules);
+      } else {
+        setNotice({ tone: "error", text: `To'lov jadvali yuklanmadi: ${await errorText(paymentsRes)}` });
       }
       if (commandsRes.ok) {
         const cd = (await commandsRes.json()) as DashboardData;
-        setDetailCommands(cd.commands.filter((c) => c.deviceId === device.id));
+        if (request === detailRequest.current) setDetailCommands(cd.commands.filter((c) => c.deviceId === device.id));
       }
     } catch {
-      // non-fatal — modal still shows static device info
+      if (request === detailRequest.current) setNotice({ tone: "error", text: "Tarmoq xatosi: qurilma tafsilotlari yuklanmadi." });
     } finally {
-      setIsLoadingDetail(false);
+      if (request === detailRequest.current) setIsLoadingDetail(false);
     }
   }
 

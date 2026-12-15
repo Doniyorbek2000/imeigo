@@ -18,7 +18,7 @@ export async function POST(req: NextRequest) {
 
     const device = await updateDeviceHeartbeat({
       enrollmentCode: body.enrollmentCode,
-      batteryPercent: num(body.batteryPercent) ?? 0,
+      batteryPercent: num(body.batteryPercent),
       latitude: num(body.latitude),
       longitude: num(body.longitude),
     });

@@ -7,7 +7,7 @@ import { useApp } from "../AppProvider";
 import { TELEGRAM_BOT_URL } from "@/lib/app-links";
 import { AppScreenHeader } from "./AppScreenHeader";
 
-type LinkedPhone = { id: string; name: string | null; imei: string; holderName: string | null; open: boolean; status: "STOLEN" | "LOST" | null };
+type LinkedPhone = { id: string; name: string | null; imei: string; holderName: string | null; open: boolean; pending?: boolean; status: "STOLEN" | "LOST" | null };
 type Action = "STOLEN" | "LOST" | "FOUND";
 type Step = "number" | "code" | "phones";
 
@@ -94,7 +94,8 @@ export function LostScreen() {
     setDone(null);
   };
 
-  const statusLabel = (p: LinkedPhone) => (!p.open ? l.active : p.status === "STOLEN" ? l.stolen : l.lost);
+  const statusLabel = (p: LinkedPhone) =>
+    !p.open ? l.active : `${p.status === "STOLEN" ? l.stolen : l.lost}${p.pending ? ` (${l.pending})` : ""}`;
 
   return (
     <div className="mx-auto max-w-md space-y-4 px-4 py-4 standalone:pt-[calc(env(safe-area-inset-top)+1rem)] sm:py-8">

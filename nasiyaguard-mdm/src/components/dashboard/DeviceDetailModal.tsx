@@ -1,3 +1,4 @@
+import { effectivePaymentStatus } from "@/lib/payment-due";
 import { Loader2, MapPin, Smartphone, Trash2 } from "lucide-react";
 import { Modal } from "@/components/ui";
 import { MarkPaidButton } from "./MarkPaidButton";
@@ -92,7 +93,7 @@ export function DeviceDetailModal({ device, payments, commands, isLoading, busyI
                 </thead>
                 <tbody className="divide-y divide-line">
                   {payments.map((p) => {
-                    const status = paymentStatus(p.status);
+                    const status = paymentStatus(effectivePaymentStatus(p));
                     return (
                       <tr key={p.id}>
                         <td className="px-3 py-2 text-ink">{new Date(p.dueDate).toLocaleDateString("uz-UZ")}</td>
