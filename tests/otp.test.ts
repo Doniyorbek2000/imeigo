@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { NextRequest } from "next/server";
 import { authenticateUser } from "../src/lib/store";
-import { issueOtp, verifyOtp, OTP_MAX_ATTEMPTS, OTP_MAX_SENDS_PER_HOUR, OTP_RESEND_COOLDOWN_MS, OTP_TTL_MS } from "../src/lib/otp";
+import { issueOtp, verifyOtp, OTP_MAX_ATTEMPTS, OTP_MAX_ATTEMPTS_PER_DAY, OTP_MAX_SENDS_PER_HOUR, OTP_RESEND_COOLDOWN_MS, OTP_TTL_MS } from "../src/lib/otp";
 import { ownerLoginKey, registerOwnerAccount } from "../src/lib/owner";
 import { otpMessage, sendSms, SmsUnavailableError } from "../src/lib/sms";
 import { POST as otpPost } from "../src/app/api/auth/otp/route";
@@ -46,6 +46,27 @@ test("wrong guesses lock the code after the attempt limit", async () => {
   const wrong = code === "0000" ? "1111" : "0000";
   for (let i = 0; i < OTP_MAX_ATTEMPTS; i++) assert.equal(await verifyOtp(phone, "REGISTER", wrong), false);
   assert.equal(await verifyOtp(phone, "REGISTER", code), false, "the right code no longer works once locked");
+});
+
+test("new codes do not reset the guess budget: a number locks after the daily attempt cap", async () => {
+  const phone = randomPhone12();
+  const start = Date.now();
+  let used = 0;
+  // Hours apart so the hourly send cap never blocks; each code gets its full per-code attempts.
+  for (let hour = 0; used < OTP_MAX_ATTEMPTS_PER_DAY; hour++) {
+    const at = start + hour * 61 * 60 * 1000;
+    const code = await issued(phone, "RESET", at);
+    const wrong = code === "0000" ? "1111" : "0000";
+    for (let i = 0; i < OTP_MAX_ATTEMPTS && used < OTP_MAX_ATTEMPTS_PER_DAY; i++, used++) {
+      assert.equal(await verifyOtp(phone, "RESET", wrong, at + 1000), false);
+    }
+  }
+  const at = start + 10 * 61 * 60 * 1000;
+  const fresh = await issued(phone, "RESET", at);
+  assert.equal(await verifyOtp(phone, "RESET", fresh, at + 1000), false, "even the right code is refused for the rest of the day");
+  const nextDay = at + 25 * 60 * 60 * 1000;
+  const tomorrow = await issued(phone, "RESET", nextDay);
+  assert.equal(await verifyOtp(phone, "RESET", tomorrow, nextDay + 1000), true, "the budget renews after 24 hours");
 });
 
 test("sends to one number are throttled: 60 s cooldown and an hourly cap", async () => {

@@ -7,6 +7,8 @@ import { getStoreAlerts } from "@/lib/partner-alerts";
 
 const MAX_BULK_ENTRIES = 500;
 
+const text = (v: unknown, max: number) => (typeof v === "string" ? v.slice(0, max) : "");
+
 const ALLOWED_PARTNER_STATUSES = new Set<SeedImeiStatus>([
   "INSTALLMENT",
   "STOLEN",
@@ -55,28 +57,17 @@ export async function POST(request: NextRequest) {
       ? body.status
       : "INSTALLMENT";
 
-    // Support both single IMEI and bulk entries array
-    const rawEntries: Array<{
-      imei: string;
-      imei2?: string;
-      serialNumber?: string;
-      contractNumber?: string;
-      description?: string;
-    }> = Array.isArray(body?.entries)
-      ? body.entries.slice(0, MAX_BULK_ENTRIES)
-      : [
-          {
-            imei: typeof body?.imei === "string" ? body.imei : "",
-            imei2: typeof body?.imei2 === "string" ? body.imei2 : "",
-            serialNumber: typeof body?.serialNumber === "string" ? body.serialNumber : "",
-            contractNumber:
-              typeof body?.contractNumber === "string"
-                ? body.contractNumber
-                : "",
-            description:
-              typeof body?.description === "string" ? body.description : "",
-          },
-        ];
+    // Single IMEI or bulk entries array. Every entry is coerced the same way: a non-string field in a bulk row
+    // used to throw mid-batch, after earlier rows were already charged and created.
+    const rawEntries = (Array.isArray(body?.entries) ? body.entries.slice(0, MAX_BULK_ENTRIES) : [body]).map(
+      (e: Record<string, unknown> | null) => ({
+        imei: text(e?.imei, 32),
+        imei2: text(e?.imei2, 32),
+        serialNumber: text(e?.serialNumber, 64),
+        contractNumber: text(e?.contractNumber, 100),
+        description: text(e?.description, 500),
+      })
+    );
 
     const created = [];
     const errors = [];

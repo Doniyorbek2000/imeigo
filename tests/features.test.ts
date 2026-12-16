@@ -60,6 +60,14 @@ test("rate limit allows up to the limit inside the window, then blocks, then rec
   assert.equal(allow(key, 3, 1000, 11_100), true, "oldest hit left the window");
 });
 
+test("a flood of new keys does not reset a live limit", () => {
+  const now = 1_000_000_000;
+  const victim = `otp-${Math.random()}`;
+  for (let i = 0; i < 2; i++) assert.equal(allow(victim, 2, 3_600_000, now), true);
+  for (let i = 0; i < 50_001; i++) allow(`flood-${i}`, 5, 1000, now);
+  assert.equal(allow(victim, 2, 3_600_000, now + 60_000), false, "still blocked after the memory guard ran");
+});
+
 test("clientIp prefers nginx x-real-ip over a spoofable x-forwarded-for", () => {
   const req = new NextRequest("http://x/", { headers: { "x-real-ip": "1.1.1.1", "x-forwarded-for": "9.9.9.9" } });
   assert.equal(clientIp(req), "1.1.1.1");
