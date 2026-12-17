@@ -517,7 +517,24 @@ export interface Dictionary {
       storeLink: string;
       storeLinkText: string;
     };
-    errors: Record<"INVALID_PHONE" | "INVALID_NAME" | "INVALID_PASSWORD" | "PHONE_EXISTS" | "INVALID_LOGIN" | "RATE_LIMITED" | "INVALID_EMAIL" | "EMAIL_EXISTS" | "INVALID_CODE" | "CODE_COOLDOWN" | "CODE_LIMIT" | "SMS_FAILED" | "INVALID_IMEI" | "INVALID_IMEI2" | "INVALID_SERIAL" | "INVALID_HOLDER_NAME" | "INVALID_HOLDER_PHONE" | "INVALID_BACKUP_PHONE" | "INSUFFICIENT_FUNDS" | "DUPLICATE" | "OWNED_BY_OTHER" | "NOT_OWNED" | "ALREADY_YOURS" | "OWNER_UNREACHABLE" | "LIMIT" | "INVALID_DESCRIPTION" | "CONSENT_REQUIRED" | "ALREADY_REPORTED" | "REPORT_OPEN" | "WRONG_PASSWORD" | "GENERIC", string>;
+    /** The seller registers a phone to a customer by number and name; the customer's SMS code confirms it. */
+    handover: {
+      title: string;
+      text: string;
+      imeiLabel: string;
+      phoneLabel: string;
+      nameLabel: string;
+      sendBtn: string;
+      sentTo: string;
+      codeLabel: string;
+      confirmBtn: string;
+      priceNote: string;
+      done: string;
+      newAccountHint: string;
+      historyTitle: string;
+      historyEmpty: string;
+    };
+    errors: Record<"INVALID_PHONE" | "INVALID_NAME" | "INVALID_PASSWORD" | "PHONE_EXISTS" | "INVALID_LOGIN" | "RATE_LIMITED" | "INVALID_EMAIL" | "EMAIL_EXISTS" | "INVALID_CODE" | "CODE_COOLDOWN" | "CODE_LIMIT" | "SMS_FAILED" | "INVALID_IMEI" | "INVALID_IMEI2" | "INVALID_SERIAL" | "INVALID_HOLDER_NAME" | "INVALID_HOLDER_PHONE" | "INVALID_BACKUP_PHONE" | "INSUFFICIENT_FUNDS" | "DUPLICATE" | "OWNED_BY_OTHER" | "NOT_OWNED" | "ALREADY_YOURS" | "OWNER_UNREACHABLE" | "ALREADY_THEIRS" | "SELF" | "LIMIT" | "INVALID_DESCRIPTION" | "CONSENT_REQUIRED" | "ALREADY_REPORTED" | "REPORT_OPEN" | "WRONG_PASSWORD" | "GENERIC", string>;
   };
   /** Owner reports a stolen/lost phone; admin approves before buyers see it. */
   report: {
@@ -1138,6 +1155,22 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
         storeLink: "Sotib olingan telefonlar",
         storeLinkText: "Odamdan sotib olgan telefonlaringizni do'kon nomiga o'tkazing va keyingi xaridorga xuddi shunday o'tkazing.",
       },
+      handover: {
+        title: "Xaridorga rasmiylashtirish",
+        text: "Telefonni sotganda uni xaridor nomiga o'tkazing: IMEI, xaridorning raqami va ism-familiyasini kiriting. Xaridorga SMS-kod boradi, u kodni sizga aytadi. Telefon xaridorning IMEGO akkauntida ko'rinadi, sizda esa faqat yashirilgan ism va raqam qoladi.",
+        imeiLabel: "Telefon IMEI raqami",
+        phoneLabel: "Xaridorning telefon raqami",
+        nameLabel: "Xaridorning ism-familiyasi",
+        sendBtn: "Xaridorga kod yuborish",
+        sentTo: "Kod {masked} raqamiga yuborildi. Uni xaridordan so'rang.",
+        codeLabel: "Xaridordan olingan kod",
+        confirmBtn: "Rasmiylashtirish",
+        priceNote: "Narxi: {price} so'm, hamyoningizdan yechiladi.",
+        done: "Rasmiylashtirildi: {name} · {phone}",
+        newAccountHint: "Xaridor IMEGO'ga shu raqam bilan kiradi: kirish oynasida «Parolni unutdingizmi?» → SMS-kod → yangi parol.",
+        historyTitle: "Rasmiylashtirilganlar",
+        historyEmpty: "Hozircha yo'q.",
+      },
       errors: {
         INVALID_PHONE: "Telefon raqamni +998 bilan to'liq kiriting.",
         INVALID_NAME: "Ismingizni kiriting.",
@@ -1164,6 +1197,8 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
         NOT_OWNED: "Bu telefon hech kimda ro'yxatda emas. Uni oddiy qo'shishingiz mumkin.",
         ALREADY_YOURS: "Bu telefon allaqachon sizning ro'yxatingizda.",
         OWNER_UNREACHABLE: "Eski egasining raqami topilmadi. Qo'llab-quvvatlash xizmatiga yozing.",
+        ALREADY_THEIRS: "Bu telefon allaqachon shu xaridorning ro'yxatida.",
+        SELF: "O'zingizning raqamingizga rasmiylashtirib bo'lmaydi.",
         LIMIT: "Ko'pi bilan 10 ta telefon saqlash mumkin.",
         INVALID_DESCRIPTION: "Tavsif 20 dan 1000 belgigacha bo'lsin.",
         CONSENT_REQUIRED: "Tasdiqlash belgisini qo'ying.",
@@ -1800,6 +1835,22 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
         storeLink: "Купленные телефоны",
         storeLinkText: "Оформляйте телефоны, купленные у людей, на магазин и так же переоформляйте их на следующего покупателя.",
       },
+      handover: {
+        title: "Оформить на покупателя",
+        text: "При продаже переоформите телефон на покупателя: введите IMEI, номер и имя покупателя. Покупателю придёт SMS-код, он сообщит его вам. Телефон появится в его аккаунте IMEGO, а у вас останутся только скрытые имя и номер.",
+        imeiLabel: "IMEI телефона",
+        phoneLabel: "Номер покупателя",
+        nameLabel: "Имя и фамилия покупателя",
+        sendBtn: "Отправить код покупателю",
+        sentTo: "Код отправлен на {masked}. Спросите его у покупателя.",
+        codeLabel: "Код от покупателя",
+        confirmBtn: "Оформить",
+        priceNote: "Стоимость: {price} сум, спишется с кошелька.",
+        done: "Оформлено: {name} · {phone}",
+        newAccountHint: "Покупатель входит в IMEGO по этому номеру: на экране входа «Забыли пароль?» → SMS-код → новый пароль.",
+        historyTitle: "Оформленные",
+        historyEmpty: "Пока нет.",
+      },
       errors: {
         INVALID_PHONE: "Введите номер полностью, с +998.",
         INVALID_NAME: "Введите имя.",
@@ -1826,6 +1877,8 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
         NOT_OWNED: "Этот телефон ни у кого не зарегистрирован. Его можно просто добавить.",
         ALREADY_YOURS: "Этот телефон уже в вашем списке.",
         OWNER_UNREACHABLE: "Номер прежнего владельца не найден. Напишите в поддержку.",
+        ALREADY_THEIRS: "Этот телефон уже в списке этого покупателя.",
+        SELF: "Нельзя оформить на собственный номер.",
         LIMIT: "Можно сохранить не более 10 телефонов.",
         INVALID_DESCRIPTION: "Описание — от 20 до 1000 символов.",
         CONSENT_REQUIRED: "Поставьте отметку подтверждения.",
@@ -2462,6 +2515,22 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
         storeLink: "Bought phones",
         storeLinkText: "Put phones you bought from people in the store's name, and pass them on to the next buyer the same way.",
       },
+      handover: {
+        title: "Register to a buyer",
+        text: "When you sell a phone, put it in the buyer's name: enter the IMEI and the buyer's number and full name. The buyer gets an SMS code and tells it to you. The phone shows in their IMEGO account; you keep only the masked name and number.",
+        imeiLabel: "Phone IMEI",
+        phoneLabel: "Buyer's phone number",
+        nameLabel: "Buyer's full name",
+        sendBtn: "Send the buyer a code",
+        sentTo: "Code sent to {masked}. Ask the buyer for it.",
+        codeLabel: "Code from the buyer",
+        confirmBtn: "Register",
+        priceNote: "Price: {price} UZS, paid from your wallet.",
+        done: "Registered: {name} · {phone}",
+        newAccountHint: "The buyer signs in to IMEGO with this number: on the sign-in screen, \"Forgot password?\" → SMS code → new password.",
+        historyTitle: "Registered",
+        historyEmpty: "None yet.",
+      },
       errors: {
         INVALID_PHONE: "Enter the full number with +998.",
         INVALID_NAME: "Enter your name.",
@@ -2488,6 +2557,8 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
         NOT_OWNED: "No one has registered this phone. You can simply add it.",
         ALREADY_YOURS: "This phone is already in your list.",
         OWNER_UNREACHABLE: "The previous owner's number was not found. Contact support.",
+        ALREADY_THEIRS: "This phone is already in this buyer's list.",
+        SELF: "You can't register it to your own number.",
         LIMIT: "You can save up to 10 phones.",
         INVALID_DESCRIPTION: "Description must be 20–1000 characters.",
         CONSENT_REQUIRED: "Tick the confirmation box.",

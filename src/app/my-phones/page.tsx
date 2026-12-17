@@ -8,6 +8,7 @@ import { BRAND_MARK_DATA_URI } from "@/lib/brand-mark";
 import { isStandalone } from "@/components/install/useInstallPrompt";
 import { AccountCard } from "@/components/owner/AccountCard";
 import { AddPhoneForm } from "@/components/owner/AddPhoneForm";
+import { HandoverPanel } from "@/components/owner/HandoverPanel";
 import { OwnerAuth } from "@/components/owner/OwnerAuth";
 import { PhoneCard } from "@/components/owner/PhoneCard";
 import type { OwnedPhoneView } from "@/lib/owner";
@@ -166,6 +167,7 @@ export default function MyPhonesPage() {
               ))}
             </ul>
           )}
+          {phones && phones.length > 0 && <HandoverPanel onDone={loadPhones} />}
           <AccountCard
             onNotice={setNotice}
             onDeleted={() => {

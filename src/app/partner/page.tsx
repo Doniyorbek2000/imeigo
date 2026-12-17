@@ -28,6 +28,7 @@ import { PartnerAuth } from "@/components/auth/PartnerAuth";
 import { AuthField } from "@/components/auth/AuthFields";
 import { StatusBadge } from "@/components/StatusBadge";
 import { BarcodeScanButton } from "@/components/BarcodeScanButton";
+import { HandoverPanel } from "@/components/owner/HandoverPanel";
 import { validateImeiLuhn } from "@/lib/luhn";
 import type { SeedImeiStatus } from "@/lib/seed-data";
 import type { StoreAlert } from "@/lib/partner-alerts";
@@ -373,6 +374,10 @@ export default function PartnerDashboardPage() {
           <ArrowRight aria-hidden className="h-4 w-4" />
         </Link>
       </section>
+
+      <div className="mt-4 sm:mt-6">
+        <HandoverPanel />
+      </div>
 
       <div className="mt-4 grid gap-2 sm:mt-6 sm:grid-cols-2 sm:gap-4">
         {[

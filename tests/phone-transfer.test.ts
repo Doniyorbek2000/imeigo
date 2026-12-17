@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { buildValidImei } from "../src/lib/luhn";
-import { addOwnedPhone, listOwnedPhones, registerOwnerAccount, reportOwnedPhone } from "../src/lib/owner";
-import { confirmTransfer, startTransfer } from "../src/lib/transfer";
+import { addOwnedPhone, listOwnedPhones, registerOwnerAccount, reportOwnedPhone, resetOwnerPassword } from "../src/lib/owner";
+import { confirmHandover, confirmTransfer, listHandovers, startHandover, startTransfer } from "../src/lib/transfer";
 import { applyWalletChange, walletOwner } from "../src/lib/wallet";
 
 const randomImei = () => buildValidImei(`35891245${String(Math.floor(Math.random() * 1_000_000)).padStart(6, "0")}`);
@@ -83,4 +83,60 @@ test("with charging on, the buyer pays the role price; without funds the code is
   const done = await confirmTransfer({ userId: store, role: "PARTNER" }, phone.imei, code);
   assert.ok("phoneId" in done && done.price === 2000, JSON.stringify(done));
   assert.equal((await walletOwner(store))?.balance, 1000);
+});
+
+test("a store registers a phone to a new customer: the customer gets an account, the store keeps only masked data", async (t) => {
+  const prev = process.env.WALLET_CHARGING;
+  t.after(() => {
+    process.env.WALLET_CHARGING = prev;
+  });
+  process.env.WALLET_CHARGING = "on";
+  const store = await account("Malika Nasiya");
+  await applyWalletChange({ userId: store, amount: 2000, kind: "TOPUP", note: "test", createdBy: null });
+  const imei = randomImei();
+  const customer = randomPhone12();
+  const buyer = { imei, phone12: customer, name: "Alisher Valiyev" };
+
+  const started = await startHandover(store, imei, customer);
+  assert.ok("code" in started, JSON.stringify(started));
+  const sender = { userId: store, role: "PARTNER" as const, name: "Malika Nasiya" };
+  assert.deepEqual(await confirmHandover(sender, buyer, started.code === "0000" ? "1111" : "0000"), { error: "INVALID_CODE" });
+  const done = await confirmHandover(sender, buyer, started.code);
+  assert.ok("phoneId" in done && done.isNewAccount && done.price === 2000, JSON.stringify(done));
+  assert.equal((await walletOwner(store))?.balance, 0);
+
+  // The customer signs in on that number with the SMS "forgot password" step and sees the phone.
+  const signedIn = await resetOwnerPassword(customer, "newpass123");
+  assert.equal(signedIn?.id, done.recipientId);
+  const [phone] = (await listOwnedPhones(done.recipientId)).data;
+  assert.equal(phone.imei, imei);
+  assert.deepEqual(phone.previousOwners, ["Malika Nasiya"]);
+
+  const [seen] = await listHandovers(store);
+  assert.deepEqual(Object.keys(seen).sort(), ["createdAt", "id", "price", "toName", "toPhone"], "no IMEI in the store's view");
+  assert.equal(seen.toName, "Al***** Va*****");
+  assert.equal(seen.toPhone, `+${customer.slice(0, 5)} *** ** ${customer.slice(10)}`);
+});
+
+test("an owner hands their own phone to an existing account; foreign, repeated and self handovers are refused", async () => {
+  const seller = await account("Sotuvchi Ega");
+  const buyerPhone = randomPhone12();
+  const { data: reg } = await registerOwnerAccount({ phone12: buyerPhone, name: "Xaridor Bor", password: "secret123" });
+  assert.ok(reg.user);
+  const phone = await ownedBy(seller);
+  const sender = { userId: seller, role: "USER" as const, name: "Sotuvchi Ega" };
+  const input = { imei: phone.imei, phone12: buyerPhone, name: "Boshqa ism yozildi" };
+
+  const started = await startHandover(seller, phone.imei, buyerPhone);
+  assert.ok("code" in started);
+  const done = await confirmHandover(sender, input, started.code);
+  assert.ok("phoneId" in done && !done.isNewAccount && done.phoneId === phone.id, JSON.stringify(done));
+  const [moved] = (await listOwnedPhones(reg.user.id)).data;
+  assert.equal(moved.label, null, "the seller's label stays behind");
+  assert.equal((await listOwnedPhones(seller)).data.length, 0);
+
+  assert.deepEqual(await startHandover(seller, phone.imei, buyerPhone), { error: "ALREADY_THEIRS" });
+  const other = await account("Uchinchi");
+  assert.deepEqual(await startHandover(other, phone.imei, randomPhone12()), { error: "OWNED_BY_OTHER" });
+  assert.deepEqual(await startHandover(reg.user.id, randomImei(), buyerPhone), { error: "SELF" });
 });
