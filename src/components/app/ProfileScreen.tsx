@@ -36,6 +36,7 @@ export function ProfileScreen() {
   const checks = useRecentChecks();
   const [session, setSession] = useState<Session | undefined>(undefined);
   const [phones, setPhones] = useState<OwnedPhoneView[]>([]);
+  const [balance, setBalance] = useState<number | null>(null);
   const [telegramState, setTelegramState] = useState<"idle" | "busy" | "error">("idle");
 
   useEffect(() => {
@@ -46,9 +47,18 @@ export function ProfileScreen() {
         const data = (await res.json()) as { session: Session };
         if (cancelled) return;
         setSession(data.session);
-        if (data.session?.role === "USER") {
-          const list = await fetch("/api/my-phones", { cache: "no-store" });
-          if (list.ok && !cancelled) setPhones(((await list.json()) as { phones: OwnedPhoneView[] }).phones);
+        // Stores own phones too (bought ones), and both roles pay from the wallet.
+        if (data.session && data.session.role !== "ADMIN") {
+          const [list, wallet] = await Promise.all([
+            fetch("/api/my-phones", { cache: "no-store" }),
+            fetch("/api/wallet", { cache: "no-store" }),
+          ]);
+          if (cancelled) return;
+          if (list.ok) setPhones(((await list.json()) as { phones: OwnedPhoneView[] }).phones);
+          if (wallet.ok) {
+            const w = (await wallet.json()) as { balance?: number };
+            if (!cancelled && typeof w.balance === "number") setBalance(w.balance);
+          }
         }
       } catch {
         if (!cancelled) setSession(null);
@@ -91,7 +101,8 @@ export function ProfileScreen() {
         : [{ href: "/my-phones", label: p.myPhones, icon: Smartphone }];
   const menu: MenuItem[] = [
     ...roleItems,
-    ...(session && session.role !== "ADMIN" ? [{ href: "/wallet", label: p.wallet, icon: Wallet }] : []),
+    // The wallet sits on the account card with its balance; the menu keeps it only until the balance loads.
+    ...(session && session.role !== "ADMIN" && balance === null ? [{ href: "/wallet", label: p.wallet, icon: Wallet }] : []),
     { href: "/history", label: p.history, icon: History },
     { href: TELEGRAM_BOT_URL, label: p.support, icon: Headphones, external: true },
     { href: "/settings", label: p.settings, icon: Settings },
@@ -130,6 +141,19 @@ export function ProfileScreen() {
               </div>
             ))}
           </dl>
+          {balance !== null && (
+            <Link
+              href="/wallet"
+              className="mt-3 flex min-h-12 items-center gap-3 rounded-2xl bg-blue-50 px-4 transition-colors active:bg-blue-100 dark:bg-blue-500/10 dark:active:bg-blue-500/20"
+            >
+              <Wallet aria-hidden className="h-5 w-5 shrink-0 text-blue-700 dark:text-blue-300" />
+              <span className="flex-1 text-sm font-semibold text-slate-900 dark:text-white">{p.wallet}</span>
+              <span className="text-base font-bold tabular-nums text-slate-900 dark:text-white">
+                {p.walletAmount.replace("{amount}", balance.toLocaleString("ru-RU"))}
+              </span>
+              <ChevronRight aria-hidden className="h-4 w-4 text-slate-400" />
+            </Link>
+          )}
         </section>
       ) : (
         <section className="rounded-3xl bg-gradient-to-br from-blue-700 to-blue-900 p-5 text-white">

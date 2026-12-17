@@ -156,6 +156,7 @@ export function AddPhoneForm({ onAdded, forOther = false }: { onAdded: () => Pro
           type="tel"
           inputMode="tel"
           autoComplete="off"
+          required
           placeholder="+998 90 123 45 67"
           maxLength={40}
           value={form.backupPhone}

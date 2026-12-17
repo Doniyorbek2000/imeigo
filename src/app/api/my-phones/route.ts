@@ -14,7 +14,7 @@ export async function GET() {
   return NextResponse.json({ phones: data, found });
 }
 
-/** Saves one of the owner's phones. Body: { imei, imei2?, serialNumber?, label?, holderName?, holderPhone?, backupPhone? } */
+/** Saves one of the owner's phones. Body: { imei, imei2?, serialNumber?, label?, holderName?, holderPhone?, backupPhone } */
 export async function POST(request: NextRequest) {
   const session = await requireSession();
   if (session instanceof NextResponse) return session;
@@ -39,8 +39,9 @@ export async function POST(request: NextRequest) {
     if (!holderPhone) return NextResponse.json({ error: "INVALID_HOLDER_PHONE" }, { status: 400 });
   }
   const backupRaw = typeof body?.backupPhone === "string" ? body.backupPhone.trim().slice(0, 40) : "";
-  const backupPhone = backupRaw ? normalizeUzPhone(backupRaw) : null;
-  if (backupRaw && !backupPhone) return NextResponse.json({ error: "INVALID_BACKUP_PHONE" }, { status: 400 });
+  // Required since 2026-12-17: without a second number a lost phone has no one to prove it by SMS.
+  const backupPhone = normalizeUzPhone(backupRaw);
+  if (!backupPhone) return NextResponse.json({ error: "INVALID_BACKUP_PHONE" }, { status: 400 });
 
   // Paid from the wallet first; a refused or failed save gives the money back.
   const charge = await chargeForRecord(session.userId, session.role, `Telefon: ${luhn.normalized}`);

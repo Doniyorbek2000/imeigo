@@ -40,6 +40,8 @@ export interface AppStrings {
     telegram: string;
     telegramError: string;
     wallet: string;
+    /** Balance on the profile card, e.g. "12 000 so'm". */
+    walletAmount: string;
   };
   lost: {
     title: string;
@@ -178,6 +180,7 @@ export const APP_STRINGS: Record<"uz" | "ru" | "en", AppStrings> = {
       telegram: "Telegram botga ulash",
       telegramError: "Telegram havolasini olib bo'lmadi. Keyinroq urinib ko'ring.",
       wallet: "Hamyon",
+      walletAmount: "{amount} so'm",
     },
     lost: {
       title: "Yo'qolgan yoki o'g'irlangan",
@@ -341,6 +344,7 @@ export const APP_STRINGS: Record<"uz" | "ru" | "en", AppStrings> = {
       telegram: "Подключить Telegram-бот",
       telegramError: "Не удалось получить ссылку Telegram. Попробуйте позже.",
       wallet: "Кошелёк",
+      walletAmount: "{amount} сум",
     },
     lost: {
       title: "Потерян или украден",
@@ -504,6 +508,7 @@ export const APP_STRINGS: Record<"uz" | "ru" | "en", AppStrings> = {
       telegram: "Connect the Telegram bot",
       telegramError: "Couldn't get the Telegram link. Try again later.",
       wallet: "Wallet",
+      walletAmount: "{amount} UZS",
     },
     lost: {
       title: "Lost or stolen",
