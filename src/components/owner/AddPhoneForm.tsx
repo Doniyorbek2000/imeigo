@@ -7,6 +7,7 @@ import { useApp } from "@/components/AppProvider";
 import { AuthError, AuthField, SubmitButton } from "@/components/auth/AuthFields";
 import { BarcodeScanButton } from "@/components/BarcodeScanButton";
 import { ownerRequest } from "./api";
+import { TransferPanel } from "./TransferPanel";
 
 const EMPTY = { imei: "", imei2: "", serialNumber: "", label: "", holderName: "", holderPhone: "", backupPhone: "" };
 const digitsOnly = (v: string) => v.replace(/[^\d\s-]/g, "");
@@ -21,6 +22,8 @@ export function AddPhoneForm({ onAdded, forOther = false }: { onAdded: () => Pro
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<{ message: string; nonce: number } | null>(null);
   const [wallet, setWallet] = useState<{ price: number; balance: number } | null>(null);
+  // Set when the IMEI is saved by another account: the transfer panel replaces the plain error.
+  const [transferImei, setTransferImei] = useState<string | null>(null);
 
   const loadWallet = () =>
     fetch("/api/wallet", { cache: "no-store" })
@@ -38,6 +41,11 @@ export function AddPhoneForm({ onAdded, forOther = false }: { onAdded: () => Pro
     const body = forOther ? form : { ...form, holderName: "", holderPhone: "" };
     const err = await ownerRequest("/api/my-phones", "POST", body);
     setIsSaving(false);
+    if (err === "OWNED_BY_OTHER") {
+      setError(null);
+      setTransferImei(form.imei.replace(/\D/g, ""));
+      return;
+    }
     if (err) {
       setError((prev) => ({ message: m.errors[err] ?? m.errors.GENERIC, nonce: (prev?.nonce ?? 0) + 1 }));
       return;
@@ -62,7 +70,10 @@ export function AddPhoneForm({ onAdded, forOther = false }: { onAdded: () => Pro
           {forOther ? m.addOtherTitle : m.addTitle}
         </h2>
         <BarcodeScanButton
-          onDetected={(imeis) => setForm((f) => ({ ...f, imei: imeis[0] ?? f.imei, imei2: imeis[1] ?? f.imei2 }))}
+          onDetected={(imeis) => {
+            setTransferImei(null);
+            setForm((f) => ({ ...f, imei: imeis[0] ?? f.imei, imei2: imeis[1] ?? f.imei2 }));
+          }}
         />
       </div>
 
@@ -103,7 +114,10 @@ export function AddPhoneForm({ onAdded, forOther = false }: { onAdded: () => Pro
           required
           maxLength={19}
           value={form.imei}
-          onChange={(e) => setForm((f) => ({ ...f, imei: digitsOnly(e.target.value) }))}
+          onChange={(e) => {
+            setTransferImei(null);
+            setForm((f) => ({ ...f, imei: digitsOnly(e.target.value) }));
+          }}
           className={MONO}
         />
         <AuthField
@@ -162,6 +176,20 @@ export function AddPhoneForm({ onAdded, forOther = false }: { onAdded: () => Pro
           <SubmitButton isLoading={isSaving} label={m.addBtn} loadingLabel={m.loading} icon={Plus} />
         </div>
       </form>
+      {transferImei && (
+        <div className="mt-4">
+          <TransferPanel
+            imei={transferImei}
+            price={wallet?.price ?? 0}
+            onDone={async () => {
+              setTransferImei(null);
+              setForm(EMPTY);
+              void loadWallet();
+              await onAdded();
+            }}
+          />
+        </div>
+      )}
     </section>
   );
 }

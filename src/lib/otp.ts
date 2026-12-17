@@ -3,7 +3,7 @@ import bcrypt from "bcryptjs";
 import { prisma } from "./prisma";
 import { makeId, withDb } from "./store";
 
-export type OtpPurpose = "REGISTER" | "RESET" | "LOST" | "STORE_REGISTER";
+export type OtpPurpose = "REGISTER" | "RESET" | "LOST" | "STORE_REGISTER" | "TRANSFER";
 
 export const OTP_TTL_MS = 5 * 60 * 1000;
 export const OTP_RESEND_COOLDOWN_MS = 60 * 1000;
@@ -21,6 +21,8 @@ export interface StoredOtp {
   id: string;
   phone: string;
   purpose: OtpPurpose;
+  /** Binds the code to one action (TRANSFER: "<phoneId>:<buyerId>"); null for sign-in codes. */
+  context?: string | null;
   codeHash: string;
   attempts: number;
   expiresAt: string;
@@ -31,7 +33,7 @@ export interface StoredOtp {
 export type IssueResult = { code: string } | { error: "CODE_COOLDOWN" | "CODE_LIMIT" };
 
 /** Creates an OTP_LENGTH-digit code for the number, unless it was sent one too recently or too often. */
-export async function issueOtp(phone12: string, purpose: OtpPurpose, now = Date.now()): Promise<IssueResult> {
+export async function issueOtp(phone12: string, purpose: OtpPurpose, now = Date.now(), context: string | null = null): Promise<IssueResult> {
   const code = String(randomInt(0, 10 ** OTP_LENGTH)).padStart(OTP_LENGTH, "0");
   const codeHash = await bcrypt.hash(code, 8);
   const hourAgo = new Date(now - HOUR_MS);
@@ -48,7 +50,7 @@ export async function issueOtp(phone12: string, purpose: OtpPurpose, now = Date.
       const limited = sendLimit(recent.map((r) => r.createdAt.getTime()), now);
       if (limited) return { error: limited };
       await prisma.phoneOtp.create({
-        data: { phone: phone12, purpose, codeHash, expiresAt: new Date(now + OTP_TTL_MS), createdAt: new Date(now) },
+        data: { phone: phone12, purpose, context, codeHash, expiresAt: new Date(now + OTP_TTL_MS), createdAt: new Date(now) },
       });
       return { code };
     },
@@ -68,6 +70,7 @@ export async function issueOtp(phone12: string, purpose: OtpPurpose, now = Date.
           id: makeId("otp"),
           phone: phone12,
           purpose,
+          context,
           codeHash,
           attempts: 0,
           expiresAt: new Date(now + OTP_TTL_MS).toISOString(),
@@ -89,16 +92,16 @@ function sendLimit(sentAt: number[], now: number): "CODE_COOLDOWN" | "CODE_LIMIT
 
 /**
  * Checks the newest live code for the number. A wrong guess burns one of OTP_MAX_ATTEMPTS;
- * a right one is consumed, so each code works once.
+ * a right one is consumed, so each code works once. With `context`, only a code issued for that same context counts.
  */
-export async function verifyOtp(phone12: string, purpose: OtpPurpose, code: string, now = Date.now()): Promise<boolean> {
+export async function verifyOtp(phone12: string, purpose: OtpPurpose, code: string, now = Date.now(), context: string | null = null): Promise<boolean> {
   if (!OTP_PATTERN.test(code)) return false;
   const dayAgo = new Date(now - DAY_MS);
   const { data: found } = await withDb<{ otp: StoredOtp | null; attemptsToday: number }>(
     async () => {
       const [row, sum] = await Promise.all([
         prisma.phoneOtp.findFirst({
-          where: { phone: phone12, purpose, consumedAt: null, expiresAt: { gt: new Date(now) } },
+          where: { phone: phone12, purpose, ...(context ? { context } : {}), consumedAt: null, expiresAt: { gt: new Date(now) } },
           orderBy: { createdAt: "desc" },
         }),
         prisma.phoneOtp.aggregate({
@@ -123,7 +126,7 @@ export async function verifyOtp(phone12: string, purpose: OtpPurpose, code: stri
         result: {
           otp:
             mine
-              .filter((o) => !o.consumedAt && Date.parse(o.expiresAt) > now)
+              .filter((o) => (!context || o.context === context) && !o.consumedAt && Date.parse(o.expiresAt) > now)
               .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))[0] ?? null,
           attemptsToday: mine
             .filter((o) => Date.parse(o.createdAt) >= dayAgo.getTime())

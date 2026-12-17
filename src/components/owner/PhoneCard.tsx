@@ -134,6 +134,14 @@ export function PhoneCard({ phone, onChanged }: Props) {
         </div>
       )}
 
+      {/* Only the current owner sees this, and only names: an earlier owner's number is never kept. */}
+      {phone.previousOwners?.length > 0 && (
+        <p className="text-xs leading-4 text-slate-600 dark:text-slate-400">
+          <span className="font-semibold text-slate-700 dark:text-slate-300">{m.transfer.previousOwners}:</span>{" "}
+          {phone.previousOwners.join(", ")}
+        </p>
+      )}
+
       {isReporting ? (
         <ReportForm
           report={report}
@@ -148,7 +156,8 @@ export function PhoneCard({ phone, onChanged }: Props) {
         />
       ) : (
         <>
-          <div className={`grid gap-2 pt-1 ${isOpen ? "grid-cols-[1fr_1fr_auto]" : "grid-cols-[1fr_1fr_auto_auto]"}`}>
+          {/* Phones: two columns (icon buttons drop to a second row); one row from sm, where it fits. */}
+          <div className={`grid grid-cols-2 gap-2 pt-1 ${isOpen ? "sm:grid-cols-[1fr_1fr_auto]" : "sm:grid-cols-[1fr_1fr_auto_auto]"}`}>
             {isOpen ? (
               <button
                 type="button"
@@ -181,7 +190,7 @@ export function PhoneCard({ phone, onChanged }: Props) {
               aria-label={m.passportBtn}
               aria-expanded={showPassport}
               onClick={() => setShowPassport((v) => !v)}
-              className={`${TAP} w-11 rounded-xl ${showPassport ? "bg-blue-600 text-white hover:bg-blue-700" : NEUTRAL_BTN}`}
+              className={`${TAP} w-full rounded-xl sm:w-11 ${showPassport ? "bg-blue-600 text-white hover:bg-blue-700" : NEUTRAL_BTN}`}
             >
               <QrCode aria-hidden className="h-4 w-4" />
             </button>
@@ -194,7 +203,7 @@ export function PhoneCard({ phone, onChanged }: Props) {
                   if (!confirm(m.deleteConfirm)) return;
                   void run(() => ownerRequest(`/api/my-phones/${encodeURIComponent(phone.id)}`, "DELETE"), m.deleted);
                 }}
-                className={`${TAP} w-11 rounded-xl bg-slate-100 text-slate-600 hover:bg-rose-100 hover:text-rose-700 dark:bg-slate-800 dark:text-slate-400 dark:hover:bg-rose-500/15 dark:hover:text-rose-300`}
+                className={`${TAP} w-full rounded-xl sm:w-11 bg-slate-100 text-slate-600 hover:bg-rose-100 hover:text-rose-700 dark:bg-slate-800 dark:text-slate-400 dark:hover:bg-rose-500/15 dark:hover:text-rose-300`}
               >
                 <Trash2 aria-hidden className="h-4 w-4" />
               </button>

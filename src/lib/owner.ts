@@ -35,6 +35,8 @@ export type OwnedReportState = "NONE" | "PENDING" | "PUBLISHED" | "REJECTED";
 export interface OwnedPhoneView extends StoredOwnedPhone {
   reportState: OwnedReportState;
   reportStatus: ReportStatus | null;
+  /** Names of earlier owners (oldest first) from transfers; shown only to the current owner, never their numbers. */
+  previousOwners: string[];
 }
 
 /** Uzbek mobile number as 12 digits (998XXXXXXXXX), or null. Accepts "+998 90 123-45-67" and "901234567". */
@@ -280,10 +282,17 @@ export async function listOwnedPhones(userId: string) {
     async () => {
       const rows = await prisma.ownedPhone.findMany({ where: { userId }, orderBy: { createdAt: "desc" } });
       const ids = rows.map((r) => r.reportRecordId).filter((id): id is string => Boolean(id));
-      const records = await prisma.imeiRecord.findMany({
-        where: { id: { in: ids } },
-        select: { id: true, moderationStatus: true, status: true },
-      });
+      const [records, transfers] = await Promise.all([
+        prisma.imeiRecord.findMany({
+          where: { id: { in: ids } },
+          select: { id: true, moderationStatus: true, status: true },
+        }),
+        prisma.phoneTransfer.findMany({
+          where: { phoneId: { in: rows.map((r) => r.id) } },
+          orderBy: { createdAt: "asc" },
+          select: { phoneId: true, fromName: true },
+        }),
+      ]);
       const byId = new Map(records.map((r) => [r.id, r]));
       return rows.map((r) => {
         const rec = r.reportRecordId ? byId.get(r.reportRecordId) : undefined;
@@ -291,16 +300,23 @@ export async function listOwnedPhones(userId: string) {
           ...toStoredOwnedPhone(r),
           reportState: reportStateOf(rec),
           reportStatus: rec ? (rec.status as ReportStatus) : null,
+          previousOwners: transfers.filter((t) => t.phoneId === r.id).map((t) => t.fromName),
         };
       });
     },
     (db) => {
+      const transfers = [...(db.phoneTransfers ?? [])].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
       const result = (db.ownedPhones ?? [])
         .filter((p) => p.userId === userId)
         .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
         .map((p) => {
           const rec = p.reportRecordId ? db.imeiRecords.find((r) => r.id === p.reportRecordId) : undefined;
-          return { ...p, reportState: reportStateOf(rec), reportStatus: rec ? (rec.status as ReportStatus) : null };
+          return {
+            ...p,
+            reportState: reportStateOf(rec),
+            reportStatus: rec ? (rec.status as ReportStatus) : null,
+            previousOwners: transfers.filter((t) => t.phoneId === p.id).map((t) => t.fromName),
+          };
         });
       return { result };
     }
@@ -323,13 +339,19 @@ export async function addOwnedPhone(input: {
   // Either IMEI of a saved phone counts as a duplicate, whichever slot it was saved in.
   const clashes = (p: Pick<StoredOwnedPhone, "imei" | "imei2">) =>
     [p.imei, p.imei2].some((v) => v && (v === input.imei || v === input.imei2));
-  type AddResult = { error: "LIMIT" | "DUPLICATE" } | { phone: StoredOwnedPhone };
+  // One owner per IMEI: a phone someone else saved moves only through a transfer (src/lib/transfer.ts).
+  type AddResult = { error: "LIMIT" | "DUPLICATE" | "OWNED_BY_OTHER" } | { phone: StoredOwnedPhone };
+  const imeis = [input.imei, ...(input.imei2 ? [input.imei2] : [])];
 
   return withDb<AddResult>(
     async () =>
       prisma.$transaction(async (tx) => {
         const mine = await tx.ownedPhone.findMany({ where: { userId: input.userId }, select: { imei: true, imei2: true } });
         if (mine.some(clashes)) return { error: "DUPLICATE" as const };
+        const other = await tx.ownedPhone.count({
+          where: { userId: { not: input.userId }, OR: [{ imei: { in: imeis } }, { imei2: { in: imeis } }] },
+        });
+        if (other > 0) return { error: "OWNED_BY_OTHER" as const };
         if (mine.length >= MAX_OWNED_PHONES) return { error: "LIMIT" as const };
         const row = await tx.ownedPhone.create({ data: { ...input, brand, model } });
         return { phone: toStoredOwnedPhone(row) };
@@ -337,6 +359,7 @@ export async function addOwnedPhone(input: {
     (db) => {
       const mine = (db.ownedPhones ?? []).filter((p) => p.userId === input.userId);
       if (mine.some(clashes)) return { result: { error: "DUPLICATE" } };
+      if ((db.ownedPhones ?? []).some((p) => p.userId !== input.userId && clashes(p))) return { result: { error: "OWNED_BY_OTHER" } };
       if (mine.length >= MAX_OWNED_PHONES) return { result: { error: "LIMIT" } };
       const phone: StoredOwnedPhone = {
         id: makeId("own"),

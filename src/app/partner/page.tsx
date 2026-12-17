@@ -351,6 +351,29 @@ export default function PartnerDashboardPage() {
         </a>
       </section>
 
+      {/* Used phones the store bought from people: owned and passed on with the same transfer flow as owners (/my-phones). */}
+      <section
+        aria-labelledby="bought-card-title"
+        className="mt-4 flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 sm:mt-6 sm:flex-row sm:items-center sm:justify-between sm:p-5 dark:border-slate-800 dark:bg-slate-900"
+      >
+        <div className="flex items-start gap-3">
+          <span aria-hidden className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300">
+            <Smartphone className="h-5 w-5" />
+          </span>
+          <div>
+            <h2 id="bought-card-title" className="text-base font-semibold text-slate-900 dark:text-white">{t.myPhones.transfer.storeLink}</h2>
+            <p className="mt-0.5 text-sm leading-relaxed text-slate-600 dark:text-slate-400">{t.myPhones.transfer.storeLinkText}</p>
+          </div>
+        </div>
+        <Link
+          href="/my-phones"
+          className="inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-slate-300 px-4 text-sm font-semibold text-slate-800 transition-colors hover:bg-slate-100 dark:border-slate-700 dark:text-slate-100 dark:hover:bg-slate-800"
+        >
+          {t.myPhones.transfer.storeLink}
+          <ArrowRight aria-hidden className="h-4 w-4" />
+        </Link>
+      </section>
+
       <div className="mt-4 grid gap-2 sm:mt-6 sm:grid-cols-2 sm:gap-4">
         {[
           {

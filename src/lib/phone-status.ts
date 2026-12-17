@@ -43,7 +43,8 @@ export async function listPhonesByNumber(phone12: string): Promise<OwnedPhoneVie
       const byId = new Map(records.map((r) => [r.id, r]));
       return rows.map((r) => {
         const rec = r.reportRecordId ? byId.get(r.reportRecordId) : undefined;
-        return { ...toStoredOwnedPhone(r), reportState: reportStateOf(rec), reportStatus: rec ? (rec.status as ReportStatus) : null };
+        // Ownership history is shown on the owner's own list only, never to whoever proves a linked number.
+        return { ...toStoredOwnedPhone(r), reportState: reportStateOf(rec), reportStatus: rec ? (rec.status as ReportStatus) : null, previousOwners: [] };
       });
     },
     (db) => {
@@ -53,7 +54,7 @@ export async function listPhonesByNumber(phone12: string): Promise<OwnedPhoneVie
         .slice(0, MAX_PHONES_PER_NUMBER)
         .map((p) => {
           const rec = p.reportRecordId ? db.imeiRecords.find((r) => r.id === p.reportRecordId) : undefined;
-          return { ...p, reportState: reportStateOf(rec), reportStatus: rec ? (rec.status as ReportStatus) : null };
+          return { ...p, reportState: reportStateOf(rec), reportStatus: rec ? (rec.status as ReportStatus) : null, previousOwners: [] };
         });
       return { result };
     },

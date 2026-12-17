@@ -502,7 +502,22 @@ export interface Dictionary {
     passportHint: string;
     added: string;
     deleted: string;
-    errors: Record<"INVALID_PHONE" | "INVALID_NAME" | "INVALID_PASSWORD" | "PHONE_EXISTS" | "INVALID_LOGIN" | "RATE_LIMITED" | "INVALID_EMAIL" | "EMAIL_EXISTS" | "INVALID_CODE" | "CODE_COOLDOWN" | "CODE_LIMIT" | "SMS_FAILED" | "INVALID_IMEI" | "INVALID_IMEI2" | "INVALID_SERIAL" | "INVALID_HOLDER_NAME" | "INVALID_HOLDER_PHONE" | "INVALID_BACKUP_PHONE" | "INSUFFICIENT_FUNDS" | "DUPLICATE" | "LIMIT" | "INVALID_DESCRIPTION" | "CONSENT_REQUIRED" | "ALREADY_REPORTED" | "REPORT_OPEN" | "WRONG_PASSWORD" | "GENERIC", string>;
+    /** Second-hand sale: the buyer moves a phone another account saved, with the old owner's SMS code. */
+    transfer: {
+      ownedTitle: string;
+      ownedText: string;
+      sendBtn: string;
+      sentTo: string;
+      codeLabel: string;
+      confirmBtn: string;
+      priceNote: string;
+      done: string;
+      reportOpen: string;
+      previousOwners: string;
+      storeLink: string;
+      storeLinkText: string;
+    };
+    errors: Record<"INVALID_PHONE" | "INVALID_NAME" | "INVALID_PASSWORD" | "PHONE_EXISTS" | "INVALID_LOGIN" | "RATE_LIMITED" | "INVALID_EMAIL" | "EMAIL_EXISTS" | "INVALID_CODE" | "CODE_COOLDOWN" | "CODE_LIMIT" | "SMS_FAILED" | "INVALID_IMEI" | "INVALID_IMEI2" | "INVALID_SERIAL" | "INVALID_HOLDER_NAME" | "INVALID_HOLDER_PHONE" | "INVALID_BACKUP_PHONE" | "INSUFFICIENT_FUNDS" | "DUPLICATE" | "OWNED_BY_OTHER" | "NOT_OWNED" | "ALREADY_YOURS" | "OWNER_UNREACHABLE" | "LIMIT" | "INVALID_DESCRIPTION" | "CONSENT_REQUIRED" | "ALREADY_REPORTED" | "REPORT_OPEN" | "WRONG_PASSWORD" | "GENERIC", string>;
   };
   /** Owner reports a stolen/lost phone; admin approves before buyers see it. */
   report: {
@@ -1109,6 +1124,20 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
       passportHint: "Xaridor QR kodni skanerlab, telefon holatini darhol tekshiradi.",
       added: "Telefon saqlandi.",
       deleted: "Telefon o'chirildi.",
+      transfer: {
+        ownedTitle: "Bu telefon boshqa egada ro'yxatda",
+        ownedText: "Telefonni sotib olgan bo'lsangiz, uni o'z nomingizga o'tkazing: eski egasiga SMS-kod boradi, u kodni sizga aytadi.",
+        sendBtn: "Eski egaga kod yuborish",
+        sentTo: "Kod {masked} raqamiga yuborildi. Uni eski egasidan so'rang.",
+        codeLabel: "Eski egadan olingan kod",
+        confirmBtn: "Nomimga o'tkazish",
+        priceNote: "O'tkazish narxi: {price} so'm, hamyondan yechiladi.",
+        done: "Telefon sizning nomingizga o'tkazildi.",
+        reportOpen: "Bu telefon o'g'irlangan yoki yo'qolgan deb e'lon qilingan. Uni o'tkazib bo'lmaydi.",
+        previousOwners: "Oldingi egalar",
+        storeLink: "Sotib olingan telefonlar",
+        storeLinkText: "Odamdan sotib olgan telefonlaringizni do'kon nomiga o'tkazing va keyingi xaridorga xuddi shunday o'tkazing.",
+      },
       errors: {
         INVALID_PHONE: "Telefon raqamni +998 bilan to'liq kiriting.",
         INVALID_NAME: "Ismingizni kiriting.",
@@ -1131,6 +1160,10 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
         INVALID_BACKUP_PHONE: "Ikkinchi SIM raqamini +998 bilan to'liq kiriting.",
         INSUFFICIENT_FUNDS: "Hamyonda mablag' yetarli emas. Profil → Hamyon bo'limidan to'ldiring.",
         DUPLICATE: "Bu telefon allaqachon ro'yxatda.",
+        OWNED_BY_OTHER: "Bu telefon boshqa IMEGO foydalanuvchisida ro'yxatda.",
+        NOT_OWNED: "Bu telefon hech kimda ro'yxatda emas. Uni oddiy qo'shishingiz mumkin.",
+        ALREADY_YOURS: "Bu telefon allaqachon sizning ro'yxatingizda.",
+        OWNER_UNREACHABLE: "Eski egasining raqami topilmadi. Qo'llab-quvvatlash xizmatiga yozing.",
         LIMIT: "Ko'pi bilan 10 ta telefon saqlash mumkin.",
         INVALID_DESCRIPTION: "Tavsif 20 dan 1000 belgigacha bo'lsin.",
         CONSENT_REQUIRED: "Tasdiqlash belgisini qo'ying.",
@@ -1753,6 +1786,20 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
       passportHint: "Покупатель сканирует QR-код и сразу проверяет статус телефона.",
       added: "Телефон сохранён.",
       deleted: "Телефон удалён.",
+      transfer: {
+        ownedTitle: "Этот телефон зарегистрирован у другого владельца",
+        ownedText: "Если вы купили телефон, переоформите его на себя: прежнему владельцу придёт SMS-код, он сообщит его вам.",
+        sendBtn: "Отправить код прежнему владельцу",
+        sentTo: "Код отправлен на номер {masked}. Попросите его у прежнего владельца.",
+        codeLabel: "Код от прежнего владельца",
+        confirmBtn: "Переоформить на меня",
+        priceNote: "Стоимость переоформления: {price} сум, спишется с кошелька.",
+        done: "Телефон переоформлен на вас.",
+        reportOpen: "Этот телефон объявлен украденным или потерянным. Переоформить его нельзя.",
+        previousOwners: "Прежние владельцы",
+        storeLink: "Купленные телефоны",
+        storeLinkText: "Оформляйте телефоны, купленные у людей, на магазин и так же переоформляйте их на следующего покупателя.",
+      },
       errors: {
         INVALID_PHONE: "Введите номер полностью, с +998.",
         INVALID_NAME: "Введите имя.",
@@ -1775,6 +1822,10 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
         INVALID_BACKUP_PHONE: "Введите полный номер второй SIM с +998.",
         INSUFFICIENT_FUNDS: "Недостаточно средств в кошельке. Пополните его: Профиль → Кошелёк.",
         DUPLICATE: "Этот телефон уже в списке.",
+        OWNED_BY_OTHER: "Этот телефон зарегистрирован у другого пользователя IMEGO.",
+        NOT_OWNED: "Этот телефон ни у кого не зарегистрирован. Его можно просто добавить.",
+        ALREADY_YOURS: "Этот телефон уже в вашем списке.",
+        OWNER_UNREACHABLE: "Номер прежнего владельца не найден. Напишите в поддержку.",
         LIMIT: "Можно сохранить не более 10 телефонов.",
         INVALID_DESCRIPTION: "Описание — от 20 до 1000 символов.",
         CONSENT_REQUIRED: "Поставьте отметку подтверждения.",
@@ -2397,6 +2448,20 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
       passportHint: "A buyer scans the QR code to check this phone's status instantly.",
       added: "Phone saved.",
       deleted: "Phone removed.",
+      transfer: {
+        ownedTitle: "This phone is registered to another owner",
+        ownedText: "If you bought it, transfer it to your name: the previous owner gets an SMS code and tells it to you.",
+        sendBtn: "Send code to the previous owner",
+        sentTo: "Code sent to {masked}. Ask the previous owner for it.",
+        codeLabel: "Code from the previous owner",
+        confirmBtn: "Transfer to me",
+        priceNote: "Transfer fee: {price} UZS, paid from your wallet.",
+        done: "The phone is now in your name.",
+        reportOpen: "This phone is reported stolen or lost. It cannot be transferred.",
+        previousOwners: "Previous owners",
+        storeLink: "Bought phones",
+        storeLinkText: "Put phones you bought from people in the store's name, and pass them on to the next buyer the same way.",
+      },
       errors: {
         INVALID_PHONE: "Enter the full number with +998.",
         INVALID_NAME: "Enter your name.",
@@ -2419,6 +2484,10 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
         INVALID_BACKUP_PHONE: "Enter the full second SIM number with +998.",
         INSUFFICIENT_FUNDS: "Not enough money in the wallet. Top it up in Profile → Wallet.",
         DUPLICATE: "This phone is already in your list.",
+        OWNED_BY_OTHER: "This phone is registered to another IMEGO user.",
+        NOT_OWNED: "No one has registered this phone. You can simply add it.",
+        ALREADY_YOURS: "This phone is already in your list.",
+        OWNER_UNREACHABLE: "The previous owner's number was not found. Contact support.",
         LIMIT: "You can save up to 10 phones.",
         INVALID_DESCRIPTION: "Description must be 20–1000 characters.",
         CONSENT_REQUIRED: "Tick the confirmation box.",

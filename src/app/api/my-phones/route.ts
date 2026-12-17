@@ -65,7 +65,7 @@ export async function POST(request: NextRequest) {
   }
   if ("error" in data) {
     await refund();
-    return NextResponse.json({ error: data.error }, { status: data.error === "DUPLICATE" ? 409 : 400 });
+    return NextResponse.json({ error: data.error }, { status: data.error === "LIMIT" ? 400 : 409 });
   }
   return NextResponse.json({ phone: data.phone }, { status: 201 });
 }

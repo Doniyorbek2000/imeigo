@@ -67,7 +67,9 @@ model User {
 model PhoneOtp {
   id         String    @id @default(cuid())
   phone      String // 998XXXXXXXXX
-  purpose    String // REGISTER | RESET
+  purpose    String // REGISTER | RESET | LOST | STORE_REGISTER | TRANSFER
+  // TRANSFER: "<ownedPhoneId>:<buyerUserId>", so the old owner's code moves only the phone and to the buyer it was asked for.
+  context    String?
   codeHash   String
   attempts   Int       @default(0)
   expiresAt  DateTime
@@ -96,6 +98,23 @@ model OwnedPhone {
   createdAt      DateTime @default(now())
 
   @@index([userId])
+  @@index([imei])
+}
+
+// A saved phone moved to a new owner with the old owner's SMS code (second-hand sale). The OwnedPhone row itself
+// moves; these rows are its ownership history. Only the old owner's name is kept: the current owner sees who owned
+// it before, never their number.
+model PhoneTransfer {
+  id         String   @id @default(cuid())
+  phoneId    String // OwnedPhone.id
+  imei       String
+  fromUserId String
+  fromName   String
+  toUserId   String
+  price      Int      @default(0) // so'm charged to the buyer
+  createdAt  DateTime @default(now())
+
+  @@index([phoneId])
   @@index([imei])
 }
 

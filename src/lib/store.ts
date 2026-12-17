@@ -6,6 +6,7 @@ import type { StoredWalletTxn } from "./wallet";
 import type { StoredWalletPaymeTx } from "./wallet-payme";
 import type { StoredWalletClickTx } from "./wallet-click";
 import type { StoredAppRelease } from "./app-release";
+import type { StoredPhoneTransfer } from "./transfer";
 import crypto from "crypto";
 import { tashkentDayStart } from "./tashkent-time";
 import fs from "fs";
@@ -119,6 +120,7 @@ export interface DemoDbShape {
   walletPaymeTxs?: StoredWalletPaymeTx[];
   walletClickTxs?: StoredWalletClickTx[];
   appReleases?: StoredAppRelease[];
+  phoneTransfers?: StoredPhoneTransfer[];
 }
 
 /** True when the record covers this IMEI in either SIM slot. */
