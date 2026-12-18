@@ -130,7 +130,7 @@ export function AdminPromoCodes() {
               <li key={c.code} className={`${ADMIN_ITEM} flex flex-wrap items-center gap-x-3 gap-y-2`}>
                 <span className="font-mono text-base font-bold text-slate-900 dark:text-slate-100">{c.code}</span>
                 <AdminChip tone={live ? "emerald" : "slate"}>{!c.active ? "o'chirilgan" : expired ? "muddati o'tgan" : usedUp ? "tugagan" : "faol"}</AdminChip>
-                <span className="min-w-0 flex-1 text-sm text-slate-700 dark:text-slate-300">
+                <span className="order-last basis-full text-sm text-slate-700 sm:order-none sm:basis-0 sm:min-w-0 sm:flex-1 dark:text-slate-300">
                   {describe(c)} · {AUDIENCE[c.audience]} · {c.usedCount}
                   {c.maxUses !== null ? `/${c.maxUses}` : ""} marta
                   {c.expiresAt ? ` · ${new Date(c.expiresAt).toLocaleDateString("ru-RU")} gacha` : ""}
@@ -139,7 +139,7 @@ export function AdminPromoCodes() {
                   type="button"
                   disabled={busy}
                   onClick={() => void send("PATCH", { code: c.code, active: !c.active }, c.active ? `${c.code} o'chirildi` : `${c.code} yoqildi`)}
-                  className={BTN_NEUTRAL_SOFT}
+                  className={`${BTN_NEUTRAL_SOFT} ml-auto sm:ml-0`}
                 >
                   {c.active ? "O'chirish" : "Yoqish"}
                 </button>
