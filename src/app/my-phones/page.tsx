@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { CheckCircle2, ChevronRight, Download, Handshake, Loader2, LogOut, Smartphone, Users } from "lucide-react";
+import { CheckCircle2, ChevronRight, Download, Handshake, Loader2, Smartphone, Users } from "lucide-react";
 import { useApp } from "@/components/AppProvider";
 import { BRAND_MARK_DATA_URI } from "@/lib/brand-mark";
 import { isStandalone } from "@/components/install/useInstallPrompt";
@@ -65,12 +65,6 @@ export default function MyPhonesPage() {
     void loadSession();
   }, [loadSession]);
 
-  const logout = async () => {
-    await fetch("/api/auth/logout", { method: "POST" }).catch(() => undefined);
-    setSession(null);
-    setPhones(null);
-    setNotice(null);
-  };
 
   const refresh = async (message: string) => {
     setNotice(message);
@@ -122,32 +116,21 @@ export default function MyPhonesPage() {
         </div>
       ) : (
         <div className="flex flex-col gap-4 sm:gap-6">
-          {/* Kit screen 6 header bar: title + caption, action on the right; edge-to-edge in the app shell. */}
-          <header className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200 pb-4 standalone:-mx-4 standalone:-mt-5 standalone:bg-white standalone:px-4 standalone:pt-5 standalone:sm:-mx-6 standalone:sm:px-6 dark:border-slate-800 dark:standalone:bg-slate-900">
-            <div className="min-w-0 flex-1">
-              <h1 className="text-xl font-bold leading-[26px] tracking-[-0.15px] text-slate-900 sm:text-2xl dark:text-slate-100">{m.title}</h1>
-              <p className="mt-1 text-xs leading-4 text-slate-600 sm:text-sm sm:leading-5 dark:text-slate-400">{m.intro}</p>
-              <button
-                type="button"
-                aria-expanded={showHandover}
-                aria-controls="handover-panel"
-                onClick={() => {
-                  setShowHandover((v) => !v);
-                  requestAnimationFrame(() => document.getElementById("handover-panel")?.scrollIntoView({ behavior: "smooth", block: "start" }));
-                }}
-                className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white transition hover:bg-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
-              >
-                <Handshake aria-hidden className="h-4 w-4" />
-                {m.handover.title}
-              </button>
-            </div>
+          {/* The app bar already shows the title; sign-out lives on the profile screen (user's request, 2026-12-18). */}
+          <header>
+            <h1 className="sr-only">{m.title}</h1>
             <button
               type="button"
-              onClick={() => void logout()}
-              className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl bg-slate-100 px-4 text-sm font-semibold text-slate-900 transition hover:bg-slate-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700"
+              aria-expanded={showHandover}
+              aria-controls="handover-panel"
+              onClick={() => {
+                setShowHandover((v) => !v);
+                requestAnimationFrame(() => document.getElementById("handover-panel")?.scrollIntoView({ behavior: "smooth", block: "start" }));
+              }}
+              className="flex min-h-14 w-full items-center justify-center gap-3 rounded-2xl bg-blue-600 px-5 text-base font-bold text-white shadow-sm transition hover:bg-blue-700 active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
             >
-              <LogOut aria-hidden className="h-4 w-4" />
-              {m.logout}
+              <Handshake aria-hidden className="h-6 w-6" />
+              {m.handover.title}
             </button>
           </header>
           {noticeBanner}

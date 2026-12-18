@@ -16,18 +16,31 @@ export async function POST(request: NextRequest) {
     const storePhone12 = typeof body?.storePhone === "string" ? normalizeUzPhone(body.storePhone) : null;
     const rawEmail = typeof body?.email === "string" ? body.email : "";
     const ownerKey = rawEmail ? await ownerKeyByEmail(rawEmail.trim().toLowerCase()) : null;
-    const email =
-      ownerKey ?? (rawEmail || (storePhone12 ? storeLoginKey(storePhone12) : phone12 ? ownerLoginKey(phone12) : ""));
+    // One number can hold an owner ("tel:") and a store ("shop:") account, and people use whichever form is open:
+    // a number typed on either form tries both, the form's own kind first.
+    const keys = ownerKey
+      ? [ownerKey]
+      : rawEmail
+        ? [rawEmail]
+        : storePhone12
+          ? [storeLoginKey(storePhone12), ownerLoginKey(storePhone12)]
+          : phone12
+            ? [ownerLoginKey(phone12), storeLoginKey(phone12)]
+            : [];
     const password = typeof body?.password === "string" ? body.password : "";
 
-    if (!email || !password) {
+    if (keys.length === 0 || !password) {
       return NextResponse.json(
         { error: "Email and password are required." },
         { status: 400 }
       );
     }
 
-    const { data: auth } = await authenticateUser(email, password);
+    let auth = null;
+    for (const key of keys) {
+      auth = (await authenticateUser(key, password)).data;
+      if (auth) break;
+    }
     if (!auth) {
       return NextResponse.json(
         { error: "Invalid email or password." },

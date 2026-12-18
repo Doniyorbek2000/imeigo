@@ -95,6 +95,10 @@ test("a store signs up by phone with an SMS code (no email, no STIR) and signs i
   const login = await loginPost(post("/api/auth/login", { storePhone: `+${phone12}`, password: "secret123" }));
   assert.equal(login.status, 200);
   assert.ok((await login.json()).partnerStore);
+  // The "Mening telefonlarim" form sends { phone }: a store signing in there must get in too.
+  const viaOwnerForm = await loginPost(post("/api/auth/login", { phone: phone12.slice(3), password: "secret123" }));
+  assert.equal(viaOwnerForm.status, 200);
+  assert.ok((await viaOwnerForm.json()).partnerStore);
 
   const again = await otpPost(post("/api/auth/otp", { phone: `+${phone12}`, purpose: "STORE_REGISTER" }));
   assert.equal(again.status, 409, "a registered store number gets no new sign-up code");
