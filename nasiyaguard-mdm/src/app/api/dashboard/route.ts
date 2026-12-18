@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getMdmSession } from "@/lib/auth";
 import { getStoreById, getStoreDevices, enrollDevice } from "@/lib/store";
 import { normalizeImei } from "@/lib/imei";
+import { normalizeUzPhone } from "@/lib/new-store";
 
 export async function GET(req: NextRequest) {
   const session = await getMdmSession(req);
@@ -60,11 +61,13 @@ export async function POST(req: NextRequest) {
       serialNumber: str(body.serialNumber),
       model: str(body.model),
       customerName: str(body.customerName),
-      customerPhone: str(body.customerPhone),
+      // One format, so the buyer finds this debt in the IMEI app by the number they sign in with.
+      customerPhone: normalizeUzPhone(str(body.customerPhone)) ?? "",
     };
     const missing = Object.entries(fields).find(([, v]) => !v);
     if (missing) {
-      return NextResponse.json({ error: `${missing[0]} maydoni talab qilinadi` }, { status: 400 });
+      const what = missing[0] === "customerPhone" ? "Mijoz telefoni noto'g'ri (+998 XX XXX XX XX)" : `${missing[0]} maydoni talab qilinadi`;
+      return NextResponse.json({ error: what }, { status: 400 });
     }
 
     const totalDebt = Number(body.totalDebt);

@@ -59,10 +59,30 @@ type Actions = {
   stats: { req: Record<string, never>; res: { store?: MdmStoreStats; admin?: MdmAdminStats } };
   verify: { req: { storeId: string }; res: { ok: boolean; name?: string } };
   "web-verify": { req: { verified: boolean }; res: { ok: boolean } };
+  buyer: { req: Record<string, never>; res: { installments: BuyerInstallment[] } };
 };
 
-/** A linked Telegram chat, or a web store account whose MDM login was made through /api/auth/sso. */
-export type MdmActor = string | { webUserId: string };
+/** One phone a buyer is paying off (NasiyaGuard src/lib/buyer.ts). */
+export interface BuyerInstallment {
+  id: string;
+  model: string;
+  imei: string;
+  storeName: string;
+  storePhone: string;
+  status: "ACTIVE" | "WARNING" | "LOCKED" | "PAID_OFF";
+  totalDebt: number;
+  paidAmount: number;
+  remaining: number;
+  next: { dueDate: string; amount: number; overdue: boolean } | null;
+  schedule: { dueDate: string; amount: number; status: string }[];
+  pay: { payme: string | null; click: string | null };
+}
+
+/**
+ * A linked Telegram chat, a web store account whose MDM login was made through /api/auth/sso, or a
+ * signed-in buyer by their SMS-checked number ("+998…"), who may only read their own installments.
+ */
+export type MdmActor = string | { webUserId: string } | { buyerPhone: string };
 
 export const MDM_LINK_PREFIX = "m_";
 const TIMEOUT_MS = 8000;

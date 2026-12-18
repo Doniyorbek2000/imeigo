@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback, useRef } from "react";
-import { Calendar, ClipboardList, Clock, KeyRound, Loader2, Lock, Plus, QrCode, RefreshCw, Smartphone } from "lucide-react";
+import { Calendar, ClipboardList, Clock, CreditCard, KeyRound, Loader2, Lock, Plus, QrCode, RefreshCw, Smartphone } from "lucide-react";
 import { BASE_PATH } from "@/lib/base-path";
 import { StoreAuthCard } from "@/components/StoreAuthCard";
 import {
@@ -13,6 +13,7 @@ import { DevicesTable } from "@/components/dashboard/DevicesTable";
 import { ScheduleTable } from "@/components/dashboard/ScheduleTable";
 import { DeviceDetailModal } from "@/components/dashboard/DeviceDetailModal";
 import { RecentCommands } from "@/components/dashboard/RecentCommands";
+import { GatewaySettings } from "@/components/dashboard/GatewaySettings";
 import {
   formatMoney, type CommandLog, type DashboardData, type Device, type DeviceCommand, type PaymentSchedule,
 } from "@/components/dashboard/model";
@@ -303,6 +304,7 @@ export default function DashboardPage() {
     { href: "#devices", label: "Qurilmalar", icon: Smartphone },
     { href: "#schedule", label: "To'lov jadvali", icon: Calendar },
     ...(commands.length > 0 ? [{ href: "#commands", label: "So'nggi buyruqlar", icon: ClipboardList }] : []),
+    { href: "#payments", label: "Onlayn to'lov", icon: CreditCard },
   ];
 
   return (
@@ -504,6 +506,10 @@ export default function DashboardPage() {
           <RecentCommands commands={commands} devices={devices} />
         </PanelSection>
       )}
+
+      <PanelSection id="payments" title="Onlayn to'lov (Payme / Click)" icon={CreditCard}>
+        <GatewaySettings />
+      </PanelSection>
     </PanelShell>
   );
 }

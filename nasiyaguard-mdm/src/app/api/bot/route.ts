@@ -11,6 +11,7 @@ import {
   unlinkMdmChat,
   type BotIdentity,
 } from "@/lib/bot-bridge";
+import { buyerInstallments } from "@/lib/buyer";
 import { pushCommand } from "@/lib/push";
 import { findDeviceById, issueCommand, updateStore, type MdmCommandType } from "@/lib/store";
 
@@ -41,6 +42,17 @@ export async function POST(req: NextRequest) {
   // One store account: the web app may instead name the store by its web User.id (linked through /api/auth/sso).
   const webUserId = typeof body?.webUserId === "string" && ID_RE.test(body.webUserId) ? body.webUserId : null;
   if (!chatId && webUserId) return handleWebUser(action, webUserId, body ?? {});
+  // A buyer signed in to the web app: it vouches for the number (SMS-checked) and sees only that number's debts.
+  if (action === "buyer") {
+    const phone = typeof body?.buyerPhone === "string" && /^\+998\d{9}$/.test(body.buyerPhone) ? body.buyerPhone : null;
+    if (!phone) return bad("buyerPhone");
+    try {
+      return NextResponse.json({ installments: await buyerInstallments(phone) });
+    } catch (err) {
+      console.error("[api/bot] buyer", err);
+      return bad("Server xatosi", 500);
+    }
+  }
   if (!chatId) return bad("chatId");
 
   try {

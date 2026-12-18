@@ -108,6 +108,8 @@ export interface LocalDemoDb {
   paymentSchedules: StoredPaymentSchedule[];
   commandLogs: StoredCommandLog[];
   gatewayTransactions?: StoredGatewayTx[];
+  /** Per-store Payme/Click keys, kept apart from `stores` so they never travel with a store object. */
+  storeGateways?: Record<string, import("./store-gateway").StoreGateway>;
 }
 
 // ─── PostgreSQL reachability probe ───────────────────────────────────────────
@@ -929,12 +931,18 @@ export async function saveGatewayTx(tx: StoredGatewayTx): Promise<StoredGatewayT
 export async function listGatewayTxs(
   provider: string,
   from: number,
-  to: number
+  to: number,
+  /** Set for a store's own merchant: its statement must not list other stores' payments. */
+  storeId?: string
 ): Promise<Array<StoredGatewayTx & { imei: string | null }>> {
   return withDb(
     async () => {
       const rows = await prisma.gatewayTransaction.findMany({
-        where: { provider, createTime: { gte: new Date(from), lte: new Date(to) } },
+        where: {
+          provider,
+          createTime: { gte: new Date(from), lte: new Date(to) },
+          ...(storeId ? { deviceId: { in: (await prisma.device.findMany({ where: { storeId }, select: { id: true } })).map((d) => d.id) } } : {}),
+        },
         orderBy: { createTime: "asc" },
         take: 1000,
       });
@@ -948,7 +956,9 @@ export async function listGatewayTxs(
     (db) =>
       (db.gatewayTransactions ?? [])
         .filter((t) => t.provider === provider && Date.parse(t.createTime) >= from && Date.parse(t.createTime) <= to)
-        .map((t) => ({ ...t, imei: db.devices.find((d) => d.id === t.deviceId)?.imei ?? null }))
+        .map((t) => ({ ...t, device: db.devices.find((d) => d.id === t.deviceId) }))
+        .filter((t) => !storeId || t.device?.storeId === storeId)
+        .map(({ device, ...t }) => ({ ...t, imei: device?.imei ?? null }))
   );
 }
 
@@ -1116,7 +1126,7 @@ function toStoredStore(s: {
   };
 }
 
-function toStoredDevice(d: {
+export function toStoredDevice(d: {
   id: string;
   imei: string;
   serialNumber: string;
@@ -1164,7 +1174,7 @@ function toStoredDevice(d: {
   };
 }
 
-function toStoredSchedule(s: {
+export function toStoredSchedule(s: {
   id: string;
   deviceId: string;
   dueDate: Date;

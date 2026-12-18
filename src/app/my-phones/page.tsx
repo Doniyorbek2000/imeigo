@@ -9,6 +9,7 @@ import { isStandalone } from "@/components/install/useInstallPrompt";
 import { AccountCard } from "@/components/owner/AccountCard";
 import { AddPhoneForm } from "@/components/owner/AddPhoneForm";
 import { HandoverPanel } from "@/components/owner/HandoverPanel";
+import { InstallmentsPanel } from "@/components/owner/InstallmentsPanel";
 import { OwnerAuth } from "@/components/owner/OwnerAuth";
 import { PhoneCard } from "@/components/owner/PhoneCard";
 import type { OwnedPhoneView } from "@/lib/owner";
@@ -144,6 +145,7 @@ export default function MyPhonesPage() {
               {m.errors.GENERIC}
             </p>
           )}
+          <InstallmentsPanel />
           <AddPhoneForm key={forOther ? "other" : "own"} forOther={forOther} onAdded={() => refresh(m.added)} />
           <button
             type="button"
