@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { CheckCircle2, Clock, Phone, Search, ShieldAlert, ShieldCheck, Smartphone, Trash2, XCircle } from "lucide-react";
+import { CheckCircle2, ChevronDown, Clock, Phone, Search, ShieldAlert, ShieldCheck, Smartphone, Trash2, XCircle } from "lucide-react";
 import { useApp } from "@/components/AppProvider";
 import { AuthError } from "@/components/auth/AuthFields";
 import { REPORT_LIMITS, type ReportStatus } from "@/lib/community-report";
@@ -80,6 +80,8 @@ export function PhoneCard({ phone, onChanged }: Props) {
   const StateIcon = state.icon;
   const reportKind = phone.reportStatus === "LOST" ? m.lost : m.stolen;
   const model = [phone.brand, phone.model].filter(Boolean).join(" ");
+  // Short card (user's request, 2026-12-18): a name and the status; numbers and people sit under "Batafsil".
+  const title = phone.label || phone.holderName || model || "IMEI";
 
   return (
     <li className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 dark:border-slate-800 dark:bg-slate-900">
@@ -88,15 +90,9 @@ export function PhoneCard({ phone, onChanged }: Props) {
           <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${state.tile}`}>
             <Smartphone aria-hidden className="h-5 w-5" />
           </div>
-          <div className="min-w-0">
-            <h3 className="truncate font-sans text-base font-semibold leading-[22px] text-slate-900 dark:text-slate-100">
-              {phone.label || model || "IMEI"}
-            </h3>
-            <p className="font-mono text-[13px] font-medium leading-[18px] tracking-[0.25px] tabular-nums text-slate-600 dark:text-slate-400">
-              <span className="sr-only">IMEI1 </span>
-              {phone.imei}
-            </p>
-          </div>
+          <h3 className="min-w-0 truncate font-sans text-base font-semibold leading-[22px] text-slate-900 dark:text-slate-100">
+            {title}
+          </h3>
         </div>
         <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold tracking-[0.2px] ${state.cls}`}>
           <StateIcon aria-hidden className="h-3.5 w-3.5" />
@@ -104,42 +100,6 @@ export function PhoneCard({ phone, onChanged }: Props) {
           {isOpen && ` · ${reportKind}`}
         </span>
       </div>
-
-      {((phone.label && model) || phone.imei2 || phone.serialNumber || phone.holderName) && (
-        <div className="flex flex-col gap-0.5 text-xs leading-4 text-slate-600 dark:text-slate-400">
-          {phone.holderName && (
-            <p className="font-semibold text-slate-800 dark:text-slate-200">
-              {m.holderTag.replace("{name}", phone.holderName)}
-              {phone.holderPhone && ` · ${phone.holderPhone}`}
-            </p>
-          )}
-          {phone.label && model && <p>{model}</p>}
-          {(phone.imei2 || phone.serialNumber) && (
-            <dl className="flex flex-wrap gap-x-3 gap-y-0.5">
-              {phone.imei2 && (
-                <div>
-                  <dt className="inline">IMEI2 </dt>
-                  <dd className="inline font-mono tabular-nums text-slate-700 dark:text-slate-300">{phone.imei2}</dd>
-                </div>
-              )}
-              {phone.serialNumber && (
-                <div>
-                  <dt className="inline">S/N </dt>
-                  <dd className="inline font-mono text-slate-700 dark:text-slate-300">{phone.serialNumber}</dd>
-                </div>
-              )}
-            </dl>
-          )}
-        </div>
-      )}
-
-      {/* Only the current owner sees this, and only names: an earlier owner's number is never kept. */}
-      {phone.previousOwners?.length > 0 && (
-        <p className="text-xs leading-4 text-slate-600 dark:text-slate-400">
-          <span className="font-semibold text-slate-700 dark:text-slate-300">{m.transfer.previousOwners}:</span>{" "}
-          {phone.previousOwners.join(", ")}
-        </p>
-      )}
 
       {isReporting ? (
         <ReportForm
@@ -199,12 +159,58 @@ export function PhoneCard({ phone, onChanged }: Props) {
               </button>
             )}
           </div>
-          <BackupSim phone={phone} onSaved={() => onChanged(m.backupSaved)} />
-          <PassportQr imei={phone.imei} title={m.passportTitle} hint={m.passportHint} />
           <AuthError message={error?.message ?? null} nonce={error?.nonce ?? 0} />
+          {/* A missing second SIM blocks lost-phone codes, so its input stays in sight until it is filled. */}
+          {!phone.backupPhone && <BackupSim phone={phone} onSaved={() => onChanged(m.backupSaved)} />}
+          <PassportQr imei={phone.imei} title={m.passportTitle} hint={m.passportHint} />
+          <details className="group text-xs leading-5 text-slate-600 dark:text-slate-400">
+            <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-1 font-semibold text-slate-700 dark:text-slate-300 [&::-webkit-details-marker]:hidden">
+              <ChevronDown aria-hidden className="h-4 w-4 transition-transform group-open:rotate-180" />
+              {m.details}
+            </summary>
+            <PhoneDetails phone={phone} model={model} />
+            {phone.backupPhone && <BackupSim phone={phone} onSaved={() => onChanged(m.backupSaved)} />}
+          </details>
         </>
       )}
     </li>
+  );
+}
+
+/** Everything the short card hides: model, numbers, the person it was registered for, earlier owners. */
+function PhoneDetails({ phone, model }: { phone: OwnedPhoneView; model: string }) {
+  const { t } = useApp();
+  const m = t.myPhones;
+  const rows: [string, string][] = [
+    ["IMEI", phone.imei],
+    ...(phone.imei2 ? [["IMEI2", phone.imei2] as [string, string]] : []),
+    ...(phone.serialNumber ? [["S/N", phone.serialNumber] as [string, string]] : []),
+  ];
+  return (
+    <div className="flex flex-col gap-1 pb-1">
+      {model && model !== phone.label && <p className="text-slate-800 dark:text-slate-200">{model}</p>}
+      {phone.holderName && (
+        <p className="font-semibold text-slate-800 dark:text-slate-200">
+          {m.holderTag.replace("{name}", phone.holderName)}
+          {phone.holderPhone && ` · ${phone.holderPhone}`}
+        </p>
+      )}
+      <dl className="flex flex-col gap-0.5">
+        {rows.map(([label, value]) => (
+          <div key={label}>
+            <dt className="inline">{label}: </dt>
+            <dd className="inline font-mono tabular-nums text-slate-700 dark:text-slate-300">{value}</dd>
+          </div>
+        ))}
+      </dl>
+      {/* Only the current owner sees this, and only names: an earlier owner's number is never kept. */}
+      {phone.previousOwners?.length > 0 && (
+        <p>
+          <span className="font-semibold text-slate-700 dark:text-slate-300">{m.transfer.previousOwners}:</span>{" "}
+          {phone.previousOwners.join(", ")}
+        </p>
+      )}
+    </div>
   );
 }
 

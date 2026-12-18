@@ -461,6 +461,7 @@ export interface Dictionary {
     backupTag: string;
     backupAdd: string;
     backupEdit: string;
+    details: string;
     backupSave: string;
     backupCancel: string;
     backupSaved: string;
@@ -1124,6 +1125,7 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
       backupTag: "2-SIM: {phone}",
       backupAdd: "2-SIM raqamini qo'shish",
       backupEdit: "O'zgartirish",
+      details: "Batafsil",
       backupSave: "Saqlash",
       backupCancel: "Bekor qilish",
       backupSaved: "2-SIM raqami saqlandi.",
@@ -1835,6 +1837,7 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
       backupTag: "2-я SIM: {phone}",
       backupAdd: "Добавить номер второй SIM",
       backupEdit: "Изменить",
+      details: "Подробнее",
       backupSave: "Сохранить",
       backupCancel: "Отмена",
       backupSaved: "Номер второй SIM сохранён.",
@@ -2546,6 +2549,7 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
       backupTag: "SIM 2: {phone}",
       backupAdd: "Add second SIM number",
       backupEdit: "Change",
+      details: "Details",
       backupSave: "Save",
       backupCancel: "Cancel",
       backupSaved: "Second SIM number saved.",
