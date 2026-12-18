@@ -2,14 +2,14 @@
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { ArrowDownLeft, ArrowUpRight, CheckCircle2, Clock, ExternalLink, Loader2, Lock, LogIn, Wallet } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, CheckCircle2, Clock, ExternalLink, Gift, Loader2, Lock, LogIn, Ticket, Wallet } from "lucide-react";
 import { useApp } from "../AppProvider";
 import { ApplePayLogo, ClickLogo, PaymeLogo, TelegramMark } from "./PaymentLogos";
 import type { StoredWalletTxn, WalletView } from "@/lib/wallet";
 import type { TopupProvider, TopupProviders } from "@/lib/wallet-checkout";
 import { AppScreenHeader } from "./AppScreenHeader";
 
-type Data = WalletView & { providers: TopupProviders };
+type Data = WalletView & { providers: TopupProviders; promo?: { percent: number; codePercent: number } };
 type ReturnState = "checking" | "received" | "notYet" | null;
 
 const som = (n: number) => n.toLocaleString("ru-RU").replace(/,/g, " ");
@@ -145,7 +145,16 @@ export function WalletScreen() {
             <p className="mt-1 text-3xl font-extrabold tabular-nums">{som(data.balance)} so'm</p>
             <p className="mt-2 text-sm text-blue-100">{data.price > 0 ? w.priceLine.replace("{price}", som(data.price)) : w.freeLine}</p>
             {data.price > 0 && <p className="mt-0.5 text-sm text-blue-100">{w.recordsLeft.replace("{n}", String(Math.floor(data.balance / data.price)))}</p>}
+            {!!data.promo?.percent && (
+              <p className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-amber-300 px-3 py-1 text-sm font-bold text-amber-950">
+                <Gift aria-hidden className="h-4 w-4" />
+                {w.promo.banner.replace("{p}", String(data.promo.percent))}
+              </p>
+            )}
+            {!!data.promo?.codePercent && <p className="mt-2 text-sm font-semibold text-amber-200">{w.promo.codePending.replace("{p}", String(data.promo.codePercent))}</p>}
           </section>
+
+          <PromoCodeForm labels={w.promo} onApplied={() => void load()} />
 
             <section className="space-y-3 rounded-3xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
               <h2 className="text-base font-bold text-slate-900 dark:text-white">{w.topupTitle}</h2>
@@ -252,6 +261,72 @@ function ProviderOption({
       </span>
       {applePay && <ApplePayLogo />}
     </label>
+  );
+}
+
+type PromoLabels = ReturnType<typeof useApp>["t"]["app"]["wallet"]["promo"];
+type CodeError = keyof PromoLabels["codeErrors"];
+
+/** The account types a promo code once: so'm land at once, or a percent waits for the next top-up. */
+function PromoCodeForm({ labels, onApplied }: { labels: PromoLabels; onApplied: () => void }) {
+  const [code, setCode] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
+
+  const apply = async (e: FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setResult(null);
+    try {
+      const res = await fetch("/api/wallet/promo-code", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code }) });
+      const body = (await res.json().catch(() => ({}))) as { ok?: boolean; kind?: string; value?: number; error?: string };
+      if (!res.ok || !body.ok) {
+        const key = (body.error && body.error in labels.codeErrors ? body.error : "GENERIC") as CodeError;
+        throw new Error(labels.codeErrors[key]);
+      }
+      const text = (body.kind === "AMOUNT" ? labels.codeAmount : labels.codePercent).replace("{v}", som(body.value ?? 0));
+      setResult({ ok: true, text });
+      setCode("");
+      onApplied();
+    } catch (err) {
+      setResult({ ok: false, text: err instanceof Error ? err.message : labels.codeErrors.GENERIC });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <form onSubmit={apply} className="space-y-2 rounded-3xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+      <label htmlFor="promo-code" className="flex items-center gap-2 text-base font-bold text-slate-900 dark:text-white">
+        <Ticket aria-hidden className="h-4 w-4 text-amber-600" />
+        {labels.codeTitle}
+      </label>
+      <div className="flex gap-2">
+        <input
+          id="promo-code"
+          value={code}
+          onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, "").slice(0, 32))}
+          placeholder={labels.codePlaceholder}
+          autoComplete="off"
+          autoCapitalize="characters"
+          spellCheck={false}
+          className="min-h-11 min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-3 font-mono text-base uppercase text-slate-900 placeholder:font-sans placeholder:normal-case focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/30 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+        />
+        <button
+          type="submit"
+          disabled={busy || code.length < 3}
+          className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl bg-amber-500 px-4 text-sm font-bold text-amber-950 active:scale-95 disabled:opacity-50"
+        >
+          {busy && <Loader2 aria-hidden className="h-4 w-4 animate-spin" />}
+          {labels.codeBtn}
+        </button>
+      </div>
+      {result && (
+        <p role={result.ok ? "status" : "alert"} className={`text-sm font-semibold ${result.ok ? "text-emerald-700 dark:text-emerald-300" : "text-rose-700 dark:text-rose-300"}`}>
+          {result.text}
+        </p>
+      )}
+    </form>
   );
 }
 

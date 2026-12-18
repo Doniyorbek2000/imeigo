@@ -8,6 +8,7 @@ import type { StoredWalletClickTx } from "./wallet-click";
 import type { StoredAppRelease } from "./app-release";
 import type { StoredPhoneTransfer } from "./transfer";
 import type { StoredLostTicket } from "./lost-ticket";
+import type { StoredPromoCode, StoredPromoRedemption } from "./promo-code";
 import crypto from "crypto";
 import { tashkentDayStart } from "./tashkent-time";
 import fs from "fs";
@@ -123,6 +124,9 @@ export interface DemoDbShape {
   appReleases?: StoredAppRelease[];
   phoneTransfers?: StoredPhoneTransfer[];
   lostTickets?: StoredLostTicket[];
+  promos?: Partial<Record<"USER" | "PARTNER", number>>;
+  promoCodes?: StoredPromoCode[];
+  promoRedemptions?: StoredPromoRedemption[];
 }
 
 /** True when the record covers this IMEI in either SIM slot. */

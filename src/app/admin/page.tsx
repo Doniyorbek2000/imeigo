@@ -24,6 +24,8 @@ import { AdminFoundPanel } from "@/components/admin/AdminFoundPanel";
 import { AdminLostTicketsPanel } from "@/components/admin/AdminLostTicketsPanel";
 import { AdminImeiPanel } from "@/components/admin/AdminImeiPanel";
 import { AdminPaymentsPanel } from "@/components/admin/AdminPaymentsPanel";
+import { AdminPromoPanel } from "@/components/admin/AdminPromoPanel";
+import { AdminPromoCodes } from "@/components/admin/AdminPromoCodes";
 import { AdminAppReleasePanel } from "@/components/admin/AdminAppReleasePanel";
 import { AdminUsersPanel } from "@/components/admin/AdminUsersPanel";
 
@@ -361,6 +363,8 @@ export default function AdminPanelPage() {
         )}
       </AdminSection>
 
+      <AdminPromoPanel />
+      <AdminPromoCodes />
       <AdminPaymentsPanel />
       <AdminAppReleasePanel />
 

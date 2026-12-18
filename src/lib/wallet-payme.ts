@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import { prisma } from "./prisma";
 import { withDb } from "./store";
 import { announceWalletPayment } from "./telegram/events";
+import { creditPromoDemo, creditPromoTx } from "./promo";
 import { ledgerMoveDemo, ledgerMoveTx, TOPUP_MAX, TOPUP_MIN, WALLET_SPENT } from "./wallet";
 
 /**
@@ -21,6 +22,8 @@ export interface StoredWalletPaymeTx {
   createTime: string;
   performTime: string | null;
   cancelTime: string | null;
+  /** So'm a promo credited on top at Perform (demo DB; Postgres keeps it in the row's `bonus`). */
+  bonus?: number;
 }
 
 const TX_TIMEOUT_MS = 12 * 60 * 60 * 1000;
@@ -169,20 +172,33 @@ async function saveTx(tx: StoredWalletPaymeTx, fromState: number | null, delta =
           performTime: date(tx.performTime),
           cancelTime: date(tx.cancelTime),
         };
+        // A cancel after Perform takes the promo bonus back too (read before the row is overwritten).
+        const bonusBack = delta < 0 ? ((await db.walletPaymeTx.findUnique({ where: { id: tx.id }, select: { bonus: true } }))?.bonus ?? 0) : 0;
         if (fromState === null) {
           await db.walletPaymeTx.create({ data: { id: tx.id, ...row } });
         } else if ((await db.walletPaymeTx.updateMany({ where: { id: tx.id, state: fromState }, data: row })).count !== 1) {
           return false;
         }
         if (delta !== 0) await ledgerMoveTx(db, line); // throws WALLET_SPENT, which rolls the state change back
+        if (delta > 0) {
+          const bonus = await creditPromoTx(db, tx.userId, delta, "payme");
+          if (bonus > 0) await db.walletPaymeTx.update({ where: { id: tx.id }, data: { bonus } });
+        }
+        if (bonusBack > 0) await ledgerMoveTx(db, { ...line, amount: -bonusBack, note: "Aksiya bonusi qaytarildi" });
         return true;
       }),
     (db) => {
       const list = db.walletPaymeTxs ?? [];
       const idx = list.findIndex((t) => t.id === tx.id);
       if (fromState === null ? idx >= 0 : idx < 0 || list[idx].state !== fromState) return { result: false };
+      const bonusBack = delta < 0 ? (list[idx].bonus ?? 0) : 0;
+      // ledgerMoveDemo checks before it writes: a cancel that cannot take everything back changes nothing.
+      if (delta < 0 && (db.users.find((u) => u.id === tx.userId)?.walletBalance ?? 0) < -delta + bonusBack) throw new Error(WALLET_SPENT);
       if (delta !== 0) ledgerMoveDemo(db, line, `wtx_${tx.id}_${tx.state}`);
-      db.walletPaymeTxs = fromState === null ? [...list, tx] : list.map((t, i) => (i === idx ? tx : t));
+      const bonus = delta > 0 ? creditPromoDemo(db, tx.userId, delta, "payme") : 0;
+      if (bonusBack > 0) ledgerMoveDemo(db, { ...line, amount: -bonusBack, note: "Aksiya bonusi qaytarildi" });
+      const saved = { ...tx, bonus: delta > 0 ? bonus : (list[idx]?.bonus ?? 0) };
+      db.walletPaymeTxs = fromState === null ? [...list, saved] : list.map((t, i) => (i === idx ? saved : t));
       return { result: true, dirty: true };
     },
   );

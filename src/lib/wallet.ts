@@ -7,7 +7,7 @@ import { makeId, withDb, type DemoDbShape } from "./store";
  * account's balance in so'm. Charging is off until WALLET_CHARGING=on, so it can ship before payments do.
  */
 
-export type WalletKind = "TOPUP" | "CHARGE" | "REFUND";
+export type WalletKind = "TOPUP" | "CHARGE" | "REFUND" | "BONUS";
 type Role = "USER" | "PARTNER" | "ADMIN";
 
 export interface StoredWalletTxn {

@@ -291,9 +291,45 @@ model WalletPaymeTx {
   createTime  DateTime
   performTime DateTime?
   cancelTime  DateTime?
+  bonus       Int       @default(0) // so'm a promo added on top at Perform; taken back with a cancel
 
   @@index([createTime])
   @@index([userId])
+}
+
+/// Top-up promotion: every Payme/Click top-up gets this percent on top, set by the admin per audience.
+model Promo {
+  audience  String   @id // "USER" (phone owners) | "PARTNER" (stores)
+  percent   Int // 0 = off, at most 100
+  updatedBy String?
+  updatedAt DateTime @updatedAt
+}
+
+/// A code the admin hands out. AMOUNT: so'm credited at once. PERCENT: extra percent on the account's next top-up.
+model PromoCode {
+  code      String    @id // upper case
+  kind      String // "AMOUNT" | "PERCENT"
+  value     Int
+  audience  String // "ALL" | "USER" | "PARTNER"
+  maxUses   Int? // null = no limit
+  usedCount Int       @default(0)
+  expiresAt DateTime?
+  active    Boolean   @default(true)
+  createdBy String?
+  createdAt DateTime  @default(now())
+}
+
+/// One account used one code once. For a PERCENT code `percent` waits for the next top-up until `appliedAt`.
+model PromoRedemption {
+  id        String    @id @default(cuid())
+  code      String
+  userId    String
+  percent   Int       @default(0)
+  appliedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  @@unique([code, userId])
+  @@index([userId, appliedAt])
 }
 
 // Click SHOP API transactions for wallet top-ups (merchant_trans_id = user id).

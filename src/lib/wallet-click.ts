@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import { prisma } from "./prisma";
 import { withDb } from "./store";
 import { announceWalletPayment } from "./telegram/events";
+import { creditPromoDemo, creditPromoTx } from "./promo";
 import { ledgerMoveDemo, ledgerMoveTx, TOPUP_MAX, TOPUP_MIN, WALLET_SPENT } from "./wallet";
 
 /**
@@ -142,14 +143,20 @@ async function closeTx(tx: StoredWalletClickTx, next: StoredWalletClickTx): Prom
           data: { state: next.state, errorCode: next.errorCode, completeTime: date(next.completeTime), cancelTime: date(next.cancelTime) },
         });
         if (changed.count !== 1) return false;
-        if (credit) await ledgerMoveTx(db, line);
+        if (credit) {
+          await ledgerMoveTx(db, line);
+          await creditPromoTx(db, tx.userId, tx.amount, "click");
+        }
         return true;
       }),
     (db) => {
       const list = db.walletClickTxs ?? [];
       const idx = list.findIndex((t) => t.id === tx.id && t.state === CLICK_STATE.PREPARED);
       if (idx < 0) return { result: false };
-      if (credit) ledgerMoveDemo(db, line, `wtx_click_${tx.id}`);
+      if (credit) {
+        ledgerMoveDemo(db, line, `wtx_click_${tx.id}`);
+        creditPromoDemo(db, tx.userId, tx.amount, "click");
+      }
       db.walletClickTxs = list.map((t, i) => (i === idx ? next : t));
       return { result: true, dirty: true };
     },

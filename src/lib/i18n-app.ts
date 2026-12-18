@@ -94,7 +94,17 @@ export interface AppStrings {
     notYet: string;
     history: string;
     empty: string;
-    kinds: { TOPUP: string; CHARGE: string; REFUND: string };
+    kinds: { TOPUP: string; CHARGE: string; REFUND: string; BONUS: string };
+    promo: {
+      banner: string;
+      codePending: string;
+      codeTitle: string;
+      codePlaceholder: string;
+      codeBtn: string;
+      codeAmount: string;
+      codePercent: string;
+      codeErrors: { NOT_FOUND: string; EXPIRED: string; USED_UP: string; ALREADY_USED: string; NOT_FOR_YOU: string; GENERIC: string };
+    };
     errors: { BAD_AMOUNT: string; PROVIDER_UNAVAILABLE: string; GENERIC: string };
   };
   settings: {
@@ -250,7 +260,24 @@ export const APP_STRINGS: Record<"uz" | "ru" | "en", AppStrings> = {
       notYet: "To'lov hali kelmadi. Pul yechilgan bo'lsa, bir necha daqiqadan so'ng sahifani yangilang yoki adminga yozing.",
       history: "Tarix",
       empty: "Hali amaliyot yo'q.",
-      kinds: { TOPUP: "To'ldirildi", CHARGE: "Yechildi", REFUND: "Qaytarildi" },
+      kinds: { TOPUP: "To'ldirildi", CHARGE: "Yechildi", REFUND: "Qaytarildi", BONUS: "Aksiya bonusi" },
+      promo: {
+        banner: "Aksiya! Har bir to'ldirishga +{p}% bonus",
+        codePending: "Promokod: keyingi to'ldirishga yana +{p}%",
+        codeTitle: "Promokod",
+        codePlaceholder: "Promokodni kiriting",
+        codeBtn: "Qo'llash",
+        codeAmount: "Promokod qabul qilindi: hamyonga +{v} so'm qo'shildi",
+        codePercent: "Promokod qabul qilindi: keyingi to'ldirishga +{v}% bonus",
+        codeErrors: {
+          NOT_FOUND: "Bunday promokod yo'q yoki o'chirilgan",
+          EXPIRED: "Promokod muddati tugagan",
+          USED_UP: "Promokod tugagan",
+          ALREADY_USED: "Siz bu promokoddan foydalangansiz",
+          NOT_FOR_YOU: "Bu promokod sizning hisobingiz uchun emas",
+          GENERIC: "Promokodni tekshirib bo'lmadi. Qayta urinib ko'ring.",
+        },
+      },
       errors: {
         BAD_AMOUNT: "Summa 1 000 dan 10 000 000 so'mgacha bo'lsin.",
         PROVIDER_UNAVAILABLE: "Bu to'lov usuli hozir ishlamayapti. Boshqasini tanlang.",
@@ -416,7 +443,24 @@ export const APP_STRINGS: Record<"uz" | "ru" | "en", AppStrings> = {
       notYet: "Оплата ещё не поступила. Если деньги списаны, обновите страницу через пару минут или напишите админу.",
       history: "История",
       empty: "Операций пока нет.",
-      kinds: { TOPUP: "Пополнение", CHARGE: "Списание", REFUND: "Возврат" },
+      kinds: { TOPUP: "Пополнение", CHARGE: "Списание", REFUND: "Возврат", BONUS: "Бонус акции" },
+      promo: {
+        banner: "Акция! +{p}% бонус к каждому пополнению",
+        codePending: "Промокод: ещё +{p}% к следующему пополнению",
+        codeTitle: "Промокод",
+        codePlaceholder: "Введите промокод",
+        codeBtn: "Применить",
+        codeAmount: "Промокод принят: на кошелёк зачислено +{v} сум",
+        codePercent: "Промокод принят: +{v}% бонус к следующему пополнению",
+        codeErrors: {
+          NOT_FOUND: "Такого промокода нет или он отключён",
+          EXPIRED: "Срок промокода истёк",
+          USED_UP: "Промокод закончился",
+          ALREADY_USED: "Вы уже использовали этот промокод",
+          NOT_FOR_YOU: "Этот промокод не для вашего аккаунта",
+          GENERIC: "Не удалось проверить промокод. Попробуйте ещё раз.",
+        },
+      },
       errors: {
         BAD_AMOUNT: "Сумма от 1 000 до 10 000 000 сум.",
         PROVIDER_UNAVAILABLE: "Этот способ оплаты сейчас недоступен. Выберите другой.",
@@ -582,7 +626,24 @@ export const APP_STRINGS: Record<"uz" | "ru" | "en", AppStrings> = {
       notYet: "The payment has not arrived yet. If money was taken, refresh in a few minutes or write to the admin.",
       history: "History",
       empty: "No transactions yet.",
-      kinds: { TOPUP: "Top-up", CHARGE: "Charge", REFUND: "Refund" },
+      kinds: { TOPUP: "Top-up", CHARGE: "Charge", REFUND: "Refund", BONUS: "Promo bonus" },
+      promo: {
+        banner: "Promo! +{p}% bonus on every top-up",
+        codePending: "Promo code: another +{p}% on your next top-up",
+        codeTitle: "Promo code",
+        codePlaceholder: "Enter a promo code",
+        codeBtn: "Apply",
+        codeAmount: "Promo code accepted: +{v} so'm added to your wallet",
+        codePercent: "Promo code accepted: +{v}% bonus on your next top-up",
+        codeErrors: {
+          NOT_FOUND: "No such promo code, or it is switched off",
+          EXPIRED: "This promo code has expired",
+          USED_UP: "This promo code has run out",
+          ALREADY_USED: "You have already used this promo code",
+          NOT_FOR_YOU: "This promo code is not for your account",
+          GENERIC: "Could not check the promo code. Please try again.",
+        },
+      },
       errors: {
         BAD_AMOUNT: "Amount must be 1,000 to 10,000,000 so'm.",
         PROVIDER_UNAVAILABLE: "This payment method is unavailable right now. Choose another.",

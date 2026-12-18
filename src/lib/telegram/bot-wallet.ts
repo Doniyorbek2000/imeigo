@@ -8,7 +8,7 @@ import { BACK_TO_MENU, chatIdOf, clearPending, LIST_LIMIT, requireRole, setPendi
 
 const PRESETS = [20_000, 50_000, 100_000];
 const PROVIDER_LABEL: Record<TopupProvider, string> = { payme: "Payme", click: "Click" };
-const KIND_UZ = { TOPUP: "To'ldirildi", CHARGE: "Yechildi", REFUND: "Qaytarildi" } as const;
+const KIND_UZ = { TOPUP: "To'ldirildi", CHARGE: "Yechildi", REFUND: "Qaytarildi", BONUS: "Aksiya bonusi" } as const;
 const STATUS_UZ = { PAID: "✅", PENDING: "🕓", CANCELLED: "✖️", REFUNDED: "↩️" } as const;
 
 export function walletMenuRows(kb: InlineKeyboard): InlineKeyboard {
