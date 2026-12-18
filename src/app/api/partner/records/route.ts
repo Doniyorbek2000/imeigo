@@ -73,7 +73,11 @@ export async function POST(request: NextRequest) {
     const errors = [];
 
     for (const entry of rawEntries) {
-      const result = await addPartnerRecord(dashboard.store, session.userId, entry, status);
+      // A failed row is refunded inside addPartnerRecord; the rows before it stay created and charged, so they are reported, not lost in a 400.
+      const result = await addPartnerRecord(dashboard.store, session.userId, entry, status).catch((err) => {
+        console.error("[partner/records] row failed", err instanceof Error ? err.message : err);
+        return { error: "SERVER_ERROR" };
+      });
       if ("error" in result) errors.push({ imei: entry?.imei, error: result.error });
       else created.push(result.record);
     }
