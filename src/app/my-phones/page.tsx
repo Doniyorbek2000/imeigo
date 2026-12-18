@@ -13,7 +13,7 @@ import { OwnerAuth } from "@/components/owner/OwnerAuth";
 import { PhoneCard } from "@/components/owner/PhoneCard";
 import type { OwnedPhoneView } from "@/lib/owner";
 
-type Session = { name: string } | null;
+type Session = { name: string; partnerStoreId?: string | null } | null;
 
 /** "Mening telefonlarim": sign in by phone, save your own IMEIs, report theft in one tap. */
 export default function MyPhonesPage() {
@@ -153,7 +153,7 @@ export default function MyPhonesPage() {
           {noticeBanner}
           {showHandover && (
             <div id="handover-panel" className="scroll-mt-24">
-              <HandoverPanel onDone={loadPhones} />
+              <HandoverPanel onDone={loadPhones} isStore={Boolean(session.partnerStoreId)} />
             </div>
           )}
           {loadFailed && (

@@ -376,7 +376,7 @@ export default function PartnerDashboardPage() {
       </section>
 
       <div className="mt-4 sm:mt-6">
-        <HandoverPanel />
+        <HandoverPanel isStore onDone={loadDashboard} />
       </div>
 
       <div className="mt-4 grid gap-2 sm:mt-6 sm:grid-cols-2 sm:gap-4">

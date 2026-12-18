@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { CheckCircle2, Handshake, KeyRound, Phone, Send, Smartphone, UserRound } from "lucide-react";
+import Link from "next/link";
+import { CalendarClock, CheckCircle2, Handshake, KeyRound, Phone, Send, Smartphone, UserRound } from "lucide-react";
 import { useApp } from "@/components/AppProvider";
 import { AuthError, AuthField, SubmitButton } from "@/components/auth/AuthFields";
 import { BarcodeScanButton } from "@/components/BarcodeScanButton";
@@ -22,10 +23,12 @@ interface Handover {
  * The seller (a store, or an owner selling their phone) registers it to the buyer: the buyer's SMS code confirms,
  * the phone lands in the buyer's account, and this screen keeps only the buyer's masked name and number.
  */
-export function HandoverPanel({ onDone }: { onDone?: () => Promise<void> }) {
+export function HandoverPanel({ onDone, isStore = false }: { onDone?: () => Promise<void>; isStore?: boolean }) {
   const { t } = useApp();
   const m = t.myPhones;
   const h = m.handover;
+  // Stores also sell on installments: then the phone stays with the store, flagged by IMEI with its name and number.
+  const [isInstallment, setIsInstallment] = useState(false);
   const [form, setForm] = useState(EMPTY);
   const [masked, setMasked] = useState<string | null>(null);
   const [code, setCode] = useState("");
@@ -104,6 +107,46 @@ export function HandoverPanel({ onDone }: { onDone?: () => Promise<void> }) {
     await onDone?.();
   };
 
+  // Same record a store adds on /partner: charged at the store price, closed there with "paid off".
+  const markInstallment = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsBusy(true);
+    try {
+      const res = await fetch("/api/partner/records", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ imei: form.imei, status: "INSTALLMENT" }),
+      });
+      if (res.ok) {
+        setError(null);
+        setForm(EMPTY);
+        setDone({ text: h.installmentDone, isNewAccount: false });
+        await onDone?.();
+        return;
+      }
+      const key: OwnerErrorKey =
+        res.status === 401 ? "INVALID_LOGIN" : res.status === 402 ? "INSUFFICIENT_FUNDS" : res.status === 409 ? "DUPLICATE" : "INVALID_IMEI";
+      setError((prev) => ({ message: m.errors[key] ?? m.errors.GENERIC, nonce: (prev?.nonce ?? 0) + 1 }));
+    } catch {
+      setError((prev) => ({ message: m.errors.GENERIC, nonce: (prev?.nonce ?? 0) + 1 }));
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
+  const pickMode = (installment: boolean) => {
+    setIsInstallment(installment);
+    edit({});
+    setError(null);
+  };
+
+  const modeBtn = (active: boolean) =>
+    `inline-flex min-h-11 items-center justify-center rounded-xl px-3 text-sm font-semibold transition-colors ${
+      active
+        ? "bg-blue-600 text-white"
+        : "bg-slate-100 text-slate-900 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700"
+    }`;
+
   return (
     <section aria-labelledby="handover-title" className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-6 dark:border-slate-800 dark:bg-slate-900">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -115,8 +158,43 @@ export function HandoverPanel({ onDone }: { onDone?: () => Promise<void> }) {
         </h2>
         <BarcodeScanButton onDetected={(imeis) => imeis[0] && edit({ imei: imeis[0] })} />
       </div>
-      <p className="mt-2 text-sm leading-5 text-slate-600 dark:text-slate-400">{h.text}</p>
+      {isStore && (
+        <div role="group" aria-labelledby="handover-status" className="mt-3">
+          <p id="handover-status" className="mb-1.5 text-xs font-semibold text-slate-900 dark:text-slate-200">
+            {h.statusLabel}
+          </p>
+          <div className="grid grid-cols-2 gap-2">
+            <button type="button" aria-pressed={!isInstallment} onClick={() => pickMode(false)} className={modeBtn(!isInstallment)}>
+              {h.cash}
+            </button>
+            <button type="button" aria-pressed={isInstallment} onClick={() => pickMode(true)} className={modeBtn(isInstallment)}>
+              {h.installment}
+            </button>
+          </div>
+        </div>
+      )}
+      <p className="mt-3 text-sm leading-5 text-slate-600 dark:text-slate-400">{isInstallment ? h.installmentText : h.text}</p>
 
+      {isInstallment ? (
+        <form onSubmit={markInstallment} className="mt-4 space-y-3">
+          <AuthField
+            label={h.imeiLabel}
+            icon={Smartphone}
+            inputMode="numeric"
+            autoComplete="off"
+            required
+            maxLength={19}
+            value={form.imei}
+            onChange={(e) => edit({ imei: e.target.value.replace(/[^\d\s-]/g, "") })}
+            className={MONO}
+          />
+          {price > 0 && <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">{h.priceNote.replace("{price}", price.toLocaleString("ru-RU"))}</p>}
+          <SubmitButton isLoading={isBusy} label={h.installmentBtn} loadingLabel={m.loading} icon={CalendarClock} />
+          <Link href="/partner" className="inline-flex min-h-11 items-center text-sm font-semibold text-blue-700 underline-offset-4 hover:underline dark:text-blue-300">
+            {h.installmentList}
+          </Link>
+        </form>
+      ) : (
       <form onSubmit={send} className="mt-4 grid gap-4 sm:grid-cols-2">
         <AuthField
           label={h.imeiLabel}
@@ -162,8 +240,9 @@ export function HandoverPanel({ onDone }: { onDone?: () => Promise<void> }) {
           </button>
         </div>
       </form>
+      )}
 
-      {masked && (
+      {masked && !isInstallment && (
         <form onSubmit={confirm} className="mt-4 space-y-3">
           <p aria-live="polite" className="text-sm text-slate-800 dark:text-slate-200">
             {h.sentTo.replace("{masked}", masked)}

@@ -533,6 +533,13 @@ export interface Dictionary {
       newAccountHint: string;
       historyTitle: string;
       historyEmpty: string;
+      statusLabel: string;
+      cash: string;
+      installment: string;
+      installmentText: string;
+      installmentBtn: string;
+      installmentDone: string;
+      installmentList: string;
     };
     errors: Record<"INVALID_PHONE" | "INVALID_NAME" | "INVALID_PASSWORD" | "PHONE_EXISTS" | "INVALID_LOGIN" | "RATE_LIMITED" | "INVALID_EMAIL" | "EMAIL_EXISTS" | "INVALID_CODE" | "CODE_COOLDOWN" | "CODE_LIMIT" | "SMS_FAILED" | "INVALID_IMEI" | "INVALID_IMEI2" | "INVALID_SERIAL" | "INVALID_HOLDER_NAME" | "INVALID_HOLDER_PHONE" | "INVALID_BACKUP_PHONE" | "SAME_BACKUP_PHONE" | "INSUFFICIENT_FUNDS" | "DUPLICATE" | "OWNED_BY_OTHER" | "NOT_OWNED" | "ALREADY_YOURS" | "OWNER_UNREACHABLE" | "ALREADY_THEIRS" | "SELF" | "LIMIT" | "INVALID_DESCRIPTION" | "CONSENT_REQUIRED" | "ALREADY_REPORTED" | "REPORT_OPEN" | "WRONG_PASSWORD" | "GENERIC", string>;
   };
@@ -1186,6 +1193,13 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
         newAccountHint: "Xaridor IMEGO'ga shu raqam bilan kiradi: kirish oynasida «Parolni unutdingizmi?» → SMS-kod → yangi parol.",
         historyTitle: "Rasmiylashtirilganlar",
         historyEmpty: "Hozircha yo'q.",
+        statusLabel: "Holati",
+        cash: "Naqd pulga",
+        installment: "Muddatli to'lovga",
+        installmentText: "Faqat IMEI kiriting, xaridor raqami shart emas. Boshqa do'kon IMEI'ni tekshirsa, telefon muddatli to'lovga olingani hamda do'koningiz nomi va raqami chiqadi. Qarz yopilgach, ro'yxatda «To'lov yopildi» tugmasini bosing.",
+        installmentBtn: "Muddatli to'lovga belgilash",
+        installmentDone: "Telefon muddatli to'lovga belgilandi.",
+        installmentList: "Muddatli telefonlar ro'yxati",
       },
       errors: {
         INVALID_PHONE: "Telefon raqamni +998 bilan to'liq kiriting.",
@@ -1889,6 +1903,13 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
         newAccountHint: "Покупатель входит в IMEGO по этому номеру: на экране входа «Забыли пароль?» → SMS-код → новый пароль.",
         historyTitle: "Оформленные",
         historyEmpty: "Пока нет.",
+        statusLabel: "Статус",
+        cash: "За наличные",
+        installment: "В рассрочку",
+        installmentText: "Введите только IMEI, номер покупателя не нужен. Если другой магазин проверит IMEI, он увидит, что телефон взят в рассрочку, а также название и номер вашего магазина. Когда долг погашен, нажмите «Долг закрыт» в списке.",
+        installmentBtn: "Отметить рассрочку",
+        installmentDone: "Телефон отмечен как взятый в рассрочку.",
+        installmentList: "Список телефонов в рассрочке",
       },
       errors: {
         INVALID_PHONE: "Введите номер полностью, с +998.",
@@ -2592,6 +2613,13 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
         newAccountHint: "The buyer signs in to IMEGO with this number: on the sign-in screen, \"Forgot password?\" → SMS code → new password.",
         historyTitle: "Registered",
         historyEmpty: "None yet.",
+        statusLabel: "Status",
+        cash: "Paid in cash",
+        installment: "On installments",
+        installmentText: "Enter only the IMEI; the buyer's number is not needed. When another store checks the IMEI it sees the phone is on installments, with your store's name and number. Once the debt is paid, press \"Mark Paid Off\" in the list.",
+        installmentBtn: "Mark as installment",
+        installmentDone: "The phone is marked as on installments.",
+        installmentList: "Phones on installments",
       },
       errors: {
         INVALID_PHONE: "Enter the full number with +998.",
