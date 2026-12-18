@@ -7,10 +7,10 @@ import { lookupImei } from "../src/lib/imei-service";
 import { lostCodeTargets } from "../src/lib/phone-status";
 
 test("the LOST code goes to the second SIM, not the number that may be inside the stolen phone", () => {
-  assert.deepEqual(lostCodeTargets([{ backupPhone: "998995112811" }], "998901112233"), ["998995112811"]);
-  assert.deepEqual(lostCodeTargets([{ backupPhone: "998995112811" }, { backupPhone: "998995112811" }], "998901112233"), ["998995112811"]);
-  // Saved before the second SIM was required: nowhere else to send it.
-  assert.deepEqual(lostCodeTargets([{ backupPhone: null }], "998901112233"), ["998901112233"]);
+  assert.deepEqual(lostCodeTargets([{ backupPhone: "998995112811" }]), ["998995112811"]);
+  assert.deepEqual(lostCodeTargets([{ backupPhone: "998995112811" }, { backupPhone: "998995112811" }]), ["998995112811"]);
+  // Saved before the second SIM was required: no code at all, the main SIM may be with the thief.
+  assert.deepEqual(lostCodeTargets([{ backupPhone: null }]), []);
 });
 
 const base = {

@@ -37,6 +37,8 @@ function deviceName(p: { label?: string | null; brand: string | null; model: str
   return p.label || [p.brand, p.model].filter(Boolean).join(" ") || "Telefon";
 }
 
+const NO_BACKUP_TEXT =
+  "Bu telefonga ikkinchi SIM raqami kiritilmagan, shuning uchun kod yuborilmaydi: telefon ichidagi SIM o'g'rida bo'lishi mumkin. Adminga yozing — u telefonni IMEI bo'yicha topib holatini o'zgartiradi.";
 const APPEAL_BUTTON = new InlineKeyboard().text("✍️ Adminga yozish", "l:appeal").row().text("⬅️ Menyu", "menu");
 
 export function lostMenuRows(kb: InlineKeyboard, role: "USER" | "PARTNER" | "ADMIN" | null): InlineKeyboard {
@@ -137,6 +139,11 @@ export async function handleLostInput(
         { reply_markup: new InlineKeyboard().text("📞 Boshqa raqam", input.by === "store" ? "l:store" : "l:start").row().text("✍️ Adminga yozish", "l:appeal").row().text("⬅️ Menyu", "menu") },
       ));
     }
+    const targets = lostCodeTargets(phones);
+    if (targets.length === 0) {
+      clearPending(chatId);
+      return void (await ctx.reply(NO_BACKUP_TEXT, { reply_markup: APPEAL_BUTTON }));
+    }
     if (!allow(`sms:${chatId}`, SMS_PER_CHAT_PER_HOUR)) {
       clearPending(chatId);
       return void (await ctx.reply("⏳ Bir soatda juda ko'p kod so'raldi. Keyinroq urinib ko'ring yoki adminga yozing.", { reply_markup: APPEAL_BUTTON }));
@@ -147,7 +154,6 @@ export async function handleLostInput(
         issued.error === "CODE_COOLDOWN" ? "⏳ Kod hozirgina yuborildi. 1 daqiqadan so'ng qayta urinib ko'ring." : "⏳ Bu raqamga bir soatda juda ko'p kod yuborildi. Keyinroq urinib ko'ring.",
       ));
     }
-    const targets = lostCodeTargets(phones, phone12);
     const sentTo = targets.map(masked).join(", ");
     try {
       for (const to of targets) await sendSms(to, otpMessage(issued.code));

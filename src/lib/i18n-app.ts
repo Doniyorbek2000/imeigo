@@ -68,7 +68,7 @@ export interface AppStrings {
     noNumberText: string;
     writeAdmin: string;
     writeReport: string;
-    errors: Record<"INVALID_PHONE" | "NO_PHONES" | "CODE_COOLDOWN" | "CODE_LIMIT" | "SMS_FAILED" | "INVALID_CODE" | "EXPIRED" | "RATE_LIMITED" | "STORE_ONLY" | "GENERIC", string>;
+    errors: Record<"INVALID_PHONE" | "NO_PHONES" | "NO_BACKUP_PHONE" | "CODE_COOLDOWN" | "CODE_LIMIT" | "SMS_FAILED" | "INVALID_CODE" | "EXPIRED" | "RATE_LIMITED" | "STORE_ONLY" | "GENERIC", string>;
   };
   wallet: {
     title: string;
@@ -215,6 +215,7 @@ export const APP_STRINGS: Record<"uz" | "ru" | "en", AppStrings> = {
       errors: {
         INVALID_PHONE: "Raqamni +998 bilan to'liq kiriting.",
         NO_PHONES: "Bu raqamga biriktirilgan telefon topilmadi. Boshqa raqamni kiriting yoki adminga yozing.",
+        NO_BACKUP_PHONE: "Bu telefonga ikkinchi SIM raqami kiritilmagan, shuning uchun kod yuborilmaydi: telefon ichidagi SIM o'g'rida bo'lishi mumkin. Adminga yozing yoki ariza qoldiring.",
         CODE_COOLDOWN: "Kod hozirgina yuborildi. 1 daqiqadan so'ng qayta urinib ko'ring.",
         CODE_LIMIT: "Bu raqamga bir soatda juda ko'p kod yuborildi. Keyinroq urinib ko'ring.",
         SMS_FAILED: "SMS yuborib bo'lmadi. Birozdan so'ng urinib ko'ring.",
@@ -380,6 +381,7 @@ export const APP_STRINGS: Record<"uz" | "ru" | "en", AppStrings> = {
       errors: {
         INVALID_PHONE: "Введите полный номер с +998.",
         NO_PHONES: "К этому номеру не привязан ни один телефон. Введите другой номер или напишите админу.",
+        NO_BACKUP_PHONE: "У этого телефона не указан номер второй SIM, поэтому код не отправляется: SIM в самом телефоне может быть у вора. Напишите админу или оставьте заявку.",
         CODE_COOLDOWN: "Код только что отправлен. Повторите через минуту.",
         CODE_LIMIT: "На этот номер отправлено слишком много кодов за час. Попробуйте позже.",
         SMS_FAILED: "Не удалось отправить SMS. Попробуйте чуть позже.",
@@ -545,6 +547,7 @@ export const APP_STRINGS: Record<"uz" | "ru" | "en", AppStrings> = {
       errors: {
         INVALID_PHONE: "Enter the full number with +998.",
         NO_PHONES: "No phone is linked to this number. Try another number or write to an admin.",
+        NO_BACKUP_PHONE: "This phone has no second SIM number, so no code is sent: the SIM inside the phone may be with the thief. Write to an admin or leave a report.",
         CODE_COOLDOWN: "A code was just sent. Try again in a minute.",
         CODE_LIMIT: "Too many codes to this number this hour. Try later.",
         SMS_FAILED: "Could not send the SMS. Try again shortly.",

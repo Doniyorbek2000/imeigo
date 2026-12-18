@@ -63,13 +63,12 @@ export async function listPhonesByNumber(phone12: string): Promise<OwnedPhoneVie
 }
 
 /**
- * Where the LOST code goes: the phones' second SIM numbers, never the main number when a second exists,
- * because a stolen phone usually still holds its main SIM and the thief would read the code.
- * Phones saved before the second SIM was required fall back to the number typed in.
+ * Where the LOST code goes: only the phones' second SIM numbers, never the main one, because a stolen
+ * phone usually still holds its main SIM and the thief would read the code. Empty when no phone has a
+ * second SIM (saved before it was required): the owner then goes through the admin.
  */
-export function lostCodeTargets(phones: { backupPhone?: string | null }[], phone12: string): string[] {
-  const backups = [...new Set(phones.map((p) => p.backupPhone).filter((n): n is string => Boolean(n)))];
-  return backups.length > 0 ? backups : [phone12];
+export function lostCodeTargets(phones: { backupPhone?: string | null }[]): string[] {
+  return [...new Set(phones.map((p) => p.backupPhone).filter((n): n is string => Boolean(n)))];
 }
 
 /**

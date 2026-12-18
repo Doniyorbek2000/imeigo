@@ -299,7 +299,9 @@ function ReportForm({ report, setReport, isBusy, error, onSubmit, onCancel }: Re
 function BackupSim({ phone, onSaved }: { phone: OwnedPhoneView; onSaved: () => Promise<void> }) {
   const { t } = useApp();
   const m = t.myPhones;
-  const [editing, setEditing] = useState(false);
+  // Required since 2026-12-17: a phone saved without it opens straight on the input.
+  const isMissing = !phone.backupPhone;
+  const [editing, setEditing] = useState(isMissing);
   const [value, setValue] = useState(phone.backupPhone ? `+${phone.backupPhone}` : "");
   const [isBusy, setIsBusy] = useState(false);
   const [error, setError] = useState<{ message: string; nonce: number } | null>(null);
@@ -327,6 +329,11 @@ function BackupSim({ phone, onSaved }: { phone: OwnedPhoneView; onSaved: () => P
   }
   return (
     <div className="space-y-2">
+      {isMissing && (
+        <p role="alert" className="rounded-xl border border-rose-200 bg-rose-100 px-3 py-2 text-xs font-semibold text-rose-900 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300">
+          {m.backupMissing}
+        </p>
+      )}
       <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
         {m.backupPhoneLabel}
         <input
@@ -341,13 +348,15 @@ function BackupSim({ phone, onSaved }: { phone: OwnedPhoneView; onSaved: () => P
         />
       </label>
       <p className="text-xs text-slate-600 dark:text-slate-400">{m.backupPhoneHint}</p>
-      <div className="grid grid-cols-2 gap-2">
+      <div className={`grid gap-2 ${isMissing ? "grid-cols-1" : "grid-cols-2"}`}>
         <button type="button" disabled={isBusy} onClick={() => void save()} className={`${BTN} bg-blue-600 text-white hover:bg-blue-700`}>
           {m.backupSave}
         </button>
-        <button type="button" onClick={() => setEditing(false)} className={`${BTN} ${NEUTRAL_BTN}`}>
-          {m.backupCancel}
-        </button>
+        {!isMissing && (
+          <button type="button" onClick={() => setEditing(false)} className={`${BTN} ${NEUTRAL_BTN}`}>
+            {m.backupCancel}
+          </button>
+        )}
       </div>
       <AuthError message={error?.message ?? null} nonce={error?.nonce ?? 0} />
     </div>

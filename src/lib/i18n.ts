@@ -457,6 +457,7 @@ export interface Dictionary {
     holderPhoneLabel: string;
     backupPhoneLabel: string;
     backupPhoneHint: string;
+    backupMissing: string;
     backupTag: string;
     backupAdd: string;
     backupEdit: string;
@@ -1118,6 +1119,7 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
       holderNameLabel: "Telefon egasining ismi",
       holderPhoneLabel: "Telefon egasining raqami",
       backupPhoneLabel: "Ikkinchi SIM raqami",
+      backupMissing: "Ikkinchi SIM raqami kiritilmagan. Usiz telefon yo'qolsa, uni SMS-kod bilan belgilay olmaysiz: kiriting.",
       backupPhoneHint: "Telefon yo'qolsa, SMS-kod shu raqamga keladi: u bilan telefonni yo'qolgan deb belgilaysiz. Telefon ichidagi SIM o'g'rida qolishi mumkin, shuning uchun boshqa raqam kiriting.",
       backupTag: "2-SIM: {phone}",
       backupAdd: "2-SIM raqamini qo'shish",
@@ -1828,6 +1830,7 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
       holderNameLabel: "Имя владельца телефона",
       holderPhoneLabel: "Номер владельца телефона",
       backupPhoneLabel: "Номер второй SIM",
+      backupMissing: "Номер второй SIM не указан. Без него потерянный телефон не отметить по SMS-коду: укажите его.",
       backupPhoneHint: "Если телефон потеряется, SMS-код придёт на этот номер: с ним вы отметите телефон как потерянный. SIM в самом телефоне может остаться у вора, поэтому укажите другой номер.",
       backupTag: "2-я SIM: {phone}",
       backupAdd: "Добавить номер второй SIM",
@@ -2538,6 +2541,7 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
       holderNameLabel: "Phone holder's name",
       holderPhoneLabel: "Phone holder's number",
       backupPhoneLabel: "Second SIM number",
+      backupMissing: "No second SIM number yet. Without it you cannot mark a lost phone by SMS code: add it.",
       backupPhoneHint: "If the phone is lost, the SMS code comes to this number and you mark the phone lost with it. The SIM inside the phone may stay with the thief, so enter a different number.",
       backupTag: "SIM 2: {phone}",
       backupAdd: "Add second SIM number",

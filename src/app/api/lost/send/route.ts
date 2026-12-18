@@ -22,7 +22,8 @@ export async function POST(request: NextRequest) {
   if (phones.length === 0) return NextResponse.json({ error: "NO_PHONES" }, { status: 404 });
 
   // The code stays bound to the typed number; only the SMS goes to the second SIM.
-  const targets = lostCodeTargets(phones, phone12);
+  const targets = lostCodeTargets(phones);
+  if (targets.length === 0) return NextResponse.json({ error: "NO_BACKUP_PHONE" }, { status: 409 });
   const issued = await issueOtp(phone12, "LOST");
   if ("error" in issued) return NextResponse.json({ error: issued.error }, { status: 429 });
   try {
