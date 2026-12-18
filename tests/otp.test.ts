@@ -149,6 +149,23 @@ test("Eskiz client logs in, sends the form fields, and re-logs in once on an exp
   });
 });
 
+test("handover/transfer texts go out only after ESKIZ_PURPOSE_TEMPLATES=1, matching the wording sent to Eskiz", (t) => {
+  const env = { ...process.env };
+  t.after(() => {
+    process.env = env;
+  });
+  delete process.env.ESKIZ_SMS_TEMPLATE;
+  delete process.env.ESKIZ_PURPOSE_TEMPLATES;
+  const generic = otpMessage("0000");
+  assert.equal(otpMessage("0000", "HANDOVER"), generic, "unapproved texts are never sent");
+
+  process.env.ESKIZ_PURPOSE_TEMPLATES = "1";
+  // Character counts as shown in the Eskiz cabinet (117 and 121): a changed letter would not be delivered.
+  assert.equal(otpMessage("0000", "TRANSFER").length, 117);
+  assert.equal(otpMessage("0000", "HANDOVER").length, 121);
+  assert.equal(otpMessage("0000"), generic, "sign-up and lost codes keep the approved generic text");
+});
+
 test("without Eskiz credentials, production refuses to send instead of pretending", async (t) => {
   const env = { ...process.env };
   t.after(() => {

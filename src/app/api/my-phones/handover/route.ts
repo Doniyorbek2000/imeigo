@@ -50,8 +50,7 @@ export async function POST(request: NextRequest) {
     const started = await startHandover(session.userId, imei, phone12);
     if ("error" in started) return NextResponse.json({ error: started.error }, { status: STATUS[started.error] ?? 400 });
     try {
-      // shortcut: the approved Eskiz template says "don't share the code"; swap in a handover template once Eskiz approves one.
-      await sendSms(phone12, otpMessage(started.code));
+      await sendSms(phone12, otpMessage(started.code, "HANDOVER"));
     } catch (err) {
       console.error("[handover/send] sms failed", err instanceof Error ? err.message : err);
       return NextResponse.json({ error: "SMS_FAILED" }, { status: 502 });

@@ -38,8 +38,7 @@ export async function POST(request: NextRequest) {
     const started = await startTransfer(session.userId, imei);
     if ("error" in started) return NextResponse.json({ error: started.error }, { status: STATUS[started.error] ?? 400 });
     try {
-      // shortcut: the approved Eskiz template says "don't share the code"; swap in a transfer template once Eskiz approves one.
-      await sendSms(started.ownerPhone12, otpMessage(started.code));
+      await sendSms(started.ownerPhone12, otpMessage(started.code, "TRANSFER"));
     } catch (err) {
       console.error("[transfer/send] sms failed", err instanceof Error ? err.message : err);
       return NextResponse.json({ error: "SMS_FAILED" }, { status: 502 });

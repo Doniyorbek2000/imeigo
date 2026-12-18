@@ -17,8 +17,21 @@ export function isSmsConfigured(): boolean {
   return Boolean(process.env.ESKIZ_EMAIL && process.env.ESKIZ_PASSWORD);
 }
 
-export function otpMessage(code: string): string {
-  return (process.env.ESKIZ_SMS_TEMPLATE || DEFAULT_TEMPLATE).replace("{code}", code);
+// Submitted to Eskiz on 2026-12-18, exact wording: the generic text says "tell no one", but here the code is meant
+// to be told to the seller / new owner. Sent only once ESKIZ_PURPOSE_TEMPLATES=1 (set after approval).
+const PURPOSE_TEMPLATES = {
+  HANDOVER:
+    "IMEGO: telefonni nomingizga rasmiylashtirish kodi: {code}. Kodni faqat telefonni sotib olayotgan do'kon sotuvchisiga ayting",
+  TRANSFER:
+    "IMEGO: telefoningizni boshqa egaga o'tkazish kodi: {code}. Agar siz o'tkazmayotgan bo'lsangiz, kodni hech kimga bermang",
+} as const;
+
+export function otpMessage(code: string, purpose?: keyof typeof PURPOSE_TEMPLATES): string {
+  const template =
+    purpose && process.env.ESKIZ_PURPOSE_TEMPLATES === "1"
+      ? PURPOSE_TEMPLATES[purpose]
+      : process.env.ESKIZ_SMS_TEMPLATE || DEFAULT_TEMPLATE;
+  return template.replace("{code}", code);
 }
 
 async function login(): Promise<string> {
