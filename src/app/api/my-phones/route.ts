@@ -42,6 +42,9 @@ export async function POST(request: NextRequest) {
   // Required since 2026-12-17: without a second number a lost phone has no one to prove it by SMS.
   const backupPhone = normalizeUzPhone(backupRaw);
   if (!backupPhone) return NextResponse.json({ error: "INVALID_BACKUP_PHONE" }, { status: 400 });
+  // The lost-phone code goes to this number, so it must not be the SIM that stays inside a stolen phone.
+  const mainPhone = holderPhone ?? normalizeUzPhone(session.email.replace(/^(?:tel|shop):/, ""));
+  if (backupPhone === mainPhone) return NextResponse.json({ error: "SAME_BACKUP_PHONE" }, { status: 400 });
 
   // Paid from the wallet first; a refused or failed save gives the money back.
   const charge = await chargeForRecord(session.userId, session.role, `Telefon: ${luhn.normalized}`);

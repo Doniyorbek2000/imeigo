@@ -534,7 +534,7 @@ export interface Dictionary {
       historyTitle: string;
       historyEmpty: string;
     };
-    errors: Record<"INVALID_PHONE" | "INVALID_NAME" | "INVALID_PASSWORD" | "PHONE_EXISTS" | "INVALID_LOGIN" | "RATE_LIMITED" | "INVALID_EMAIL" | "EMAIL_EXISTS" | "INVALID_CODE" | "CODE_COOLDOWN" | "CODE_LIMIT" | "SMS_FAILED" | "INVALID_IMEI" | "INVALID_IMEI2" | "INVALID_SERIAL" | "INVALID_HOLDER_NAME" | "INVALID_HOLDER_PHONE" | "INVALID_BACKUP_PHONE" | "INSUFFICIENT_FUNDS" | "DUPLICATE" | "OWNED_BY_OTHER" | "NOT_OWNED" | "ALREADY_YOURS" | "OWNER_UNREACHABLE" | "ALREADY_THEIRS" | "SELF" | "LIMIT" | "INVALID_DESCRIPTION" | "CONSENT_REQUIRED" | "ALREADY_REPORTED" | "REPORT_OPEN" | "WRONG_PASSWORD" | "GENERIC", string>;
+    errors: Record<"INVALID_PHONE" | "INVALID_NAME" | "INVALID_PASSWORD" | "PHONE_EXISTS" | "INVALID_LOGIN" | "RATE_LIMITED" | "INVALID_EMAIL" | "EMAIL_EXISTS" | "INVALID_CODE" | "CODE_COOLDOWN" | "CODE_LIMIT" | "SMS_FAILED" | "INVALID_IMEI" | "INVALID_IMEI2" | "INVALID_SERIAL" | "INVALID_HOLDER_NAME" | "INVALID_HOLDER_PHONE" | "INVALID_BACKUP_PHONE" | "SAME_BACKUP_PHONE" | "INSUFFICIENT_FUNDS" | "DUPLICATE" | "OWNED_BY_OTHER" | "NOT_OWNED" | "ALREADY_YOURS" | "OWNER_UNREACHABLE" | "ALREADY_THEIRS" | "SELF" | "LIMIT" | "INVALID_DESCRIPTION" | "CONSENT_REQUIRED" | "ALREADY_REPORTED" | "REPORT_OPEN" | "WRONG_PASSWORD" | "GENERIC", string>;
   };
   /** Owner reports a stolen/lost phone; admin approves before buyers see it. */
   report: {
@@ -1111,7 +1111,7 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
       holderNameLabel: "Telefon egasining ismi",
       holderPhoneLabel: "Telefon egasining raqami",
       backupPhoneLabel: "Ikkinchi SIM raqami",
-      backupPhoneHint: "Telefon yo'qolsa, shu raqamlardan biriga kelgan SMS-kod bilan uni Telegram botda yo'qolgan deb belgilaysiz.",
+      backupPhoneHint: "Telefon yo'qolsa, SMS-kod shu raqamga keladi: u bilan telefonni yo'qolgan deb belgilaysiz. Telefon ichidagi SIM o'g'rida qolishi mumkin, shuning uchun boshqa raqam kiriting.",
       backupTag: "2-SIM: {phone}",
       backupAdd: "2-SIM raqamini qo'shish",
       backupEdit: "O'zgartirish",
@@ -1207,6 +1207,7 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
         INVALID_HOLDER_NAME: "Telefon egasining ismini kiriting.",
         INVALID_HOLDER_PHONE: "Telefon egasining raqamini to'liq kiriting.",
         INVALID_BACKUP_PHONE: "Ikkinchi SIM raqamini +998 bilan to'liq kiriting.",
+        SAME_BACKUP_PHONE: "Ikkinchi SIM asosiy raqamdan boshqa bo'lsin: telefon o'g'irlansa, asosiy SIM unda qoladi.",
         INSUFFICIENT_FUNDS: "Hamyonda mablag' yetarli emas. Profil → Hamyon bo'limidan to'ldiring.",
         DUPLICATE: "Bu telefon allaqachon ro'yxatda.",
         OWNED_BY_OTHER: "Bu telefon boshqa IMEGO foydalanuvchisida ro'yxatda.",
@@ -1813,7 +1814,7 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
       holderNameLabel: "Имя владельца телефона",
       holderPhoneLabel: "Номер владельца телефона",
       backupPhoneLabel: "Номер второй SIM",
-      backupPhoneHint: "Если телефон потеряется, отметьте его в Telegram-боте по SMS-коду на один из этих номеров.",
+      backupPhoneHint: "Если телефон потеряется, SMS-код придёт на этот номер: с ним вы отметите телефон как потерянный. SIM в самом телефоне может остаться у вора, поэтому укажите другой номер.",
       backupTag: "2-я SIM: {phone}",
       backupAdd: "Добавить номер второй SIM",
       backupEdit: "Изменить",
@@ -1909,6 +1910,7 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
         INVALID_HOLDER_NAME: "Введите имя владельца телефона.",
         INVALID_HOLDER_PHONE: "Введите полный номер владельца телефона.",
         INVALID_BACKUP_PHONE: "Введите полный номер второй SIM с +998.",
+        SAME_BACKUP_PHONE: "Вторая SIM должна отличаться от основного номера: при краже основная SIM остаётся в телефоне.",
         INSUFFICIENT_FUNDS: "Недостаточно средств в кошельке. Пополните его: Профиль → Кошелёк.",
         DUPLICATE: "Этот телефон уже в списке.",
         OWNED_BY_OTHER: "Этот телефон зарегистрирован у другого пользователя IMEGO.",
@@ -2515,7 +2517,7 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
       holderNameLabel: "Phone holder's name",
       holderPhoneLabel: "Phone holder's number",
       backupPhoneLabel: "Second SIM number",
-      backupPhoneHint: "If the phone is lost, mark it in the Telegram bot with an SMS code sent to one of these numbers.",
+      backupPhoneHint: "If the phone is lost, the SMS code comes to this number and you mark the phone lost with it. The SIM inside the phone may stay with the thief, so enter a different number.",
       backupTag: "SIM 2: {phone}",
       backupAdd: "Add second SIM number",
       backupEdit: "Change",
@@ -2611,6 +2613,7 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
         INVALID_HOLDER_NAME: "Enter the phone holder's name.",
         INVALID_HOLDER_PHONE: "Enter the phone holder's full number.",
         INVALID_BACKUP_PHONE: "Enter the full second SIM number with +998.",
+        SAME_BACKUP_PHONE: "The second SIM must differ from the main number: a stolen phone keeps its main SIM.",
         INSUFFICIENT_FUNDS: "Not enough money in the wallet. Top it up in Profile → Wallet.",
         DUPLICATE: "This phone is already in your list.",
         OWNED_BY_OTHER: "This phone is registered to another IMEGO user.",

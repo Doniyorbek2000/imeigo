@@ -123,6 +123,7 @@ export interface AppStrings {
     imeiHint: string;
     ownerTitle: string;
     ownerHint: string;
+    extraPhone: string;
     call: string;
     checking: string;
     messageLabel: string;
@@ -184,7 +185,7 @@ export const APP_STRINGS: Record<"uz" | "ru" | "en", AppStrings> = {
     },
     lost: {
       title: "Yo'qolgan yoki o'g'irlangan",
-      intro: "Telefonga biriktirilgan raqamlardan birini kiriting: hisob raqamingiz, egasining raqami yoki ikkinchi SIM. Unga SMS-kod keladi: kodni kiritib ariza yuborasiz yoki uni yopasiz.",
+      intro: "Telefonga biriktirilgan raqamlardan birini kiriting: hisob raqamingiz, egasining raqami yoki ikkinchi SIM. SMS-kod ikkinchi SIM raqamiga keladi (telefon ichidagi SIM o'g'rida bo'lishi mumkin): kodni kiritib ariza yuborasiz yoki uni yopasiz.",
       storeTitle: "Mijoz telefoni holati",
       storeIntro: "Mijozning IMEI ga biriktirilgan raqamini kiriting. Kod mijozga SMS bo'lib boradi: undan kodni so'rab, shu yerga kiriting.",
       phoneLabel: "Telefon raqami",
@@ -285,11 +286,12 @@ export const APP_STRINGS: Record<"uz" | "ru" | "en", AppStrings> = {
       imeiHint: "*#06# terib ko'ring yoki telefon qutisi / SIM-lotokdagi raqamni kiriting.",
       ownerTitle: "Telefon egasi",
       ownerHint: "Egasi bu telefonni yo'qolgan deb belgilagan. Qo'ng'iroq qilib, telefonni qaytaring.",
+      extraPhone: "Egasining qo'shimcha raqami",
       call: "Qo'ng'iroq qilish",
       checking: "Bazadan qidirilmoqda…",
       messageLabel: "Xabar (ixtiyoriy)",
       messagePlaceholder: "Masalan: qayerda topdim, qanday qaytarib bersam bo'ladi",
-      submit: "Egasiga xabar yuborish",
+      submit: "Egasini aniqlash",
       matchedTitle: "Egasiga xabar yuborildi. Rahmat!",
       matchedText: "Telefon yo'qolgan deb belgilangan. Egasiga xabar yetkazildi.",
       unmatchedTitle: "Xabaringiz qabul qilindi",
@@ -348,7 +350,7 @@ export const APP_STRINGS: Record<"uz" | "ru" | "en", AppStrings> = {
     },
     lost: {
       title: "Потерян или украден",
-      intro: "Введите один из номеров, привязанных к телефону: номер аккаунта, номер владельца или второй SIM. На него придёт SMS-код — после ввода вы отправите заявку или закроете её.",
+      intro: "Введите один из номеров, привязанных к телефону: номер аккаунта, номер владельца или второй SIM. SMS-код придёт на второй SIM (SIM в самом телефоне может быть у вора) — после ввода вы отправите заявку или закроете её.",
       storeTitle: "Статус телефона клиента",
       storeIntro: "Введите номер клиента, привязанный к IMEI. Код придёт клиенту по SMS: попросите его продиктовать код и введите здесь.",
       phoneLabel: "Номер телефона",
@@ -449,11 +451,12 @@ export const APP_STRINGS: Record<"uz" | "ru" | "en", AppStrings> = {
       imeiHint: "Наберите *#06# или введите номер с коробки / лотка SIM.",
       ownerTitle: "Владелец телефона",
       ownerHint: "Владелец отметил этот телефон как утерянный. Позвоните и верните телефон.",
+      extraPhone: "Дополнительный номер владельца",
       call: "Позвонить",
       checking: "Ищем в базе…",
       messageLabel: "Сообщение (необязательно)",
       messagePlaceholder: "Например: где нашли, как можно вернуть",
-      submit: "Сообщить владельцу",
+      submit: "Найти владельца",
       matchedTitle: "Сообщение отправлено владельцу. Спасибо!",
       matchedText: "Телефон отмечен как утерянный. Владелец получил сообщение.",
       unmatchedTitle: "Сообщение принято",
@@ -512,7 +515,7 @@ export const APP_STRINGS: Record<"uz" | "ru" | "en", AppStrings> = {
     },
     lost: {
       title: "Lost or stolen",
-      intro: "Enter one of the numbers linked to the phone: your account number, the holder's number or the second SIM. It gets an SMS code; type it in to file a report or close it.",
+      intro: "Enter one of the numbers linked to the phone: your account number, the holder's number or the second SIM. The SMS code goes to the second SIM (the SIM inside the phone may be with the thief); type it in to file a report or close it.",
       storeTitle: "Customer's phone status",
       storeIntro: "Enter the customer's number linked to the IMEI. The code goes to the customer by SMS: ask them for it and type it here.",
       phoneLabel: "Phone number",
@@ -613,11 +616,12 @@ export const APP_STRINGS: Record<"uz" | "ru" | "en", AppStrings> = {
       imeiHint: "Dial *#06# or enter the number from the box / SIM tray.",
       ownerTitle: "Phone owner",
       ownerHint: "The owner marked this phone as lost. Call them and give it back.",
+      extraPhone: "Owner's extra number",
       call: "Call",
       checking: "Searching the database…",
       messageLabel: "Message (optional)",
       messagePlaceholder: "For example: where you found it, how to return it",
-      submit: "Tell the owner",
+      submit: "Find the owner",
       matchedTitle: "The owner has been told. Thank you!",
       matchedText: "The phone is marked as lost. The owner got your message.",
       unmatchedTitle: "Message received",

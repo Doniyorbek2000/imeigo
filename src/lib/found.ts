@@ -50,7 +50,7 @@ async function findPublishedLostRecord(imei: string) {
 
 export interface LostPhoneContact {
   name: string;
-  phones: string[]; // "+998901234567": the owner's (or holder's) number and the phone's other SIM
+  phones: string[]; // "+998901234567": the owner's extra (second SIM) number; the main one only if there is none
   device: string | null;
 }
 
@@ -100,11 +100,10 @@ function contactOf(
   reporter: { name: string; phone?: string | null } | null,
 ): LostPhoneContact | null {
   const name = owned?.holderName || owned?.user?.name || reporter?.name || "";
-  const phones = [plusPhone(owned?.holderPhone ?? owned?.user?.phone ?? reporter?.phone), plusPhone(owned?.backupPhone)].filter(
-    (p): p is string => Boolean(p),
-  );
-  if (phones.length === 0) return null;
-  return { name, phones: [...new Set(phones)], device: [record.brand, record.model].filter(Boolean).join(" ") || null };
+  // The main SIM is usually inside the found phone itself, so the finder gets the extra number.
+  const phone = plusPhone(owned?.backupPhone) ?? plusPhone(owned?.holderPhone ?? owned?.user?.phone ?? reporter?.phone);
+  if (!phone) return null;
+  return { name, phones: [phone], device: [record.brand, record.model].filter(Boolean).join(" ") || null };
 }
 
 export async function createFoundReport(input: {

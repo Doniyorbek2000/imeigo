@@ -63,6 +63,16 @@ export async function listPhonesByNumber(phone12: string): Promise<OwnedPhoneVie
 }
 
 /**
+ * Where the LOST code goes: the phones' second SIM numbers, never the main number when a second exists,
+ * because a stolen phone usually still holds its main SIM and the thief would read the code.
+ * Phones saved before the second SIM was required fall back to the number typed in.
+ */
+export function lostCodeTargets(phones: { backupPhone?: string | null }[], phone12: string): string[] {
+  const backups = [...new Set(phones.map((p) => p.backupPhone).filter((n): n is string => Boolean(n)))];
+  return backups.length > 0 ? backups : [phone12];
+}
+
+/**
  * Files an SMS-proven STOLEN/LOST for moderation, or re-labels the phone's open report (keeping its
  * moderation state). Returns the new pending record, or null when an open one was re-labelled.
  */

@@ -38,6 +38,28 @@ function useOwnerContact(imei: string): { contact: OwnerContact | null; isLookin
   return { contact: isCurrent ? state.contact : null, isLooking: digits.length === IMEI_DIGITS && !isCurrent };
 }
 
+/** "Egasining qo'shimcha raqami" with a call button, before sending and on the thank-you screen. */
+function ExtraPhone({ contact, label, call }: { contact: OwnerContact; label: string; call: string }) {
+  return (
+    <div className="mt-3">
+      <p className="text-xs font-semibold text-emerald-800 dark:text-emerald-300">{label}</p>
+      <div className="mt-1.5 grid gap-2 sm:grid-cols-2">
+        {contact.phones.map((phone) => (
+          <a
+            key={phone}
+            href={`tel:${phone}`}
+            aria-label={`${call}: ${prettyPhone(phone)}`}
+            className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 font-mono text-sm font-semibold text-white transition-colors duration-150 hover:bg-emerald-700"
+          >
+            <Phone aria-hidden className="h-4 w-4" />
+            {prettyPhone(phone)}
+          </a>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 const TEXTAREA =
   "w-full resize-y rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-900 outline-none transition " +
   "placeholder:text-slate-400 hover:border-slate-400 focus:border-blue-500 focus:ring-4 focus:ring-blue-500/15 " +
@@ -109,7 +131,14 @@ export default function FoundPhonePage() {
               {result.matched ? <CheckCircle2 aria-hidden className="h-7 w-7" /> : <Info aria-hidden className="h-7 w-7" />}
             </span>
             <h2 className="mt-4 text-lg font-semibold text-slate-900 dark:text-white">{result.matched ? f.matchedTitle : f.unmatchedTitle}</h2>
-            <p className="mx-auto mt-2 max-w-md text-sm text-slate-600 dark:text-slate-400">{result.matched ? f.matchedText : f.unmatchedText}</p>
+            {/* LOST phones show the owner's extra number here; STOLEN ones never do (contact stays null). */}
+            {result.matched && contact ? (
+              <div className="mx-auto max-w-md text-left">
+                <ExtraPhone contact={contact} label={f.extraPhone} call={f.call} />
+              </div>
+            ) : (
+              <p className="mx-auto mt-2 max-w-md text-sm text-slate-600 dark:text-slate-400">{result.matched ? f.matchedText : f.unmatchedText}</p>
+            )}
             <div className="mt-6 flex flex-col justify-center gap-2 sm:flex-row">
               <button
                 type="button"
@@ -161,19 +190,7 @@ export default function FoundPhonePage() {
                   </div>
                 </div>
                 <p className="mt-3 text-sm text-emerald-900 dark:text-emerald-200">{f.ownerHint}</p>
-                <div className="mt-3 grid gap-2 sm:grid-cols-2">
-                  {contact.phones.map((phone) => (
-                    <a
-                      key={phone}
-                      href={`tel:${phone}`}
-                      aria-label={`${f.call}: ${prettyPhone(phone)}`}
-                      className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 font-mono text-sm font-semibold text-white transition-colors duration-150 hover:bg-emerald-700"
-                    >
-                      <Phone aria-hidden className="h-4 w-4" />
-                      {prettyPhone(phone)}
-                    </a>
-                  ))}
-                </div>
+                <ExtraPhone contact={contact} label={f.extraPhone} call={f.call} />
               </section>
             )}
             <div>

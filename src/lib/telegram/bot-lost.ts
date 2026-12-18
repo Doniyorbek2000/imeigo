@@ -2,7 +2,7 @@ import { InlineKeyboard, type Bot, type Context } from "grammy";
 import { normalizeUzPhone } from "../owner";
 import { issueOtp, OTP_LENGTH, verifyOtp } from "../otp";
 import { applyLostAction, maskPhone as masked, verifiedStore } from "../lost-verified";
-import { listPhonesByNumber } from "../phone-status";
+import { listPhonesByNumber, lostCodeTargets } from "../phone-status";
 import { otpMessage, sendSms } from "../sms";
 import { notifyAdmins } from "./notify";
 import { BACK_TO_MENU, chatIdOf, clearPending, requireRole, setPending, tapped, type LostActor } from "./bot-kit";
@@ -147,8 +147,10 @@ export async function handleLostInput(
         issued.error === "CODE_COOLDOWN" ? "⏳ Kod hozirgina yuborildi. 1 daqiqadan so'ng qayta urinib ko'ring." : "⏳ Bu raqamga bir soatda juda ko'p kod yuborildi. Keyinroq urinib ko'ring.",
       ));
     }
+    const targets = lostCodeTargets(phones, phone12);
+    const sentTo = targets.map(masked).join(", ");
     try {
-      await sendSms(phone12, otpMessage(issued.code));
+      for (const to of targets) await sendSms(to, otpMessage(issued.code));
     } catch (err) {
       console.error("[bot-lost] sms failed", err instanceof Error ? err.message : err);
       clearPending(chatId);
@@ -157,8 +159,8 @@ export async function handleLostInput(
     setPending(chatId, { kind: "lost-code", by: input.by, phone12 });
     return void (await ctx.reply(
       input.by === "store"
-        ? `📩 ${masked(phone12)} raqamiga ${OTP_LENGTH} xonali kod yuborildi. Mijozdan kodni so'rab, shu yerga yozing (5 daqiqa amal qiladi).`
-        : `📩 ${masked(phone12)} raqamiga ${OTP_LENGTH} xonali kod yuborildi. Kodni shu yerga yozing (5 daqiqa amal qiladi).`,
+        ? `📩 ${sentTo} raqamiga ${OTP_LENGTH} xonali kod yuborildi. Mijozdan kodni so'rab, shu yerga yozing (5 daqiqa amal qiladi).`
+        : `📩 ${sentTo} raqamiga ${OTP_LENGTH} xonali kod yuborildi. Kodni shu yerga yozing (5 daqiqa amal qiladi).`,
     ));
   }
 

@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { normalizeUzPhone } from "@/lib/owner";
 import { issueOtp } from "@/lib/otp";
 import { maskPhone } from "@/lib/lost-verified";
-import { listPhonesByNumber } from "@/lib/phone-status";
+import { listPhonesByNumber, lostCodeTargets } from "@/lib/phone-status";
 import { rateLimit } from "@/lib/rate-limit";
 import { otpMessage, sendSms } from "@/lib/sms";
 import { storeForMode } from "../shared";
@@ -18,15 +18,18 @@ export async function POST(request: NextRequest) {
 
   const phone12 = normalizeUzPhone(typeof body?.phone === "string" ? body.phone : "");
   if (!phone12) return NextResponse.json({ error: "INVALID_PHONE" }, { status: 400 });
-  if ((await listPhonesByNumber(phone12)).length === 0) return NextResponse.json({ error: "NO_PHONES" }, { status: 404 });
+  const phones = await listPhonesByNumber(phone12);
+  if (phones.length === 0) return NextResponse.json({ error: "NO_PHONES" }, { status: 404 });
 
+  // The code stays bound to the typed number; only the SMS goes to the second SIM.
+  const targets = lostCodeTargets(phones, phone12);
   const issued = await issueOtp(phone12, "LOST");
   if ("error" in issued) return NextResponse.json({ error: issued.error }, { status: 429 });
   try {
-    await sendSms(phone12, otpMessage(issued.code));
+    for (const to of targets) await sendSms(to, otpMessage(issued.code));
   } catch (err) {
     console.error("[lost/send] sms failed", err instanceof Error ? err.message : err);
     return NextResponse.json({ error: "SMS_FAILED" }, { status: 502 });
   }
-  return NextResponse.json({ ok: true, masked: maskPhone(phone12) });
+  return NextResponse.json({ ok: true, masked: targets.map(maskPhone).join(", ") });
 }

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { NextRequest } from "next/server";
 import { buildValidImei } from "../src/lib/luhn";
 import { issueOtp } from "../src/lib/otp";
-import { addOwnedPhone, registerOwnerAccount } from "../src/lib/owner";
+import { addOwnedPhone, linkReport, registerOwnerAccount } from "../src/lib/owner";
 import { createImeiReport } from "../src/lib/store";
 import { findLostPhoneContact } from "../src/lib/found";
 import { lookupImei } from "../src/lib/imei-service";
@@ -54,6 +54,14 @@ test("a found LOST phone shows its owner's name and number; a STOLEN one shows n
   const contact = await findLostPhoneContact(lost);
   assert.equal(contact?.name, "Aziza");
   assert.deepEqual(contact?.phones, [`+${phone12}`]);
+
+  // A saved phone with a second SIM: the finder gets only that number, not the SIM inside the phone.
+  const backup12 = randomPhone12();
+  const { data: added } = await addOwnedPhone({ userId: data.user.id, imei: randomImei(), imei2: null, serialNumber: null, label: null, backupPhone: backup12 });
+  assert.ok("phone" in added);
+  const rec = await publishedRecord(added.phone.imei, "LOST", { submittedById: data.user.id });
+  await linkReport(added.phone.id, rec.data.id);
+  assert.deepEqual((await findLostPhoneContact(added.phone.imei))?.phones, [`+${backup12}`]);
 
   const stolen = randomImei();
   await publishedRecord(stolen, "STOLEN", { submittedById: data.user.id });
