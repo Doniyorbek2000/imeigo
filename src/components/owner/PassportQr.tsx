@@ -39,7 +39,6 @@ export function PassportQr({ imei, title, hint }: Props) {
       <div className="min-w-0">
         <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">{title}</p>
         <p className="mt-1 text-xs leading-4 text-slate-600 dark:text-slate-400">{hint}</p>
-        <p className="mt-2 break-all font-mono text-[11px] text-slate-500 dark:text-slate-400">{url.replace(/^https?:\/\//, "")}</p>
       </div>
     </div>
   );

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { CheckCircle2, ChevronRight, Download, Loader2, LogOut, Smartphone, Users } from "lucide-react";
+import { CheckCircle2, ChevronRight, Download, Handshake, Loader2, LogOut, Smartphone, Users } from "lucide-react";
 import { useApp } from "@/components/AppProvider";
 import { BRAND_MARK_DATA_URI } from "@/lib/brand-mark";
 import { isStandalone } from "@/components/install/useInstallPrompt";
@@ -26,6 +26,8 @@ export default function MyPhonesPage() {
   const [isApp, setIsApp] = useState(true);
   // "Boshqa shaxs telefoni" tile opens /my-phones?for=other: the form then asks for the holder's name and number.
   const [forOther, setForOther] = useState(false);
+  // The "register to a buyer" panel opens from the header button.
+  const [showHandover, setShowHandover] = useState(false);
 
   useEffect(() => {
     setIsApp(isStandalone());
@@ -125,6 +127,19 @@ export default function MyPhonesPage() {
             <div className="min-w-0 flex-1">
               <h1 className="text-xl font-bold leading-[26px] tracking-[-0.15px] text-slate-900 sm:text-2xl dark:text-slate-100">{m.title}</h1>
               <p className="mt-1 text-xs leading-4 text-slate-600 sm:text-sm sm:leading-5 dark:text-slate-400">{m.intro}</p>
+              <button
+                type="button"
+                aria-expanded={showHandover}
+                aria-controls="handover-panel"
+                onClick={() => {
+                  setShowHandover((v) => !v);
+                  requestAnimationFrame(() => document.getElementById("handover-panel")?.scrollIntoView({ behavior: "smooth", block: "start" }));
+                }}
+                className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white transition hover:bg-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
+              >
+                <Handshake aria-hidden className="h-4 w-4" />
+                {m.handover.title}
+              </button>
             </div>
             <button
               type="button"
@@ -136,6 +151,11 @@ export default function MyPhonesPage() {
             </button>
           </header>
           {noticeBanner}
+          {showHandover && (
+            <div id="handover-panel" className="scroll-mt-24">
+              <HandoverPanel onDone={loadPhones} />
+            </div>
+          )}
           {loadFailed && (
             <p role="alert" className="rounded-xl border border-rose-200 bg-rose-100 px-4 py-3 text-sm font-semibold text-rose-900 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300">
               {m.errors.GENERIC}
@@ -167,7 +187,6 @@ export default function MyPhonesPage() {
               ))}
             </ul>
           )}
-          {phones && phones.length > 0 && <HandoverPanel onDone={loadPhones} />}
           <AccountCard
             onNotice={setNotice}
             onDeleted={() => {

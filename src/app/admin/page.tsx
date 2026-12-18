@@ -21,6 +21,7 @@ import { AdminLogin } from "@/components/auth/AdminLogin";
 import { ADMIN_ITEM, AdminChip, AdminSection, BTN_DANGER_SOFT, BTN_PRIMARY } from "@/components/admin/AdminUi";
 import { AdminBannersPanel } from "@/components/admin/AdminBannersPanel";
 import { AdminFoundPanel } from "@/components/admin/AdminFoundPanel";
+import { AdminLostTicketsPanel } from "@/components/admin/AdminLostTicketsPanel";
 import { AdminImeiPanel } from "@/components/admin/AdminImeiPanel";
 import { AdminPaymentsPanel } from "@/components/admin/AdminPaymentsPanel";
 import { AdminAppReleasePanel } from "@/components/admin/AdminAppReleasePanel";
@@ -265,6 +266,7 @@ export default function AdminPanelPage() {
       </AdminSection>
 
       <AdminImeiPanel />
+      <AdminLostTicketsPanel />
       <AdminFoundPanel />
 
       <DisputesPanel onRecordChanged={() => void loadOverview()} />

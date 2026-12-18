@@ -70,6 +70,19 @@ export async function announceNewReport(record: StoredImeiRecord): Promise<void>
   await notifyAdmins(text, new InlineKeyboard().text("✅ Tasdiqlash", `a:ok:${record.id}`).text("❌ Rad etish", `a:no:${record.id}`));
 }
 
+/** A stolen/lost report without an IMEI: an admin has to find the IMEI before it can warn buyers. */
+export async function announceLostTicket(t: { status: string; model: string; ownerName: string; phone: string; extraPhone: string | null; description: string }): Promise<void> {
+  await notifyAdmins(
+    [
+      `🆘 IMEI'siz ariza: ${STATUS_UZ[t.status] ?? t.status}`,
+      `📱 ${t.model}`,
+      `👤 ${t.ownerName} · 📞 ${t.phone}${t.extraPhone ? ` · ${t.extraPhone}` : ""}`,
+      `📝 ${t.description.slice(0, 300)}`,
+      "IMEI'ni topib, admin panelidagi «IMEI'siz arizalar» bo'limida kiriting.",
+    ].join("\n"),
+  );
+}
+
 export async function announceNewPartner(p: { id: string; storeName: string; city: string; phone: string }): Promise<void> {
   await notifyAdmins(
     `🏪 Yangi hamkor do'kon ro'yxatdan o'tdi\n${p.storeName} (${p.city})\n📞 ${p.phone}\n\nSTIR/hujjatlarini tekshirib, tasdiqlang.`,

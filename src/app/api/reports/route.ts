@@ -5,6 +5,7 @@ import { createImeiReport } from "@/lib/store";
 import { decodeTac } from "@/lib/tac-db";
 import { rateLimit } from "@/lib/rate-limit";
 import { announceNewReport } from "@/lib/telegram/events";
+import { contactLine } from "@/lib/lost-ticket";
 
 /**
  * Public: an owner reports their phone stolen or lost. The record starts PENDING and stays
@@ -19,7 +20,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: parsed.error }, { status: 400 });
   }
 
-  const { imei, status, phone, description, caseNumber } = parsed.data;
+  const { imei, status, phone, extraPhone, description, caseNumber } = parsed.data;
   const tac = decodeTac(imei);
   const { data } = await createImeiReport({
     imei,
@@ -30,7 +31,7 @@ export async function POST(request: NextRequest) {
     moderationStatus: "PENDING",
     sourceType: "COMMUNITY",
     storeName: null,
-    contactInfo: phone,
+    contactInfo: contactLine(phone, extraPhone),
     description,
     proofUrl: null,
     contractNumber: caseNumber,

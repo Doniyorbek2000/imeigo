@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { CheckCircle2, Clock, Phone, QrCode, Search, ShieldAlert, ShieldCheck, Smartphone, Trash2, XCircle } from "lucide-react";
+import { CheckCircle2, Clock, Phone, Search, ShieldAlert, ShieldCheck, Smartphone, Trash2, XCircle } from "lucide-react";
 import { useApp } from "@/components/AppProvider";
 import { AuthError } from "@/components/auth/AuthFields";
 import { REPORT_LIMITS, type ReportStatus } from "@/lib/community-report";
@@ -34,7 +34,6 @@ export function PhoneCard({ phone, onChanged }: Props) {
     consent: false,
   });
   const [isBusy, setIsBusy] = useState(false);
-  const [showPassport, setShowPassport] = useState(false);
   const [error, setError] = useState<{ message: string; nonce: number } | null>(null);
 
   const isOpen = phone.reportState === "PENDING" || phone.reportState === "PUBLISHED";
@@ -156,8 +155,8 @@ export function PhoneCard({ phone, onChanged }: Props) {
         />
       ) : (
         <>
-          {/* Phones: two columns (icon buttons drop to a second row); one row from sm, where it fits. */}
-          <div className={`grid grid-cols-2 gap-2 pt-1 ${isOpen ? "sm:grid-cols-[1fr_1fr_auto]" : "sm:grid-cols-[1fr_1fr_auto_auto]"}`}>
+          {/* Two text buttons, plus the delete icon while no report is open. */}
+          <div className={`grid gap-2 pt-1 ${isOpen ? "grid-cols-2" : "grid-cols-[1fr_1fr_auto]"}`}>
             {isOpen ? (
               <button
                 type="button"
@@ -185,15 +184,6 @@ export function PhoneCard({ phone, onChanged }: Props) {
               <Search aria-hidden className="h-4 w-4" />
               {m.checkBtn}
             </Link>
-            <button
-              type="button"
-              aria-label={m.passportBtn}
-              aria-expanded={showPassport}
-              onClick={() => setShowPassport((v) => !v)}
-              className={`${TAP} w-full rounded-xl sm:w-11 ${showPassport ? "bg-blue-600 text-white hover:bg-blue-700" : NEUTRAL_BTN}`}
-            >
-              <QrCode aria-hidden className="h-4 w-4" />
-            </button>
             {!isOpen && (
               <button
                 type="button"
@@ -203,14 +193,14 @@ export function PhoneCard({ phone, onChanged }: Props) {
                   if (!confirm(m.deleteConfirm)) return;
                   void run(() => ownerRequest(`/api/my-phones/${encodeURIComponent(phone.id)}`, "DELETE"), m.deleted);
                 }}
-                className={`${TAP} w-full rounded-xl sm:w-11 bg-slate-100 text-slate-600 hover:bg-rose-100 hover:text-rose-700 dark:bg-slate-800 dark:text-slate-400 dark:hover:bg-rose-500/15 dark:hover:text-rose-300`}
+                className={`${TAP} w-11 rounded-xl bg-slate-100 text-slate-600 hover:bg-rose-100 hover:text-rose-700 dark:bg-slate-800 dark:text-slate-400 dark:hover:bg-rose-500/15 dark:hover:text-rose-300`}
               >
                 <Trash2 aria-hidden className="h-4 w-4" />
               </button>
             )}
           </div>
           <BackupSim phone={phone} onSaved={() => onChanged(m.backupSaved)} />
-          {showPassport && <PassportQr imei={phone.imei} title={m.passportTitle} hint={m.passportHint} />}
+          <PassportQr imei={phone.imei} title={m.passportTitle} hint={m.passportHint} />
           <AuthError message={error?.message ?? null} nonce={error?.nonce ?? 0} />
         </>
       )}

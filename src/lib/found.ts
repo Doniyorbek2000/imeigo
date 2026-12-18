@@ -165,7 +165,7 @@ export async function listFoundReports(status: "OPEN" | "ALL", limit = 100): Pro
           model: record?.model ?? null,
           recordStatus: record?.status ?? null,
           ownerName: owner?.name ?? null,
-          ownerPhone: owner?.phone ?? record?.contactInfo ?? null, // guest reports keep the number on the record
+          ownerPhone: record?.contactInfo ?? owner?.phone ?? null, // the record keeps the reporter's numbers, extra one included
         };
       });
     },
@@ -182,7 +182,7 @@ export async function listFoundReports(status: "OPEN" | "ALL", limit = 100): Pro
             model: record?.model ?? null,
             recordStatus: record?.status ?? null,
             ownerName: owner?.name ?? null,
-            ownerPhone: owner?.phone ?? record?.contactInfo ?? null, // guest reports keep the number on the record
+            ownerPhone: record?.contactInfo ?? owner?.phone ?? null, // the record keeps the reporter's numbers, extra one included
           };
         }),
     }),

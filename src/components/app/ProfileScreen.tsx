@@ -129,18 +129,23 @@ export function ProfileScreen() {
               <p className="truncate text-sm text-slate-600 dark:text-slate-400">{displayLogin(session.email)}</p>
             </div>
           </div>
-          <dl className="mt-4 grid grid-cols-3 divide-x divide-slate-200 border-t border-slate-200 pt-3 text-center dark:divide-slate-800 dark:border-slate-800">
+          {/* Each counter opens the screen it counts: saved phones (and their reports) or the check history. */}
+          <div className="mt-4 grid grid-cols-3 divide-x divide-slate-200 border-t border-slate-200 pt-3 text-center dark:divide-slate-800 dark:border-slate-800">
             {[
-              { label: p.statPhones, value: phones.length },
-              { label: p.statChecks, value: checks.length },
-              { label: p.statReports, value: openReports },
+              { label: p.statPhones, value: phones.length, href: session.role === "ADMIN" ? "/admin" : "/my-phones" },
+              { label: p.statChecks, value: checks.length, href: "/history" },
+              { label: p.statReports, value: openReports, href: session.role === "ADMIN" ? "/admin" : "/my-phones" },
             ].map((s) => (
-              <div key={s.label} className="flex flex-col-reverse gap-0.5">
-                <dt className="text-xs text-slate-600 dark:text-slate-400">{s.label}</dt>
-                <dd className="text-lg font-bold text-slate-900 dark:text-white">{s.value}</dd>
-              </div>
+              <Link
+                key={s.label}
+                href={s.href}
+                className="flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-xl transition-colors active:bg-slate-100 dark:active:bg-slate-800"
+              >
+                <span className="text-lg font-bold text-slate-900 dark:text-white">{s.value}</span>
+                <span className="text-xs text-slate-600 dark:text-slate-400">{s.label}</span>
+              </Link>
             ))}
-          </dl>
+          </div>
           {balance !== null && (
             <Link
               href="/wallet"

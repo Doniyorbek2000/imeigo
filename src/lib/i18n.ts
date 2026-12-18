@@ -559,7 +559,23 @@ export interface Dictionary {
     sentTitle: string;
     sentText: string;
     another: string;
-    errors: Record<"INVALID_IMEI" | "INVALID_STATUS" | "INVALID_PHONE" | "INVALID_DESCRIPTION" | "CONSENT_REQUIRED" | "RATE_LIMITED" | "GENERIC", string>;
+    /** Report without an IMEI: matched by the numbers and SMS-proven, else sent to an admin. */
+    noImeiToggle: string;
+    withImeiToggle: string;
+    noImeiHint: string;
+    modelLabel: string;
+    modelPlaceholder: string;
+    ownerNameLabel: string;
+    extraPhoneLabel: string;
+    extraPhoneHint: string;
+    codeSentTo: string;
+    codeLabel: string;
+    confirmBtn: string;
+    noSmsBtn: string;
+    autoTitle: string;
+    autoText: string;
+    ticketText: string;
+    errors: Record<"INVALID_IMEI" | "INVALID_STATUS" | "INVALID_PHONE" | "INVALID_EXTRA_PHONE" | "INVALID_DESCRIPTION" | "INVALID_MODEL" | "INVALID_NAME" | "CONSENT_REQUIRED" | "INVALID_CODE" | "CODE_COOLDOWN" | "CODE_LIMIT" | "SMS_FAILED" | "RATE_LIMITED" | "GENERIC", string>;
   };
 }
 
@@ -1233,12 +1249,34 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
       sentTitle: "Xabaringiz qabul qilindi",
       sentText: "Admin uni tekshiradi. Tasdiqlangach, bu IMEI ni tekshirgan har bir xaridor ogohlantirish ko'radi.",
       another: "Yana bir telefon haqida xabar berish",
+      noImeiToggle: "IMEI'ni bilmayman",
+      withImeiToggle: "IMEI'ni bilaman",
+      noImeiHint: "IMEI'siz ham bo'ladi. Raqamlaringizga bog'langan, IMEGO'da saqlangan telefonni qidiramiz: SMS-kod bilan tasdiqlasangiz, u avtomatik belgilanadi. Topilmasa, ariza adminga boradi: u IMEI'ni topib bazaga qo'shadi.",
+      modelLabel: "Telefon modeli",
+      modelPlaceholder: "Masalan: Samsung Galaxy A55, qora",
+      ownerNameLabel: "Ism-familiyangiz",
+      extraPhoneLabel: "Qo'shimcha telefon raqami",
+      extraPhoneHint: "Telefon topilsa, shu raqamga ham bog'lanamiz. Ikkinchi SIM yoki yaqiningiz raqami.",
+      codeSentTo: "{masked} raqamiga SMS-kod yuborildi: bu raqamga bog'langan telefoningiz IMEGO'da saqlangan.",
+      codeLabel: "SMS-kod",
+      confirmBtn: "Tasdiqlash",
+      noSmsBtn: "SMS kelmadi",
+      autoTitle: "Telefoningiz belgilandi",
+      autoText: "Raqamingizga bog'langan telefon belgilandi: {names}. Admin tasdiqlagach, uni tekshirgan xaridorlar ogohlantirish ko'radi.",
+      ticketText: "Raqamlaringizga bog'langan telefon topilmadi. Ariza adminga yuborildi: u IMEI'ni topib bazaga qo'shadi va siz bilan bog'lanadi.",
       errors: {
         INVALID_IMEI: "IMEI noto'g'ri: 15 ta raqamni tekshiring.",
         INVALID_STATUS: "O'g'irlandi yoki yo'qoldi — birini tanlang.",
         INVALID_PHONE: "Telefon raqamini to'liq kiriting.",
         INVALID_DESCRIPTION: "Nima bo'lganini kamida 20 belgi bilan yozing.",
         CONSENT_REQUIRED: "Ma'lumotlar to'g'riligini tasdiqlang.",
+        INVALID_EXTRA_PHONE: "Qo'shimcha raqamni to'liq kiriting yoki bo'sh qoldiring.",
+        INVALID_MODEL: "Telefon modelini yozing.",
+        INVALID_NAME: "Ism-familiyangizni yozing.",
+        INVALID_CODE: "SMS-kod noto'g'ri yoki muddati o'tgan.",
+        CODE_COOLDOWN: "Kod hozirgina yuborildi. 1 daqiqadan so'ng qayta urining.",
+        CODE_LIMIT: "Bu raqamga juda ko'p kod yuborildi. 1 soatdan so'ng urinib ko'ring.",
+        SMS_FAILED: "SMS yuborib bo'lmadi. Birozdan so'ng qayta urinib ko'ring.",
         RATE_LIMITED: "Juda ko'p urinish. Bir soatdan keyin qayta yuboring.",
         GENERIC: "Yuborib bo'lmadi. Internetni tekshirib, qayta urinib ko'ring.",
       },
@@ -1913,12 +1951,34 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
       sentTitle: "Сообщение принято",
       sentText: "Администратор его проверит. После подтверждения каждый покупатель, проверивший этот IMEI, увидит предупреждение.",
       another: "Сообщить ещё об одном телефоне",
+      noImeiToggle: "Не знаю IMEI",
+      withImeiToggle: "Знаю IMEI",
+      noImeiHint: "Можно и без IMEI. Мы найдём телефон, сохранённый в IMEGO и привязанный к вашим номерам: подтвердите SMS-кодом, и он отметится автоматически. Если не найдём, заявка уйдёт администратору: он найдёт IMEI и добавит в базу.",
+      modelLabel: "Модель телефона",
+      modelPlaceholder: "Например: Samsung Galaxy A55, чёрный",
+      ownerNameLabel: "Имя и фамилия",
+      extraPhoneLabel: "Дополнительный номер",
+      extraPhoneHint: "Если телефон найдётся, позвоним и на этот номер. Вторая SIM или номер близкого.",
+      codeSentTo: "SMS-код отправлен на {masked}: к этому номеру привязан ваш телефон в IMEGO.",
+      codeLabel: "SMS-код",
+      confirmBtn: "Подтвердить",
+      noSmsBtn: "SMS не пришло",
+      autoTitle: "Телефон отмечен",
+      autoText: "Отмечен телефон, привязанный к вашему номеру: {names}. После проверки администратором покупатели увидят предупреждение.",
+      ticketText: "Телефон, привязанный к вашим номерам, не найден. Заявка отправлена администратору: он найдёт IMEI, добавит в базу и свяжется с вами.",
       errors: {
         INVALID_IMEI: "Неверный IMEI: проверьте 15 цифр.",
         INVALID_STATUS: "Выберите: украден или потерян.",
         INVALID_PHONE: "Введите номер телефона полностью.",
         INVALID_DESCRIPTION: "Опишите, что случилось, минимум 20 символов.",
         CONSENT_REQUIRED: "Подтвердите, что данные верны.",
+        INVALID_EXTRA_PHONE: "Введите дополнительный номер полностью или оставьте пустым.",
+        INVALID_MODEL: "Укажите модель телефона.",
+        INVALID_NAME: "Укажите имя и фамилию.",
+        INVALID_CODE: "SMS-код неверный или истёк.",
+        CODE_COOLDOWN: "Код только что отправлен. Повторите через минуту.",
+        CODE_LIMIT: "На этот номер отправлено слишком много кодов. Попробуйте через час.",
+        SMS_FAILED: "Не удалось отправить SMS. Попробуйте чуть позже.",
         RATE_LIMITED: "Слишком много попыток. Попробуйте через час.",
         GENERIC: "Не удалось отправить. Проверьте интернет и попробуйте снова.",
       },
@@ -2593,12 +2653,34 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
       sentTitle: "Report received",
       sentText: "An admin will review it. Once approved, every buyer who checks this IMEI will see a warning.",
       another: "Report another phone",
+      noImeiToggle: "I don't know the IMEI",
+      withImeiToggle: "I know the IMEI",
+      noImeiHint: "You can report without the IMEI. We look for a phone saved in IMEGO under your numbers: confirm with an SMS code and it is marked automatically. If none is found, the report goes to an admin, who finds the IMEI and adds it.",
+      modelLabel: "Phone model",
+      modelPlaceholder: "For example: Samsung Galaxy A55, black",
+      ownerNameLabel: "Your full name",
+      extraPhoneLabel: "Extra phone number",
+      extraPhoneHint: "If the phone is found, we also call this number. A second SIM or a relative's number.",
+      codeSentTo: "SMS code sent to {masked}: a phone saved in IMEGO is linked to this number.",
+      codeLabel: "SMS code",
+      confirmBtn: "Confirm",
+      noSmsBtn: "No SMS came",
+      autoTitle: "Your phone is marked",
+      autoText: "Marked the phone linked to your number: {names}. Once an admin approves it, buyers who check it see a warning.",
+      ticketText: "No phone is linked to your numbers. The report went to an admin, who will find the IMEI, add it and contact you.",
       errors: {
         INVALID_IMEI: "Invalid IMEI: check the 15 digits.",
         INVALID_STATUS: "Choose stolen or lost.",
         INVALID_PHONE: "Enter your full phone number.",
         INVALID_DESCRIPTION: "Describe what happened in at least 20 characters.",
         CONSENT_REQUIRED: "Confirm the details are true.",
+        INVALID_EXTRA_PHONE: "Enter the full extra number or leave it empty.",
+        INVALID_MODEL: "Enter the phone model.",
+        INVALID_NAME: "Enter your full name.",
+        INVALID_CODE: "The SMS code is wrong or expired.",
+        CODE_COOLDOWN: "A code was just sent. Try again in a minute.",
+        CODE_LIMIT: "Too many codes to this number. Try again in an hour.",
+        SMS_FAILED: "Could not send the SMS. Try again shortly.",
         RATE_LIMITED: "Too many attempts. Try again in an hour.",
         GENERIC: "Couldn't send. Check your connection and try again.",
       },

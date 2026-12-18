@@ -35,22 +35,22 @@ enum CheckChannel {
 }
 
 model User {
-  id           String        @id @default(cuid())
-  email        String        @unique
-  name         String
-  phone        String?
+  id                String   @id @default(cuid())
+  email             String   @unique
+  name              String
+  phone             String?
   // Phone owners log in with `email` = "tel:998…"; this optional real email is a second login for them.
   // shortcut: uniqueness is checked in code (a @unique on an existing table blocks `db push`); add it via a migration if ever needed.
-  ownerEmail   String?
-  passwordHash String
-  role         UserRole      @default(USER)
+  ownerEmail        String?
+  passwordHash      String
+  role              UserRole @default(USER)
   // Telegram bot management: chat bound via t.me/<bot>?start=u_<token>; indexed, not unique, so db push needs no data-loss flag.
   telegramChatId    String?
   telegramLinkToken String?
   // Prepaid wallet in so'm: each new record is paid from it (see src/lib/wallet.ts).
-  walletBalance Int          @default(0)
-  createdAt    DateTime      @default(now())
-  updatedAt    DateTime      @updatedAt
+  walletBalance     Int      @default(0)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
 
   partnerStore PartnerStore?
   imeiRecords  ImeiRecord[]  @relation("SubmittedByUser")
@@ -136,6 +136,26 @@ model FoundReport {
   @@index([imei])
 }
 
+// Stolen/lost report from someone who does not know the IMEI: model, name and numbers only. A check cannot match it,
+// so an admin finds the IMEI (box, receipt, operator) and turns it into a normal record (recordId).
+model LostTicket {
+  id            String    @id @default(cuid())
+  status        String // STOLEN | LOST
+  model         String
+  ownerName     String
+  phone         String
+  extraPhone    String?
+  description   String
+  caseNumber    String?
+  submittedById String?
+  state         String    @default("OPEN") // OPEN | DONE | CLOSED
+  recordId      String?
+  createdAt     DateTime  @default(now())
+  closedAt      DateTime?
+
+  @@index([state])
+}
+
 // Admin-managed ads on the app home screen (at most 10). The image lives in the row: no upload folder to lose on redeploy.
 model Banner {
   id        String   @id @default(cuid())
@@ -152,23 +172,23 @@ model Banner {
 }
 
 model PartnerStore {
-  id           String       @id @default(cuid())
-  userId       String       @unique
-  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
-  storeName    String
-  legalName    String?
-  city         String       @default("Toshkent")
-  address      String?
-  phone        String
-  taxId        String? // STIR (9 digits) or PINFL (14) — admin checks it before verifying
+  id                String    @id @default(cuid())
+  userId            String    @unique
+  user              User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  storeName         String
+  legalName         String?
+  city              String    @default("Toshkent")
+  address           String?
+  phone             String
+  taxId             String? // STIR (9 digits) or PINFL (14) — admin checks it before verifying
   telegramChatId    String? // store owner's chat for "your installment phone was just checked" alerts
   telegramLinkToken String? // one-time token for t.me/<bot>?start=link_<token>; 128-bit random, indexed not unique so db push needs no data-loss flag
-  verified     Boolean      @default(false)
-  verifiedAt   DateTime?
-  createdAt    DateTime     @default(now())
-  updatedAt    DateTime     @updatedAt
+  verified          Boolean   @default(false)
+  verifiedAt        DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
 
-  imeiRecords  ImeiRecord[]
+  imeiRecords ImeiRecord[]
 
   @@index([telegramLinkToken])
 }
@@ -180,7 +200,7 @@ model ImeiRecord {
   imei2            String? // second SIM slot IMEI: a dual-SIM phone must be found by either one
   imei2Sha256      String?
   serialNumber     String? // uppercase A-Z0-9; survives an IMEI rewrite, so buyers can search by it
-  externalRef     String?          @unique // e.g. "MDM:<deviceId>" — upsert key for integrations
+  externalRef      String?          @unique // e.g. "MDM:<deviceId>" — upsert key for integrations
   tac              String
   brand            String?
   model            String?
@@ -197,13 +217,13 @@ model ImeiRecord {
   createdAt        DateTime         @default(now())
   updatedAt        DateTime         @updatedAt
 
-  partnerStoreId   String?
-  partnerStore     PartnerStore?    @relation(fields: [partnerStoreId], references: [id], onDelete: SetNull)
+  partnerStoreId String?
+  partnerStore   PartnerStore? @relation(fields: [partnerStoreId], references: [id], onDelete: SetNull)
 
-  submittedById    String?
-  submittedBy      User?            @relation("SubmittedByUser", fields: [submittedById], references: [id], onDelete: SetNull)
+  submittedById String?
+  submittedBy   User?   @relation("SubmittedByUser", fields: [submittedById], references: [id], onDelete: SetNull)
 
-  checkLogs        CheckLog[]
+  checkLogs CheckLog[]
 
   @@index([imei])
   @@index([imeiSha256])
@@ -216,17 +236,17 @@ model ImeiRecord {
 }
 
 model CheckLog {
-  id            String       @id @default(cuid())
-  imei          String
-  tac           String?
-  luhnValid     Boolean
-  resultStatus  String
-  channel       CheckChannel @default(WEB)
-  clientIpHash  String?
-  telegramUser  String?
-  imeiRecordId  String?
-  imeiRecord    ImeiRecord?  @relation(fields: [imeiRecordId], references: [id], onDelete: SetNull)
-  createdAt     DateTime     @default(now())
+  id           String       @id @default(cuid())
+  imei         String
+  tac          String?
+  luhnValid    Boolean
+  resultStatus String
+  channel      CheckChannel @default(WEB)
+  clientIpHash String?
+  telegramUser String?
+  imeiRecordId String?
+  imeiRecord   ImeiRecord?  @relation(fields: [imeiRecordId], references: [id], onDelete: SetNull)
+  createdAt    DateTime     @default(now())
 
   @@index([imei])
   @@index([createdAt])
