@@ -1,6 +1,7 @@
 import { prisma } from "./prisma";
 import { createImeiReport, withDb, type StoredImeiRecord } from "./store";
 import { decodeTac } from "./tac-db";
+import { hideHolderData } from "./holder-privacy";
 import {
   isReportOpen,
   linkReport,
@@ -60,6 +61,11 @@ export async function listPhonesByNumber(phone12: string): Promise<OwnedPhoneVie
     },
   );
   return data;
+}
+
+/** The phone as the person on this number may see it: the holder and the second SIM see it whole, the registrar does not. */
+export function viewForNumber(phone: OwnedPhoneView, phone12: string): OwnedPhoneView {
+  return phone.holderPhone === phone12 || phone.backupPhone === phone12 ? phone : hideHolderData(phone);
 }
 
 /**

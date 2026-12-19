@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { validateImeiLuhn } from "@/lib/luhn";
-import { maskPhone } from "@/lib/lost-verified";
+import { maskName, maskPhone } from "@/lib/mask";
 import { normalizeUzPhone } from "@/lib/owner";
 import { rateLimit } from "@/lib/rate-limit";
 import { otpMessage, sendSms } from "@/lib/sms";
 import { notifyUser } from "@/lib/telegram/notify";
-import { confirmHandover, HANDOVER_NAME_MAX, listHandovers, maskName, startHandover } from "@/lib/transfer";
+import { confirmHandover, HANDOVER_NAME_MAX, listHandovers, startHandover } from "@/lib/transfer";
 import { requireSession } from "../session";
 
 const STATUS: Record<string, number> = {

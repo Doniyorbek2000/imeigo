@@ -1,8 +1,9 @@
 import { InlineKeyboard, type Bot, type Context } from "grammy";
 import { normalizeUzPhone } from "../owner";
 import { issueOtp, OTP_LENGTH, verifyOtp } from "../otp";
-import { applyLostAction, maskPhone as masked, verifiedStore } from "../lost-verified";
-import { listPhonesByNumber, lostCodeTargets } from "../phone-status";
+import { applyLostAction, verifiedStore } from "../lost-verified";
+import { maskPhone as masked } from "../mask";
+import { listPhonesByNumber, lostCodeTargets, viewForNumber } from "../phone-status";
 import { otpMessage, sendSms } from "../sms";
 import { notifyAdmins } from "./notify";
 import { BACK_TO_MENU, chatIdOf, clearPending, requireRole, setPending, tapped, type LostActor } from "./bot-kit";
@@ -176,12 +177,13 @@ export async function handleLostInput(
   verified.set(chatId, { phone12: input.phone12, by: input.by, at: Date.now() });
   const phones = await listPhonesByNumber(input.phone12);
   await ctx.reply(`✅ Raqam tasdiqlandi. Telefonni tanlang va holatini belgilang (${VERIFIED_TTL_MS / 60000} daqiqa ichida):`);
-  for (const p of phones) {
+  for (const phone of phones) {
+    const p = viewForNumber(phone, input.phone12);
     const open = p.reportState === "PENDING" || p.reportState === "PUBLISHED";
     const kb = new InlineKeyboard().text("🔴 O'g'irlandi", `l:s:${p.id}`).text("🟠 Yo'qoldi", `l:l:${p.id}`);
     if (open) kb.row().text("✅ Topildi", `l:f:${p.id}`);
     const state = open ? (p.reportStatus === "STOLEN" ? "🔴 O'g'irlangan" : "🟠 Yo'qolgan") : "🟢 Faol";
-    await ctx.reply(`📱 ${deviceName(p)}\nIMEI: ${p.imei}${p.holderName ? `\n👤 ${p.holderName}` : ""}\nHozir: ${state}`, { reply_markup: kb });
+    await ctx.reply(`📱 ${deviceName(p)}${p.imei ? `\nIMEI: ${p.imei}` : ""}${p.holderName ? `\n👤 ${p.holderName}` : ""}\nHozir: ${state}`, { reply_markup: kb });
   }
 }
 

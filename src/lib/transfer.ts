@@ -3,7 +3,7 @@ import bcrypt from "bcryptjs";
 import { prisma } from "./prisma";
 import { makeId, withDb } from "./store";
 import { decodeTac } from "./tac-db";
-import { maskPhone } from "./lost-verified";
+import { maskName, maskPhone } from "./mask";
 import { isReportOpen, MAX_OWNED_PHONES, normalizeUzPhone, ownerLoginKey, type StoredOwnedPhone, toStoredOwnedPhone } from "./owner";
 import { issueOtp, verifyOtp } from "./otp";
 import { ledgerMoveDemo, ledgerMoveTx, recordPrice, walletOwner, WALLET_SPENT } from "./wallet";
@@ -102,7 +102,8 @@ export async function startTransfer(buyerId: string, imei: string, now = Date.no
 export type ConfirmResult =
   | { error: Refusal | "INVALID_CODE" }
   | { error: "INSUFFICIENT_FUNDS"; price: number; balance: number }
-  | { phoneId: string; fromUserId: string; price: number };
+  /** heldName: set when the old owner had registered it for someone else, so their notice must not carry the IMEI. */
+  | { phoneId: string; fromUserId: string; price: number; heldName: string | null };
 
 /** Checks the old owner's code and moves the phone to the buyer, charging the buyer in the same transaction. */
 export async function confirmTransfer(buyer: { userId: string; role: Role }, imei: string, code: string, now = Date.now()): Promise<ConfirmResult> {
@@ -131,6 +132,7 @@ export async function confirmTransfer(buyer: { userId: string; role: Role }, ime
     createdAt: new Date(now).toISOString(),
   };
   const note = `Telefon o'tkazildi: ${phone.imei}`;
+  const heldName = phone.holderName ? phone.label || maskName(phone.holderName) : null;
   const reset = { userId: buyer.userId, ...CLEARED };
   try {
     const { data } = await withDb<ConfirmResult>(
@@ -141,7 +143,7 @@ export async function confirmTransfer(buyer: { userId: string; role: Role }, ime
           if (price > 0) await ledgerMoveTx(tx, { userId: buyer.userId, amount: -price, kind: "CHARGE", note, createdBy: null });
           const { id: _id, createdAt: _at, ...row } = record;
           await tx.phoneTransfer.create({ data: row });
-          return { phoneId: phone.id, fromUserId: ownerId, price };
+          return { phoneId: phone.id, fromUserId: ownerId, price, heldName };
         }),
       (db) => {
         const row = (db.ownedPhones ?? []).find((p) => p.id === phone.id && p.userId === ownerId);
@@ -149,7 +151,7 @@ export async function confirmTransfer(buyer: { userId: string; role: Role }, ime
         if (price > 0) ledgerMoveDemo(db, { userId: buyer.userId, amount: -price, kind: "CHARGE", note, createdBy: null });
         Object.assign(row, reset);
         db.phoneTransfers = [...(db.phoneTransfers ?? []), record];
-        return { result: { phoneId: phone.id, fromUserId: ownerId, price }, dirty: true };
+        return { result: { phoneId: phone.id, fromUserId: ownerId, price, heldName }, dirty: true };
       }
     );
     return data;
@@ -179,16 +181,6 @@ interface HandoverPlan {
   held: StoredOwnedPhone | null;
   /** The customer's account on that number; null when one has to be made. */
   recipientId: string | null;
-}
-
-/** "Alisher Valiyev" → "Al***** Va*****": enough for the seller to recognise the sale, not to reach the person. */
-export function maskName(name: string): string {
-  return name
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean)
-    .map((w) => (w.length <= 2 ? `${w[0]}*` : `${w.slice(0, 2)}${"*".repeat(Math.min(w.length - 2, 5))}`))
-    .join(" ");
 }
 
 async function planHandover(senderId: string, imei: string, phone12: string): Promise<HandoverPlan | { error: HandoverRefusal }> {

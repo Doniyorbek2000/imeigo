@@ -1,5 +1,6 @@
 import { InlineKeyboard } from "grammy";
 import { moderateImeiRecord, setPartnerVerification, type StoredImeiRecord } from "../store";
+import { heldPhoneName } from "../holder-privacy";
 import { walletOwner } from "../wallet";
 import { som } from "./bot-kit";
 import { mdmCall } from "./mdm-client";
@@ -54,6 +55,12 @@ const STATUS_UZ: Record<string, string> = {
 
 function deviceLine(r: Pick<StoredImeiRecord, "brand" | "model" | "imei">): string {
   return `📱 ${[r.brand, r.model].filter(Boolean).join(" ") || "Telefon"}\nIMEI: ${r.imei}`;
+}
+
+/** The device line for a user's own notice: a phone they registered for someone else is named without its IMEI. */
+async function deviceLineFor(userId: string, r: Parameters<typeof deviceLine>[0]): Promise<string> {
+  const held = await heldPhoneName(userId, r.imei);
+  return held ? `📱 ${held}` : deviceLine(r);
 }
 
 /** A buyer/owner report waits for review: admins get it with approve/reject buttons. */
@@ -113,7 +120,8 @@ export async function announceFoundPhone(f: {
 }): Promise<void> {
   const finder = [`👤 ${f.finderName}`, f.finderPhone ? `📞 ${f.finderPhone}` : null, f.message ? `📝 ${f.message.slice(0, 300)}` : null].filter(Boolean).join("\n");
   const device = `📱 ${f.device ?? "Telefon"}\nIMEI: ${f.imei}`;
-  await notifyUser(f.ownerUserId, `📢 Yo'qolgan telefoningizni topgan odam bog'lanmoqchi!\n${device}\n\n${finder}`);
+  const held = f.ownerUserId ? await heldPhoneName(f.ownerUserId, f.imei) : null;
+  await notifyUser(f.ownerUserId, `📢 Yo'qolgan telefoningizni topgan odam bog'lanmoqchi!\n${held ? `📱 ${held}` : device}\n\n${finder}`);
   await notifyAdmins(
     `📢 Topilgan telefon xabari${f.matched ? "" : " (bazada yo'qolgan deb belgilanmagan)"}\n${device}\n\nTopgan odam:\n${finder}${
       f.matched && !f.ownerUserId ? "\n\nEgasining hisobi yo'q: arizadagi raqam orqali bog'laning." : ""
@@ -135,7 +143,7 @@ export async function moderateReport(recordId: string, action: "APPROVE" | "REJE
       action === "APPROVE"
         ? "✅ Arizangiz tasdiqlandi: telefon bazada ko'rsatilmoqda."
         : "❌ Arizangiz rad etildi. Savollar bo'lsa, botga yozing.";
-    await notifyUser(record.submittedById, `${verdict}\n${deviceLine(record)}`);
+    await notifyUser(record.submittedById, `${verdict}\n${await deviceLineFor(record.submittedById, record)}`);
   }
   return result;
 }
@@ -164,12 +172,17 @@ export async function announceVerifiedStatus(p: {
   by: string;
 }): Promise<void> {
   const label = p.status === "FOUND" ? "Topildi (ariza yopildi)" : `${STATUS_UZ[p.status]} (moderatsiyada)`;
-  const text = `🔐 SMS-kod bilan tasdiqlandi: ${label}\n${deviceLine(p.device)}\n👤 ${p.by}`;
-  await Promise.all([notifyUser(p.ownerUserId, text), notifyAdmins(text)]);
+  const text = (device: string) => `🔐 SMS-kod bilan tasdiqlandi: ${label}\n${device}\n👤 ${p.by}`;
+  await Promise.all([notifyUser(p.ownerUserId, text(await deviceLineFor(p.ownerUserId, p.device))), notifyAdmins(text(deviceLine(p.device)))]);
 }
 
 /** An admin set a status by IMEI: accounts that saved the phone are told. */
 export async function announceAdminStatus(ownerIds: string[], imei: string, status: string): Promise<void> {
   const label = status === "CLEAN" ? "Toza (ochiq yozuvlar yopildi)" : (STATUS_UZ[status] ?? status);
-  await Promise.all(ownerIds.map((id) => notifyUser(id, `ℹ️ Administrator telefon holatini o'zgartirdi: ${label}\nIMEI: ${imei}`)));
+  await Promise.all(
+    ownerIds.map(async (id) => {
+      const held = await heldPhoneName(id, imei);
+      await notifyUser(id, `ℹ️ Administrator telefon holatini o'zgartirdi: ${label}\n${held ? `📱 ${held}` : `IMEI: ${imei}`}`);
+    }),
+  );
 }

@@ -1,3 +1,4 @@
+import { maskPhone } from "./mask";
 import { closeVerifiedReport, listPhonesByNumber, publishVerifiedReport } from "./phone-status";
 import { getPartnerStore, type StoredPartnerStore } from "./store";
 import { announceNewReport, announceVerifiedStatus } from "./telegram/events";
@@ -9,10 +10,6 @@ import { announceNewReport, announceVerifiedStatus } from "./telegram/events";
 
 export type LostAction = "STOLEN" | "LOST" | "FOUND";
 export type LostActor = "self" | "store";
-
-export function maskPhone(phone12: string): string {
-  return `+${phone12.slice(0, 5)} *** ** ${phone12.slice(10)}`;
-}
 
 /** The store acting with a customer's code, only while it is verified. */
 export async function verifiedStore(partnerStoreId: string | null | undefined): Promise<StoredPartnerStore | null> {

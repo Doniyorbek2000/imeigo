@@ -2,7 +2,7 @@ import { SignJWT, jwtVerify } from "jose";
 import { NextResponse } from "next/server";
 import { getCurrentSession } from "@/lib/auth";
 import { verifiedStore, type LostActor } from "@/lib/lost-verified";
-import { listPhonesByNumber } from "@/lib/phone-status";
+import { listPhonesByNumber, viewForNumber } from "@/lib/phone-status";
 import type { StoredPartnerStore } from "@/lib/store";
 
 /** Proof that a number's SMS code was typed back: a short-lived signed cookie scoped to /api/lost. */
@@ -49,9 +49,9 @@ export async function storeForMode(by: LostActor): Promise<StoredPartnerStore | 
 
 /** What the page shows for each linked phone: no owner contact details. */
 export async function phonesView(phone12: string) {
-  return (await listPhonesByNumber(phone12)).map((p) => ({
+  return (await listPhonesByNumber(phone12)).map((phone) => viewForNumber(phone, phone12)).map((p) => ({
     id: p.id,
-    name: p.label || [p.brand, p.model].filter(Boolean).join(" ") || null,
+    name: p.label || [p.brand, p.model].filter(Boolean).join(" ") || (p.imei ? null : p.holderName) || null,
     imei: p.imei,
     holderName: p.holderName ?? null,
     open: p.reportState === "PENDING" || p.reportState === "PUBLISHED",

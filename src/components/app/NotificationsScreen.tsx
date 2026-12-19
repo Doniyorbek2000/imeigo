@@ -63,7 +63,13 @@ export function NotificationsScreen() {
               <span className="min-w-0 text-sm">
                 <span className="block font-bold text-slate-900 dark:text-white">{n.foundTitle}</span>
                 <span className="mt-0.5 block text-xs text-slate-700 dark:text-slate-300">
-                  {f.finderName} · <span className="font-mono">{f.imei}</span>
+                  {f.finderName}
+                  {f.imei && (
+                    <>
+                      {" "}
+                      · <span className="font-mono">{f.imei}</span>
+                    </>
+                  )}
                 </span>
                 {f.message && <span className="mt-1 block text-xs text-slate-700 dark:text-slate-300">{f.message}</span>}
                 {f.finderPhone && (
@@ -93,7 +99,13 @@ export function NotificationsScreen() {
                   <span className="min-w-0">
                     <span className="block text-sm font-bold text-slate-900 dark:text-white">{n.report[p.reportState as ReportState]}</span>
                     <span className="mt-0.5 block truncate text-xs text-slate-600 dark:text-slate-400">
-                      {p.label || [p.brand, p.model].filter(Boolean).join(" ") || "IMEI"} · <span className="font-mono">{p.imei}</span>
+                      {p.label || p.holderName || [p.brand, p.model].filter(Boolean).join(" ") || "IMEI"}
+                      {p.imei && (
+                        <>
+                          {" "}
+                          · <span className="font-mono">{p.imei}</span>
+                        </>
+                      )}
                     </span>
                   </span>
                 </Link>

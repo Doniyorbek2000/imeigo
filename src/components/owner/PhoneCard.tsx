@@ -36,6 +36,8 @@ export function PhoneCard({ phone, onChanged }: Props) {
   const [isBusy, setIsBusy] = useState(false);
   const [error, setError] = useState<{ message: string; nonce: number } | null>(null);
 
+  // Registered for someone else: the server sends no IMEI, so there is nothing to check or put in a QR code.
+  const isHeld = !phone.imei;
   const isOpen = phone.reportState === "PENDING" || phone.reportState === "PUBLISHED";
   const fail = (key: OwnerErrorKey) =>
     setError((prev) => ({ message: m.errors[key] ?? m.errors.GENERIC, nonce: (prev?.nonce ?? 0) + 1 }));
@@ -116,7 +118,7 @@ export function PhoneCard({ phone, onChanged }: Props) {
       ) : (
         <>
           {/* Two text buttons, plus the delete icon while no report is open. */}
-          <div className={`grid gap-2 pt-1 ${isOpen ? "grid-cols-2" : "grid-cols-[1fr_1fr_auto]"}`}>
+          <div className={`grid gap-2 pt-1 ${isOpen ? (isHeld ? "grid-cols-1" : "grid-cols-2") : isHeld ? "grid-cols-[1fr_auto]" : "grid-cols-[1fr_1fr_auto]"}`}>
             {isOpen ? (
               <button
                 type="button"
@@ -140,15 +142,17 @@ export function PhoneCard({ phone, onChanged }: Props) {
                 {m.reportBtn}
               </button>
             )}
-            <Link href={`/?imei=${phone.imei}`} className={`${BTN} ${NEUTRAL_BTN}`}>
-              <Search aria-hidden className="h-4 w-4" />
-              {m.checkBtn}
-            </Link>
+            {!isHeld && (
+              <Link href={`/?imei=${phone.imei}`} className={`${BTN} ${NEUTRAL_BTN}`}>
+                <Search aria-hidden className="h-4 w-4" />
+                {m.checkBtn}
+              </Link>
+            )}
             {!isOpen && (
               <button
                 type="button"
                 disabled={isBusy}
-                aria-label={`${m.deleteBtn}: ${phone.imei}`}
+                aria-label={`${m.deleteBtn}: ${phone.imei || title}`}
                 onClick={() => {
                   if (!confirm(m.deleteConfirm)) return;
                   void run(() => ownerRequest(`/api/my-phones/${encodeURIComponent(phone.id)}`, "DELETE"), m.deleted);
@@ -162,7 +166,7 @@ export function PhoneCard({ phone, onChanged }: Props) {
           <AuthError message={error?.message ?? null} nonce={error?.nonce ?? 0} />
           {/* A missing second SIM blocks lost-phone codes, so its input stays in sight until it is filled. */}
           {!phone.backupPhone && <BackupSim phone={phone} onSaved={() => onChanged(m.backupSaved)} />}
-          <PassportQr imei={phone.imei} title={m.passportTitle} hint={m.passportHint} />
+          {!isHeld && <PassportQr imei={phone.imei} title={m.passportTitle} hint={m.passportHint} />}
           <details className="group text-xs leading-5 text-slate-600 dark:text-slate-400">
             <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-1 font-semibold text-slate-700 dark:text-slate-300 [&::-webkit-details-marker]:hidden">
               <ChevronDown aria-hidden className="h-4 w-4 transition-transform group-open:rotate-180" />
@@ -182,7 +186,7 @@ function PhoneDetails({ phone, model }: { phone: OwnedPhoneView; model: string }
   const { t } = useApp();
   const m = t.myPhones;
   const rows: [string, string][] = [
-    ["IMEI", phone.imei],
+    ...(phone.imei ? [["IMEI", phone.imei] as [string, string]] : []),
     ...(phone.imei2 ? [["IMEI2", phone.imei2] as [string, string]] : []),
     ...(phone.serialNumber ? [["S/N", phone.serialNumber] as [string, string]] : []),
   ];
@@ -308,7 +312,7 @@ function BackupSim({ phone, onSaved }: { phone: OwnedPhoneView; onSaved: () => P
   // Required since 2026-12-17: a phone saved without it opens straight on the input.
   const isMissing = !phone.backupPhone;
   const [editing, setEditing] = useState(isMissing);
-  const [value, setValue] = useState(phone.backupPhone ? `+${phone.backupPhone}` : "");
+  const [value, setValue] = useState(phone.backupPhone && phone.imei ? `+${phone.backupPhone}` : "");
   const [isBusy, setIsBusy] = useState(false);
   const [error, setError] = useState<{ message: string; nonce: number } | null>(null);
 

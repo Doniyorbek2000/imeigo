@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { normalizeUzPhone } from "@/lib/owner";
 import { issueOtp } from "@/lib/otp";
-import { maskPhone } from "@/lib/lost-verified";
+import { maskPhone } from "@/lib/mask";
 import { listPhonesByNumber, lostCodeTargets } from "@/lib/phone-status";
 import { rateLimit } from "@/lib/rate-limit";
 import { otpMessage, sendSms } from "@/lib/sms";

@@ -1,6 +1,7 @@
 import { InlineKeyboard, type Bot, type Context } from "grammy";
 import { REPORT_LIMITS } from "../community-report";
 import { findOwnedPhone, getUserPhone, listOwnedPhones, markOwnedPhoneFound, reportOwnedPhone } from "../owner";
+import { hideHolderData } from "../holder-privacy";
 import { BACK_TO_MENU, chatIdOf, clearPending, LIST_LIMIT, requireRole, setPending, tapped } from "./bot-kit";
 
 const REPORT_STATE_UZ: Record<string, string> = {
@@ -24,10 +25,12 @@ export function registerOwnerHandlers(bot: Bot): void {
     if (phones.length === 0) {
       return void (await ctx.reply("Saqlangan telefon yo'q. Saytda yoki ilovada \"Mening telefonlarim\" bo'limida qo'shing.", { reply_markup: BACK_TO_MENU }));
     }
-    for (const p of phones.slice(0, LIST_LIMIT)) {
+    for (const p of phones.slice(0, LIST_LIMIT).map(hideHolderData)) {
       const isOpen = p.reportState === "PENDING" || p.reportState === "PUBLISHED";
       await ctx.reply(
-        [`📱 ${p.label || [p.brand, p.model].filter(Boolean).join(" ") || "Telefon"}`, `IMEI: ${p.imei}`, REPORT_STATE_UZ[p.reportState] ?? p.reportState].join("\n"),
+        [`📱 ${p.label || p.holderName || [p.brand, p.model].filter(Boolean).join(" ") || "Telefon"}`, p.imei && `IMEI: ${p.imei}`, REPORT_STATE_UZ[p.reportState] ?? p.reportState]
+          .filter(Boolean)
+          .join("\n"),
         {
           reply_markup: isOpen
             ? new InlineKeyboard().text("✅ Telefon topildi", `o:found:${p.id}`)

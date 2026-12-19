@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { validateImeiLuhn } from "@/lib/luhn";
-import { maskPhone } from "@/lib/lost-verified";
+import { heldPhoneName } from "@/lib/holder-privacy";
+import { maskPhone } from "@/lib/mask";
 import { rateLimit } from "@/lib/rate-limit";
 import { otpMessage, sendSms } from "@/lib/sms";
 import { notifyUser } from "@/lib/telegram/notify";
@@ -43,10 +44,11 @@ export async function POST(request: NextRequest) {
       console.error("[transfer/send] sms failed", err instanceof Error ? err.message : err);
       return NextResponse.json({ error: "SMS_FAILED" }, { status: 502 });
     }
+    const held = await heldPhoneName(started.ownerId, started.imei);
     // The bot message says what the code is for, which the fixed SMS template cannot.
     void notifyUser(
       started.ownerId,
-      `📱 ${session.name} IMEI ${started.imei} telefoningizni o'z nomiga o'tkazmoqchi.\n` +
+      `📱 ${session.name} ${held ?? `IMEI ${started.imei}`} telefoningizni o'z nomiga o'tkazmoqchi.\n` +
         `Telefonni unga sotgan bo'lsangiz, SMS'dagi kodni ayting: ${started.code}\n` +
         `Sotmagan bo'lsangiz, kodni hech kimga bermang.`
     );
@@ -59,7 +61,7 @@ export async function POST(request: NextRequest) {
     const code = typeof body.code === "string" ? body.code.trim() : "";
     const done = await confirmTransfer({ userId: session.userId, role: session.role }, imei, code);
     if ("error" in done) return NextResponse.json(done, { status: STATUS[done.error] ?? 400 });
-    void notifyUser(done.fromUserId, `✅ IMEI ${imei} telefoningiz ${session.name} nomiga o'tkazildi. U endi ro'yxatingizda yo'q.`);
+    void notifyUser(done.fromUserId, `✅ ${done.heldName ?? `IMEI ${imei}`} telefoningiz ${session.name} nomiga o'tkazildi. U endi ro'yxatingizda yo'q.`);
     return NextResponse.json({ ok: true, price: done.price });
   }
 

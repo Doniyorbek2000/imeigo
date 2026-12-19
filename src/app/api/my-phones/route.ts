@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { parseOptionalImei2, parseOptionalSerial, validateImeiLuhn } from "@/lib/luhn";
 import { addOwnedPhone, HOLDER_NAME_MAX, listOwnedPhones, normalizeUzPhone, OWNER_LABEL_MAX } from "@/lib/owner";
 import { listFoundReportsForOwner } from "@/lib/found";
+import { hideHolderData } from "@/lib/holder-privacy";
 import { rateLimit } from "@/lib/rate-limit";
 import { chargeForRecord, refundCharge } from "@/lib/wallet";
 import { requireSession } from "./session";
@@ -11,7 +12,12 @@ export async function GET() {
   if (session instanceof NextResponse) return session;
   const [{ data }, found] = await Promise.all([listOwnedPhones(session.userId), listFoundReportsForOwner(session.userId)]);
   // `found`: finders of phones this user reported lost (their contact was shared with consent).
-  return NextResponse.json({ phones: data, found });
+  // A phone registered for someone else goes out without its data, here and in its finders' messages.
+  const heldImeis = new Set(data.filter((p) => p.holderName).flatMap((p) => [p.imei, p.imei2]));
+  return NextResponse.json({
+    phones: data.map(hideHolderData),
+    found: found.map((f) => (heldImeis.has(f.imei) ? { ...f, imei: "" } : f)),
+  });
 }
 
 /** Saves one of the owner's phones. Body: { imei, imei2?, serialNumber?, label?, holderName?, holderPhone?, backupPhone } */
@@ -47,9 +53,11 @@ export async function POST(request: NextRequest) {
   if (backupPhone === mainPhone) return NextResponse.json({ error: "SAME_BACKUP_PHONE" }, { status: 400 });
 
   // Paid from the wallet first; a refused or failed save gives the money back.
-  const charge = await chargeForRecord(session.userId, session.role, `Telefon: ${luhn.normalized}`);
+  // The wallet history is the registrar's too: no IMEI there for someone else's phone.
+  const noteName = holderName ? "boshqa shaxs telefoni" : luhn.normalized;
+  const charge = await chargeForRecord(session.userId, session.role, `Telefon: ${noteName}`);
   if ("error" in charge) return NextResponse.json(charge, { status: 402 });
-  const refund = () => refundCharge(session.userId, charge.charged, `Qaytarildi: ${luhn.normalized}`);
+  const refund = () => refundCharge(session.userId, charge.charged, `Qaytarildi: ${noteName}`);
 
   let data: Awaited<ReturnType<typeof addOwnedPhone>>["data"];
   try {
@@ -71,5 +79,5 @@ export async function POST(request: NextRequest) {
     await refund();
     return NextResponse.json({ error: data.error }, { status: data.error === "LIMIT" ? 400 : 409 });
   }
-  return NextResponse.json({ phone: data.phone }, { status: 201 });
+  return NextResponse.json({ phone: hideHolderData(data.phone) }, { status: 201 });
 }
