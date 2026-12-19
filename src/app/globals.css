@@ -15,6 +15,9 @@
   }
 }
 
+/* App Store build only (see PREPAINT_SCRIPT): native-ios:hidden removes wallet links. */
+@custom-variant native-ios (&:where(.native-ios, .native-ios *));
+
 /*
  * Design system (2026-12 teal kit, uzimei_design_system.md): the stock Tailwind families the pages already use are
  * re-pointed at the brand palette, so every screen follows it without per-class rewrites.

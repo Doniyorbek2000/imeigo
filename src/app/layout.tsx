@@ -58,8 +58,9 @@ export const viewport: Viewport = {
 
 // Runs before first paint so a saved/OS dark theme and locale apply without a light flash.
 // A store wrapper (Capacitor) appends "IMEIUZApp" to its user agent: mark <html> so the app shell shows.
+// The App Store build also gets .native-ios: it hides the wallet (App Review 3.1.1). Same rule as isIosStoreApp().
 // Static string with no user input, so inlining it is safe.
-const PREPAINT_SCRIPT = `try{var d=document.documentElement,t=localStorage.getItem("imei_uz_theme"),l=localStorage.getItem("imei_uz_locale");if(t==="dark"||(!t&&matchMedia("(prefers-color-scheme: dark)").matches))d.classList.add("dark");if(l==="ru"||l==="en"||l==="uz-Cyrl")d.lang=l;if(/IMEIUZApp/.test(navigator.userAgent))d.classList.add("native-app")}catch(e){}`;
+const PREPAINT_SCRIPT = `try{var d=document.documentElement,t=localStorage.getItem("imei_uz_theme"),l=localStorage.getItem("imei_uz_locale");if(t==="dark"||(!t&&matchMedia("(prefers-color-scheme: dark)").matches))d.classList.add("dark");if(l==="ru"||l==="en"||l==="uz-Cyrl")d.lang=l;var u=navigator.userAgent;if(/IMEIUZApp/.test(u)){d.classList.add("native-app");if(!/Android/.test(u))d.classList.add("native-ios")}}catch(e){}`;
 
 export default async function RootLayout({
   children,

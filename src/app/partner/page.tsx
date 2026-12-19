@@ -395,7 +395,7 @@ export default function PartnerDashboardPage() {
             <Link
               key={href}
               href={href}
-              className="flex items-start gap-3 rounded-2xl border border-slate-200 bg-white p-4 transition-colors hover:border-blue-300 sm:p-5 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-blue-500/50"
+              className={`flex items-start gap-3 rounded-2xl border border-slate-200 bg-white p-4 transition-colors hover:border-blue-300 sm:p-5 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-blue-500/50 ${href === "/wallet" ? "native-ios:hidden" : ""}`}
             >
               <span aria-hidden className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300">
                 <Icon className="h-5 w-5" />

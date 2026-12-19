@@ -149,7 +149,7 @@ export function ProfileScreen() {
           {balance !== null && (
             <Link
               href="/wallet"
-              className="mt-3 flex min-h-12 items-center gap-3 rounded-2xl bg-blue-50 px-4 transition-colors active:bg-blue-100 dark:bg-blue-500/10 dark:active:bg-blue-500/20"
+              className="mt-3 flex min-h-12 items-center gap-3 rounded-2xl bg-blue-50 px-4 native-ios:hidden transition-colors active:bg-blue-100 dark:bg-blue-500/10 dark:active:bg-blue-500/20"
             >
               <Wallet aria-hidden className="h-5 w-5 shrink-0 text-blue-700 dark:text-blue-300" />
               <span className="flex-1 text-sm font-semibold text-slate-900 dark:text-white">{p.wallet}</span>
@@ -183,7 +183,7 @@ export function ProfileScreen() {
             );
             const cls = "flex min-h-14 items-center gap-3 px-4 transition-colors active:bg-slate-50 dark:active:bg-slate-800";
             return (
-              <li key={href}>
+              <li key={href} className={href === "/wallet" ? "native-ios:hidden" : undefined}>
                 {external || plain ? (
                   <a href={href} className={cls} {...(external ? { target: "_blank", rel: "noopener noreferrer" } : {})}>
                     {inner}

@@ -167,7 +167,7 @@ export function AddPhoneForm({ onAdded, forOther = false }: { onAdded: () => Pro
             <p className="text-sm text-slate-700 dark:text-slate-300">
               {m.priceNote.replace("{price}", wallet.price.toLocaleString("ru-RU")).replace("{balance}", wallet.balance.toLocaleString("ru-RU"))}{" "}
               {wallet.balance < wallet.price && (
-                <Link href="/wallet" className="font-semibold text-blue-700 underline underline-offset-4 dark:text-blue-300">
+                <Link href="/wallet" className="native-ios:hidden font-semibold text-blue-700 underline underline-offset-4 dark:text-blue-300">
                   {m.topupLink}
                 </Link>
               )}

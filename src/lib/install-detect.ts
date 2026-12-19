@@ -16,6 +16,11 @@ export function isInAppBrowser(userAgent: string): boolean {
   return /Telegram|Instagram|FBAN|FBAV|FB_IAB|MicroMessenger|musical_ly|TikTok|Line\/|; wv\)/i.test(userAgent);
 }
 
+/** The App Store build. "Not Android" rather than "iPhone": an iPad WebView can report a Mac user agent. */
+export function isIosStoreApp(userAgent: string): boolean {
+  return userAgent.includes("IMEIUZApp") && !userAgent.includes("Android");
+}
+
 /** iOS installs only through the browser's Share sheet: Safari, or Chrome/Edge/Firefox on iOS 16.4+. */
 export function isIosBrowser(userAgent: string, maxTouchPoints = 0): boolean {
   return detectPlatform(userAgent, maxTouchPoints) === "ios" && !isInAppBrowser(userAgent);

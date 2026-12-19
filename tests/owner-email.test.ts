@@ -4,7 +4,7 @@ import { NextRequest } from "next/server";
 import { issueOtp } from "../src/lib/otp";
 import { signSessionToken, verifySessionToken } from "../src/lib/auth";
 import { addOwnedPhone, deleteOwnerAccount, resetOwnerPassword, getOwnerAccount, isEmailTaken, listOwnedPhones, normalizeEmail, ownerExists, registerOwnerAccount, setOwnerEmail } from "../src/lib/owner";
-import { detectPlatform, isInAppBrowser, isIosBrowser } from "../src/lib/install-detect";
+import { detectPlatform, isInAppBrowser, isIosBrowser, isIosStoreApp } from "../src/lib/install-detect";
 import { POST as loginPost } from "../src/app/api/auth/login/route";
 import { POST as registerPost } from "../src/app/api/auth/owner-register/route";
 
@@ -98,6 +98,16 @@ test("install guide recognises iPhone, Android and in-app browsers", () => {
   assert.equal(isInAppBrowser(instagramIos), true);
   assert.equal(isIosBrowser(iphoneSafari), true);
   assert.equal(isIosBrowser(instagramIos), false, "Share > Add to Home Screen is missing in Instagram");
+});
+
+test("only the App Store build counts as the iOS store app (it hides the wallet)", () => {
+  const iphone = "Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148";
+  const ipadAsMac = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)";
+  const android = "Mozilla/5.0 (Linux; Android 16; Pixel 9; wv) AppleWebKit/537.36 Chrome/143.0 Mobile Safari/537.36";
+  assert.equal(isIosStoreApp(`${iphone} IMEIUZApp`), true);
+  assert.equal(isIosStoreApp(`${ipadAsMac} IMEIUZApp`), true);
+  assert.equal(isIosStoreApp(`${android} IMEIUZApp`), false, "Play Market build keeps the wallet");
+  assert.equal(isIosStoreApp(iphone), false, "Safari keeps the wallet");
 });
 
 test("owner account deletion needs the password and removes the account and its phones", async () => {
