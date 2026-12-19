@@ -11,21 +11,30 @@ type DetectorCtor = new (opts: { formats: string[] }) => Detector;
 const SCAN_INTERVAL_MS = 200;
 /** After the first IMEI, keep reading this long so IMEI2 printed next to it on the box is caught too. */
 const COLLECT_MS = 900;
+/** No barcode after this long: also read the printed digits (its ~7 MB of files load only now). */
+const OCR_AFTER_MS = 2500;
+const OCR_PAUSE_MS = 150;
+/** Small box barcodes need 2+ camera pixels per bar, and phones cannot focus closer than ~15 cm: zoom in instead. */
+const CAMERA_ZOOM = 2;
+/** Matches the preview's aspect-[4/3]. */
+const VIEW_RATIO = 4 / 3;
 const MAX_IMEIS = 2;
 const FORMATS = ["code_128", "code_39", "ean_13", "qr_code", "data_matrix"];
 
-/** Every distinct Luhn-valid IMEI in a scanned value (boxes often print "IMEI1 / IMEI2"). */
+const IMEI_LENGTH = 15;
+/** EID (32 digits) and ICCID (19-20) sit next to the IMEI on labels and start with 89, which no IMEI does. */
+const isSimNumber = (digits: string) => digits.length > IMEI_LENGTH && digits.startsWith("89");
+
+/**
+ * Every distinct Luhn-valid IMEI in a scanned value (boxes often print "IMEI1 / IMEI2"). Only a run of exactly
+ * one or more whole IMEIs counts: some 15 digits inside a longer number pass Luhn by chance (85% of EIDs).
+ */
 export function extractImeis(raw: string): string[] {
   const found: string[] = [];
   for (const run of raw.match(/\d{15,}/g) ?? []) {
-    for (let i = 0; i + 15 <= run.length; ) {
-      const candidate = run.slice(i, i + 15);
-      if (validateImeiLuhn(candidate).isValid) {
-        if (!found.includes(candidate)) found.push(candidate);
-        i += 15;
-      } else {
-        i += 1;
-      }
+    if (run.length % IMEI_LENGTH !== 0) continue;
+    for (const candidate of run.match(/\d{15}/g) ?? []) {
+      if (validateImeiLuhn(candidate).isValid && !found.includes(candidate)) found.push(candidate);
     }
   }
   return found;
@@ -50,6 +59,7 @@ export function extractImeisFromText(text: string): string[] {
     // one, and digits glued to a label (the "1" of "IMEI1") never start it.
     for (const run of fixed.match(/(?<![A-Za-z\d])\d+(?:[ \-.]{1,2}\d+)*/g) ?? []) {
       const groups = run.split(/[ \-.]+/);
+      if (isSimNumber(groups.join(""))) continue;
       for (let i = 0; i < groups.length; i++) {
         if (groups[i].length > 15) {
           extractImeis(groups[i]).forEach(add);
@@ -90,7 +100,32 @@ async function loadDetector(): Promise<Detector> {
 /** Larger photos only slow OCR down; printed IMEI digits stay legible at this size. */
 const OCR_MAX_SIDE = 2400;
 
-/** Reads printed IMEI digits from a photo. Runtime files are self-hosted in /public/tesseract (CSP). */
+/** Runtime files are self-hosted in /public/tesseract (CSP). */
+async function createOcrWorker() {
+  const { createWorker, OEM } = await import("tesseract.js");
+  return createWorker("eng", OEM.LSTM_ONLY, {
+    workerPath: "/tesseract/worker.min.js",
+    corePath: "/tesseract",
+    langPath: "/tesseract",
+    // A blob: worker would be blocked by worker-src 'self'.
+    workerBlobURL: false,
+  });
+}
+
+/** Draws what the preview shows (object-cover crop), or with zoom 2 its middle half enlarged for small barcodes. */
+function grabFrame(video: HTMLVideoElement, canvas: HTMLCanvasElement, zoom = 1): HTMLCanvasElement {
+  const { videoWidth, videoHeight } = video;
+  const width = Math.min(videoWidth, videoHeight * VIEW_RATIO) / zoom;
+  const height = width / VIEW_RATIO;
+  canvas.width = Math.round(width * zoom);
+  canvas.height = Math.round(height * zoom);
+  canvas
+    .getContext("2d", { willReadFrequently: true })
+    ?.drawImage(video, (videoWidth - width) / 2, (videoHeight - height) / 2, width, height, 0, 0, canvas.width, canvas.height);
+  return canvas;
+}
+
+/** Reads printed IMEI digits from a photo. */
 async function readImeisByOcr(bitmap: ImageBitmap): Promise<string[]> {
   const scale = Math.min(1, OCR_MAX_SIDE / Math.max(bitmap.width, bitmap.height));
   const canvas = document.createElement("canvas");
@@ -98,14 +133,7 @@ async function readImeisByOcr(bitmap: ImageBitmap): Promise<string[]> {
   canvas.height = Math.round(bitmap.height * scale);
   canvas.getContext("2d")?.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
 
-  const { createWorker, OEM } = await import("tesseract.js");
-  const worker = await createWorker("eng", OEM.LSTM_ONLY, {
-    workerPath: "/tesseract/worker.min.js",
-    corePath: "/tesseract",
-    langPath: "/tesseract",
-    // A blob: worker would be blocked by worker-src 'self'.
-    workerBlobURL: false,
-  });
+  const worker = await createOcrWorker();
   try {
     const { data } = await worker.recognize(canvas);
     return extractImeisFromText(data.text);
@@ -131,6 +159,7 @@ export function BarcodeScanButton({ onDetected, openSignal = 0, triggerClassName
   const [isReadingPhoto, setIsReadingPhoto] = useState(false);
   const videoRef = useRef<HTMLVideoElement>(null);
   const trackRef = useRef<MediaStreamTrack | null>(null);
+  const zoomRef = useRef<number | null>(null);
   const detectorRef = useRef<Promise<Detector> | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   // Kept in a ref so a new callback identity from the parent doesn't restart the camera.
@@ -153,18 +182,46 @@ export function BarcodeScanButton({ onDetected, openSignal = 0, triggerClassName
     if (!isOpen) return;
     let stream: MediaStream | null = null;
     let timer: number | undefined;
+    let ocrTimer: number | undefined;
     let cancelled = false;
     const found: string[] = [];
     let firstFoundAt = 0;
+    const barcodeCanvas = document.createElement("canvas");
+    let frames = 0;
+    const addFound = (imeis: string[]) => found.push(...imeis.filter((imei) => !found.includes(imei)));
+
+    // The tick below picks up what this finds. A digit misread can still pass Luhn, so two reads must agree.
+    const readDigits = async () => {
+      let worker: Awaited<ReturnType<typeof createOcrWorker>> | null = null;
+      try {
+        worker = await createOcrWorker();
+        const canvas = document.createElement("canvas");
+        let previous: string[] = [];
+        while (!cancelled) {
+          const video = videoRef.current;
+          if (video && video.readyState >= 2) {
+            const { data } = await worker.recognize(grabFrame(video, canvas));
+            const imeis = extractImeisFromText(data.text);
+            addFound(imeis.filter((imei) => previous.includes(imei)));
+            previous = imeis;
+          }
+          await new Promise((resolve) => window.setTimeout(resolve, OCR_PAUSE_MS));
+        }
+      } catch (err) {
+        // Digits are the fallback: the barcode loop keeps running without them.
+        console.warn("[scan] digit reading unavailable", err);
+      } finally {
+        await worker?.terminate();
+      }
+    };
 
     const tick = async (detector: Detector) => {
       const video = videoRef.current;
       if (cancelled || !video) return;
       try {
-        const codes = video.readyState >= 2 ? await detector.detect(video) : [];
-        for (const imei of codes.flatMap((c) => extractImeis(c.rawValue))) {
-          if (!found.includes(imei)) found.push(imei);
-        }
+        // Every second frame looks closer at the middle, where the aiming frame is.
+        const codes = video.readyState >= 2 ? await detector.detect(grabFrame(video, barcodeCanvas, (frames++ % 2) + 1)) : [];
+        addFound(codes.flatMap((c) => extractImeis(c.rawValue)));
       } catch {
         // a frame that fails to decode is normal; keep scanning
       }
@@ -196,13 +253,20 @@ export function BarcodeScanButton({ onDetected, openSignal = 0, triggerClassName
         stream = s;
         const track = s.getVideoTracks()[0];
         trackRef.current = track ?? null;
-        const caps = (track?.getCapabilities?.() ?? {}) as { torch?: boolean };
+        const caps = (track?.getCapabilities?.() ?? {}) as { torch?: boolean; zoom?: { min: number; max: number } };
+        zoomRef.current = caps.zoom ? Math.min(caps.zoom.max, Math.max(1, caps.zoom.min) * CAMERA_ZOOM) : null;
+        if (zoomRef.current) {
+          await track.applyConstraints({ advanced: [{ zoom: zoomRef.current } as MediaTrackConstraintSet] }).catch(() => undefined);
+          if (cancelled) return;
+        }
         setTorch({ available: Boolean(caps.torch), on: false });
         if (videoRef.current) {
           videoRef.current.srcObject = s;
           await videoRef.current.play().catch(() => undefined);
         }
+        if (cancelled) return;
         void tick(detector);
+        ocrTimer = window.setTimeout(() => void readDigits(), OCR_AFTER_MS);
       } catch (err) {
         if (cancelled) return;
         const denied = err instanceof DOMException && (err.name === "NotAllowedError" || err.name === "SecurityError");
@@ -218,6 +282,7 @@ export function BarcodeScanButton({ onDetected, openSignal = 0, triggerClassName
     return () => {
       cancelled = true;
       window.clearTimeout(timer);
+      window.clearTimeout(ocrTimer);
       window.removeEventListener("keydown", onKey);
       stream?.getTracks().forEach((tr) => tr.stop());
       trackRef.current = null;
@@ -228,7 +293,7 @@ export function BarcodeScanButton({ onDetected, openSignal = 0, triggerClassName
   const toggleTorch = async () => {
     const next = !torch.on;
     try {
-      await trackRef.current?.applyConstraints({ advanced: [{ torch: next } as MediaTrackConstraintSet] });
+      await trackRef.current?.applyConstraints({ advanced: [{ torch: next, ...(zoomRef.current ? { zoom: zoomRef.current } : {}) } as MediaTrackConstraintSet] });
       setTorch((s) => ({ ...s, on: next }));
     } catch {
       setTorch({ available: false, on: false });

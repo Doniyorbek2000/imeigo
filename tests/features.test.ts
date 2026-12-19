@@ -157,6 +157,25 @@ test("extractImeis returns both IMEIs of a dual-SIM label, deduplicated", () => 
   assert.deepEqual(extractImeis("no digits here"), []);
 });
 
+test("an EID or ICCID on the box label never yields an IMEI", () => {
+  const imei = "352099001761481";
+  // 32-digit EID and 20-digit ICCID, each with a Luhn-valid 15-digit stretch inside.
+  const eid = `8904903${imei}0000000000`;
+  const iccid = `89998${imei}`;
+  assert.deepEqual(extractImeis(eid), []);
+  assert.deepEqual(extractImeis(iccid), []);
+  assert.deepEqual(extractImeisFromText(`EID ${eid}\nICCID ${iccid}\nIMEI ${imei}`), [imei]);
+  // Printed in groups of four, as on many labels.
+  assert.deepEqual(extractImeisFromText("EID 8904 9033 5209 9001 7614 8100 0000 0000"), []);
+  assert.deepEqual(extractImeisFromText(`EID 8904903 ${imei} 0000000000`), []);
+});
+
+test("extractImeis splits two IMEIs joined without a separator", () => {
+  const a = "352099001761481";
+  const b = randomImei();
+  assert.deepEqual(extractImeis(`${a}${b}`), [a, b]);
+});
+
 test("extractImeisFromText reads printed IMEIs from photo OCR text", () => {
   const a = "352099001761481"; // Luhn-valid
   const b = randomImei();
