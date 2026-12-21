@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ImageUp, Loader2, ScanBarcode, Flashlight, FlashlightOff, X } from "lucide-react";
+import { CameraOff, Flashlight, ImageUp, Loader2, ScanBarcode, X } from "lucide-react";
 import { useApp } from "./AppProvider";
 import { validateImeiLuhn } from "@/lib/luhn";
 
@@ -16,7 +16,7 @@ const OCR_AFTER_MS = 2500;
 const OCR_PAUSE_MS = 150;
 /** Small box barcodes need 2+ camera pixels per bar, and phones cannot focus closer than ~15 cm: zoom in instead. */
 const CAMERA_ZOOM = 2;
-/** Matches the preview's aspect-[4/3]. */
+/** The part of the picture that is read: full width around the middle, where the aiming frame sits. */
 const VIEW_RATIO = 4 / 3;
 const MAX_IMEIS = 2;
 const FORMATS = ["code_128", "code_39", "ean_13", "qr_code", "data_matrix"];
@@ -112,7 +112,7 @@ async function createOcrWorker() {
   });
 }
 
-/** Draws what the preview shows (object-cover crop), or with zoom 2 its middle half enlarged for small barcodes. */
+/** Draws the middle of the picture (VIEW_RATIO crop), or with zoom 2 its middle half enlarged for small barcodes. */
 function grabFrame(video: HTMLVideoElement, canvas: HTMLCanvasElement, zoom = 1): HTMLCanvasElement {
   const { videoWidth, videoHeight } = video;
   const width = Math.min(videoWidth, videoHeight * VIEW_RATIO) / zoom;
@@ -142,6 +142,9 @@ async function readImeisByOcr(bitmap: ImageBitmap): Promise<string[]> {
   }
 }
 
+const CONTROL = "flex min-w-32 flex-col items-center gap-2 whitespace-nowrap text-sm font-semibold focus-visible:outline-white disabled:opacity-60";
+const CONTROL_ICON = "flex h-14 w-14 items-center justify-center rounded-full transition-colors";
+
 type Props = {
   onDetected: (imeis: string[]) => void;
   /** Opens the camera each time it changes to a non-zero value (/?scan=1, app tab bar). */
@@ -153,10 +156,13 @@ type Props = {
 export function BarcodeScanButton({ onDetected, openSignal = 0, triggerClassName = "" }: Props) {
   const { t } = useApp();
   const [isOpen, setIsOpen] = useState(false);
-  const [isStarting, setIsStarting] = useState(false);
+  /** The first camera frame is in. Until then Android WebView paints a big grey play icon in the <video>. */
+  const [isLive, setIsLive] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [torch, setTorch] = useState<{ available: boolean; on: boolean }>({ available: false, on: false });
   const [isReadingPhoto, setIsReadingPhoto] = useState(false);
+  /** Kept apart from `error`: a photo without an IMEI must not take the running camera down. */
+  const [photoFailed, setPhotoFailed] = useState(false);
   const videoRef = useRef<HTMLVideoElement>(null);
   const trackRef = useRef<MediaStreamTrack | null>(null);
   const zoomRef = useRef<number | null>(null);
@@ -166,8 +172,14 @@ export function BarcodeScanButton({ onDetected, openSignal = 0, triggerClassName
   const onDetectedRef = useRef(onDetected);
   onDetectedRef.current = onDetected;
 
+  const open = () => {
+    setError(null);
+    setPhotoFailed(false);
+    setIsOpen(true);
+  };
+
   useEffect(() => {
-    if (openSignal) setIsOpen(true);
+    if (openSignal) open();
   }, [openSignal]);
 
   const getDetector = () => (detectorRef.current ??= loadDetector());
@@ -235,10 +247,8 @@ export function BarcodeScanButton({ onDetected, openSignal = 0, triggerClassName
     };
 
     const start = async () => {
-      setIsStarting(true);
       if (!navigator.mediaDevices?.getUserMedia) {
         setError(t.hero.scanUnsupported);
-        setIsStarting(false);
         return;
       }
       try {
@@ -271,8 +281,6 @@ export function BarcodeScanButton({ onDetected, openSignal = 0, triggerClassName
         if (cancelled) return;
         const denied = err instanceof DOMException && (err.name === "NotAllowedError" || err.name === "SecurityError");
         setError(denied ? t.hero.scanCameraDenied : t.hero.scanUnsupported);
-      } finally {
-        if (!cancelled) setIsStarting(false);
       }
     };
     void start();
@@ -286,6 +294,7 @@ export function BarcodeScanButton({ onDetected, openSignal = 0, triggerClassName
       window.removeEventListener("keydown", onKey);
       stream?.getTracks().forEach((tr) => tr.stop());
       trackRef.current = null;
+      setIsLive(false);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- getDetector/finish only touch refs and setters
   }, [isOpen, t.hero.scanUnsupported, t.hero.scanCameraDenied]);
@@ -303,7 +312,7 @@ export function BarcodeScanButton({ onDetected, openSignal = 0, triggerClassName
   const readPhoto = async (file: File | undefined) => {
     if (!file) return;
     setIsReadingPhoto(true);
-    setError(null);
+    setPhotoFailed(false);
     let bitmap: ImageBitmap | null = null;
     try {
       bitmap = await createImageBitmap(file);
@@ -314,19 +323,14 @@ export function BarcodeScanButton({ onDetected, openSignal = 0, triggerClassName
       let imeis = [...new Set(codes.flatMap((c) => extractImeis(c.rawValue)))];
       if (!imeis.length) imeis = await readImeisByOcr(bitmap);
       if (imeis.length) finish(imeis);
-      else setError(t.hero.scanNoCode);
+      else setPhotoFailed(true);
     } catch {
-      setError(t.hero.scanNoCode);
+      setPhotoFailed(true);
     } finally {
       bitmap?.close();
       setIsReadingPhoto(false);
       if (fileRef.current) fileRef.current.value = "";
     }
-  };
-
-  const open = () => {
-    setError(null);
-    setIsOpen(true);
   };
 
   return (
@@ -345,12 +349,53 @@ export function BarcodeScanButton({ onDetected, openSignal = 0, triggerClassName
           role="dialog"
           aria-modal="true"
           aria-labelledby="scan-title"
-          className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/85 p-0 sm:items-center sm:p-4"
+          className="fixed inset-0 z-50 touch-none bg-slate-950 sm:flex sm:animate-fade-in sm:items-center sm:justify-center sm:bg-slate-950/85 sm:p-4"
           onClick={(e) => e.target === e.currentTarget && setIsOpen(false)}
         >
-          <div className="w-full max-w-md rounded-t-3xl bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:rounded-3xl dark:bg-slate-900">
-            <div className="flex items-center justify-between gap-3">
-              <h2 id="scan-title" className="text-base font-bold text-slate-900 dark:text-white">
+          <div className="relative h-full w-full overflow-hidden bg-slate-950 text-white sm:max-h-[44rem] sm:max-w-md sm:rounded-3xl">
+            {error ? (
+              <div className="absolute inset-x-8 top-1/2 flex -translate-y-1/2 flex-col items-center text-center">
+                <span className="flex h-14 w-14 items-center justify-center rounded-full bg-white/10">
+                  <CameraOff aria-hidden className="h-6 w-6" />
+                </span>
+                <p role="alert" className="mt-4 text-base font-semibold leading-relaxed">
+                  {error}
+                </p>
+              </div>
+            ) : (
+              <>
+                <video
+                  ref={videoRef}
+                  muted
+                  playsInline
+                  autoPlay
+                  onLoadedData={() => setIsLive(true)}
+                  className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-300 ${isLive ? "opacity-100" : "opacity-0"}`}
+                />
+                {/* Aiming frame: barcodes on boxes are wide and short. Same viewfinder as the scan tile. */}
+                <div
+                  aria-hidden
+                  className="pointer-events-none absolute left-1/2 top-1/2 h-28 w-[82%] max-w-80 -translate-x-1/2 -translate-y-1/2 rounded-2xl shadow-[0_0_0_9999px_rgb(16_20_20/0.6)]"
+                >
+                  <span className="absolute left-0 top-0 h-8 w-8 rounded-tl-2xl border-l-4 border-t-4 border-white" />
+                  <span className="absolute right-0 top-0 h-8 w-8 rounded-tr-2xl border-r-4 border-t-4 border-white" />
+                  <span className="absolute bottom-0 left-0 h-8 w-8 rounded-bl-2xl border-b-4 border-l-4 border-white" />
+                  <span className="absolute bottom-0 right-0 h-8 w-8 rounded-br-2xl border-b-4 border-r-4 border-white" />
+                  {isLive && (
+                    <span className="absolute inset-x-4 top-3 h-0.5 animate-scan-sweep rounded-full bg-emerald-300 shadow-[0_0_12px_2px_rgb(95_213_157/0.7)]" />
+                  )}
+                </div>
+                {!isLive && (
+                  <p role="status" className="absolute inset-x-0 top-1/2 flex -translate-y-1/2 items-center justify-center gap-2 text-sm font-semibold">
+                    <Loader2 aria-hidden className="h-4 w-4 animate-spin" />
+                    {t.hero.scanStarting}
+                  </p>
+                )}
+              </>
+            )}
+
+            <div className="absolute inset-x-0 top-0 flex items-center justify-between gap-3 pl-5 pr-3 pt-[calc(env(safe-area-inset-top)+0.75rem)]">
+              <h2 id="scan-title" className="text-lg font-bold">
                 {t.hero.scanTitle}
               </h2>
               <button
@@ -358,56 +403,37 @@ export function BarcodeScanButton({ onDetected, openSignal = 0, triggerClassName
                 autoFocus
                 onClick={() => setIsOpen(false)}
                 aria-label={t.hero.scanClose}
-                className="inline-flex h-11 w-11 items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
+                className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-slate-950/50 transition-colors hover:bg-slate-950/70 focus-visible:outline-white"
               >
-                <X aria-hidden className="h-5 w-5" />
+                <X aria-hidden className="h-6 w-6" />
               </button>
             </div>
-            <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">{t.hero.scanHint}</p>
 
-            {error ? (
-              <p role="alert" className="mt-4 rounded-xl bg-rose-50 p-3 text-sm font-semibold text-rose-700 dark:bg-rose-500/10 dark:text-rose-300">
-                {error}
+            {photoFailed ? (
+              <p role="alert" className="absolute inset-x-5 top-[calc(50%+4.75rem)] rounded-2xl bg-rose-100 px-4 py-3 text-center text-sm font-semibold leading-relaxed text-rose-800">
+                {t.hero.scanNoCode}
               </p>
             ) : (
-              <div className="relative mt-4 overflow-hidden rounded-2xl bg-slate-950">
-                <video ref={videoRef} muted playsInline autoPlay className="aspect-[4/3] w-full object-cover" />
-                {/* Aiming frame: barcodes on boxes are wide and short. */}
-                <div aria-hidden className="pointer-events-none absolute inset-x-6 top-1/2 h-24 -translate-y-1/2 rounded-xl border-2 border-white/80 shadow-[0_0_0_9999px_rgba(2,6,23,0.35)]">
-                  <div className="absolute inset-x-2 top-1/2 h-0.5 animate-pulse bg-rose-500/90" />
-                </div>
-                {isStarting && (
-                  <div className="absolute inset-0 flex items-center justify-center gap-2 text-sm font-semibold text-white">
-                    <Loader2 aria-hidden className="h-4 w-4 animate-spin" />
-                    {t.hero.scanStarting}
-                  </div>
-                )}
-              </div>
+              !error && (
+                <p className="absolute left-1/2 top-[calc(50%+4.75rem)] w-[82%] max-w-80 -translate-x-1/2 text-balance rounded-2xl bg-slate-950/70 px-4 py-2.5 text-center text-sm leading-relaxed [@media(max-height:32rem)]:hidden">
+                  {t.hero.scanHint}
+                </p>
+              )
             )}
 
-            <div className="mt-4 flex flex-wrap gap-2">
+            <div className="absolute inset-x-0 bottom-0 flex justify-center gap-4 pb-[calc(env(safe-area-inset-bottom)+1.5rem)]">
               {torch.available && !error && (
-                <button
-                  type="button"
-                  aria-pressed={torch.on}
-                  onClick={() => void toggleTorch()}
-                  className={`inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl border px-4 text-sm font-semibold ${
-                    torch.on
-                      ? "border-amber-400 bg-amber-100 text-amber-900 dark:bg-amber-500/20 dark:text-amber-200"
-                      : "border-slate-300 text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
-                  }`}
-                >
-                  <Flashlight aria-hidden className="h-4 w-4" />
+                <button type="button" aria-pressed={torch.on} onClick={() => void toggleTorch()} className={CONTROL}>
+                  <span className={`${CONTROL_ICON} ${torch.on ? "bg-white text-slate-950" : "bg-white/15"}`}>
+                    <Flashlight aria-hidden className="h-6 w-6" />
+                  </span>
                   {t.hero.scanTorch}
                 </button>
               )}
-              <button
-                type="button"
-                onClick={() => fileRef.current?.click()}
-                disabled={isReadingPhoto}
-                className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl border border-slate-300 px-4 text-sm font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-60 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
-              >
-                {isReadingPhoto ? <Loader2 aria-hidden className="h-4 w-4 animate-spin" /> : <ImageUp aria-hidden className="h-4 w-4" />}
+              <button type="button" onClick={() => fileRef.current?.click()} disabled={isReadingPhoto} className={CONTROL}>
+                <span className={`${CONTROL_ICON} bg-white/15`}>
+                  {isReadingPhoto ? <Loader2 aria-hidden className="h-6 w-6 animate-spin" /> : <ImageUp aria-hidden className="h-6 w-6" />}
+                </span>
                 {isReadingPhoto ? t.hero.scanReadingPhoto : t.hero.scanPhoto}
               </button>
               <input

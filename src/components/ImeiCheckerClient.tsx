@@ -50,7 +50,6 @@ export function ImeiCheckerClient() {
   const [result, setResult] = useState<ImeiLookupResponse | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [showHowToModal, setShowHowToModal] = useState(false);
-  const [checkedItems, setCheckedItems] = useState<Record<string, boolean>>({});
   /** Every IMEI read in one scan (box label: IMEI1 + IMEI2) with its own verdict. */
   const [scanned, setScanned] = useState<Array<{ imei: string; verdict: RiskVerdict }> | null>(null);
   /** Bumped to open the camera: ?scan=1 on load, or the app tab bar "Skaner" tab. */
@@ -109,7 +108,6 @@ export function ImeiCheckerClient() {
     }
     setErrorMsg(null);
     setLoading(true);
-    setCheckedItems({});
     setScanned(null);
     try {
       setResult(await fetchImeiCheck(check.normalized));
@@ -127,7 +125,6 @@ export function ImeiCheckerClient() {
     if (imeis.length < 2) return runLookup(imeis[0]);
     setErrorMsg(null);
     setLoading(true);
-    setCheckedItems({});
     try {
       const results = await Promise.all(imeis.map(fetchImeiCheck));
       const worst = results.reduce((a, b) => (VERDICT_RANK[b.verdict] > VERDICT_RANK[a.verdict] ? b : a));
@@ -167,7 +164,6 @@ export function ImeiCheckerClient() {
     }
     setErrorMsg(null);
     setLoading(true);
-    setCheckedItems({});
     try {
       const res = await fetch(`/api/imei/check?serial=${encodeURIComponent(serial)}`);
       if (res.status === 404 || res.status === 400) {
@@ -216,10 +212,6 @@ export function ImeiCheckerClient() {
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     void (isSerialMode ? runSerialLookup(serialInput) : runLookup(imeiInput));
-  };
-
-  const toggleChecklist = (id: string) => {
-    setCheckedItems((prev) => ({ ...prev, [id]: !prev[id] }));
   };
 
   const resetCheck = () => {
@@ -481,16 +473,14 @@ export function ImeiCheckerClient() {
 
       {/* Instant result: kit screen 5 */}
       {result && result.valid && (
-        <section ref={resultRef} aria-labelledby="verdict-title" className="scroll-mt-24 animate-fade-up space-y-4 standalone:scroll-mt-1">
+        <section ref={resultRef} aria-labelledby="verdict-title" className="scroll-mt-24 animate-fade-in space-y-4 standalone:scroll-mt-1">
           <ImeiResultView
             result={result}
             scanned={scanned}
             isCopied={isCopied}
-            checkedItems={checkedItems}
             headingRef={verdictHeadingRef}
             onShare={() => void shareResult(result)}
             onReset={resetCheck}
-            onToggleChecklist={toggleChecklist}
           />
         </section>
       )}

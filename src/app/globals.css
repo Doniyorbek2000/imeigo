@@ -164,6 +164,11 @@
     color-scheme: dark;
   }
 
+  /* Store app: the standalone block below cannot match <html> itself there. The header also covers the status bar. */
+  html.native-app {
+    scroll-padding-top: calc(4rem + env(safe-area-inset-top));
+  }
+
   body {
     @apply bg-slate-50 text-slate-900 antialiased transition-colors duration-200 dark:bg-slate-950 dark:text-slate-100;
   }
@@ -221,7 +226,7 @@
     html {
       -webkit-tap-highlight-color: transparent;
       overscroll-behavior-y: none;
-      scroll-padding-top: 4rem;
+      scroll-padding-top: calc(4rem + env(safe-area-inset-top));
     }
     a,
     button {
