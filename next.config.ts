@@ -9,6 +9,8 @@ const SECURITY_HEADERS = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // The Telegram bot reads barcode photos on the server: Node loads the package itself, not a bundled copy.
+  serverExternalPackages: ["zxing-wasm"],
   images: {
     unoptimized: true,
   },

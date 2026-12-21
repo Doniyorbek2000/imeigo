@@ -2,7 +2,7 @@ import { InlineKeyboard } from "grammy";
 import { moderateImeiRecord, setPartnerVerification, type StoredImeiRecord } from "../store";
 import { heldPhoneName } from "../holder-privacy";
 import { walletOwner } from "../wallet";
-import { som } from "./bot-kit";
+import { som, STATUS_UZ } from "./bot-kit";
 import { mdmCall } from "./mdm-client";
 import { notifyAdmins, notifyUser } from "./notify";
 
@@ -43,15 +43,6 @@ export async function announceWalletPayment(userId: string, amount: number, prov
  * Domain actions that also tell the people concerned on Telegram. The web routes and the bot both call
  * these, so a decision made in either place sends the same messages. Notifications never fail the action.
  */
-
-const STATUS_UZ: Record<string, string> = {
-  STOLEN: "O'g'irlangan",
-  LOST: "Yo'qolgan",
-  INSTALLMENT: "Nasiyada",
-  MDM_LOCKED: "MDM blok",
-  PAID_OFF: "Kredit yopilgan",
-  CLEAN: "Toza",
-};
 
 function deviceLine(r: Pick<StoredImeiRecord, "brand" | "model" | "imei">): string {
   return `📱 ${[r.brand, r.model].filter(Boolean).join(" ") || "Telefon"}\nIMEI: ${r.imei}`;

@@ -6,7 +6,7 @@ import { maskPhone as masked } from "../mask";
 import { listPhonesByNumber, lostCodeTargets, viewForNumber } from "../phone-status";
 import { otpMessage, sendSms } from "../sms";
 import { notifyAdmins } from "./notify";
-import { BACK_TO_MENU, chatIdOf, clearPending, requireRole, setPending, tapped, type LostActor } from "./bot-kit";
+import { BACK_TO_MENU, chatIdOf, clearPending, requireRole, screen, setPending, tapped, type LostActor } from "./bot-kit";
 
 /**
  * Lost/stolen by SMS code, for anyone in the bot: a number linked to the phone gets a code, and whoever
@@ -45,21 +45,23 @@ const APPEAL_BUTTON = new InlineKeyboard().text("✍️ Adminga yozish", "l:appe
 export function lostMenuRows(kb: InlineKeyboard, role: "USER" | "PARTNER" | "ADMIN" | null): InlineKeyboard {
   kb.text("🚨 Yo'qotdim / o'g'irlandi", "l:start").row();
   if (role === "PARTNER") kb.text("🔐 Mijoz telefoni holati (SMS-kod)", "l:store").row();
-  return kb.text("✍️ Adminga yozish", "l:appeal").row();
+  return role === "ADMIN" ? kb : kb.text("✍️ Adminga yozish", "l:appeal").row();
 }
 
 async function askNumber(ctx: Context, by: LostActor): Promise<void> {
   const chatId = chatIdOf(ctx);
   if (!chatId) return;
   setPending(chatId, { kind: "lost-number", by });
-  await ctx.reply(
+  await screen(
+    ctx,
     by === "store"
-      ? "📞 Mijozning telefon raqamini yuboring (IMEI ga biriktirilgan raqam). Kod mijozga SMS bo'lib boradi — undan kodni so'raysiz.\n(Bekor qilish: /menu)"
-      : "📞 Telefonga biriktirilgan raqamlardan birini yuboring: hisob raqamingiz, egasining raqami yoki ikkinchi SIM.\nIkki SIM bo'lsa, hozir qo'lingizda bor raqamni kiriting. Masalan: +998 90 123 45 67\n(Bekor qilish: /menu)",
+      ? "📞 Mijozning telefon raqamini yuboring (IMEI ga biriktirilgan raqam). Kod mijozga SMS bo'lib boradi — undan kodni so'raysiz."
+      : "📞 Telefonga biriktirilgan raqamlardan birini yuboring: hisob raqamingiz, egasining raqami yoki ikkinchi SIM.\nIkki SIM bo'lsa, hozir qo'lingizda bor raqamni kiriting. Masalan: +998 90 123 45 67",
   );
 }
 
 export function registerLostHandlers(bot: Bot): void {
+  bot.command("yoqotdim", (ctx) => askNumber(ctx, "self"));
   bot.callbackQuery("l:start", async (ctx) => {
     await tapped(ctx);
     await askNumber(ctx, "self");
@@ -70,7 +72,7 @@ export function registerLostHandlers(bot: Bot): void {
     const who = await requireRole(ctx, ["PARTNER"]);
     if (!who) return;
     if (!(await verifiedStore(who.partnerStoreId))) {
-      return void (await ctx.reply("⏳ Bu imkoniyat do'kon tasdiqlangandan keyin ochiladi.", { reply_markup: BACK_TO_MENU }));
+      return void (await screen(ctx, "⏳ Bu imkoniyat do'kon tasdiqlangandan keyin ochiladi."));
     }
     await askNumber(ctx, "store");
   });
@@ -108,8 +110,9 @@ export function registerLostHandlers(bot: Bot): void {
     const chatId = chatIdOf(ctx);
     if (!chatId) return;
     setPending(chatId, { kind: "appeal" });
-    await ctx.reply(
-      "✍️ Vaziyatni bitta xabarda yozing: IMEI (bilsangiz), telefon modeli, nima bo'lgani va siz bilan bog'lanish raqami. Admin shu chatda javob beradi.\n(Bekor qilish: /menu)",
+    await screen(
+      ctx,
+      "✍️ Vaziyatni bitta xabarda yozing: IMEI (bilsangiz), telefon modeli, nima bo'lgani va siz bilan bog'lanish raqami. Admin shu chatda javob beradi.",
     );
   });
 
@@ -118,7 +121,7 @@ export function registerLostHandlers(bot: Bot): void {
     const chatId = chatIdOf(ctx);
     if (!chatId || !(await requireRole(ctx, ["ADMIN"]))) return;
     setPending(chatId, { kind: "admin-reply", chatId: target });
-    await ctx.reply("↩️ Javobingizni yozing: u foydalanuvchiga bot orqali yuboriladi.\n(Bekor qilish: /menu)");
+    await screen(ctx, "↩️ Javobingizni yozing: u foydalanuvchiga bot orqali yuboriladi.");
   });
 }
 

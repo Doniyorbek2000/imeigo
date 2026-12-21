@@ -7,11 +7,13 @@ import { adminSetImeiStatus, type AdminStatus } from "../phone-status";
 import { adminTopUp } from "../wallet";
 import { notifyUser } from "./notify";
 import { announceAdminStatus } from "./events";
-import { BACK_TO_MENU, chatIdOf, clearPending, LIST_LIMIT, requireRole, setPending, takePending, tapped } from "./bot-kit";
+import { BACK_TO_MENU, chatIdOf, clearPending, downloadTelegramFile, LIST_LIMIT, requireRole, screen, setPending, STATUS_UZ, takePending, tapped, when } from "./bot-kit";
 
 /** Admin sections beyond moderation: people, one IMEI's full picture, finder messages and home-screen ads. */
 
 const ROLE_UZ: Record<AdminUserRow["role"], string> = { USER: "Telefon egasi", PARTNER: "Do'kon", ADMIN: "Admin" };
+
+const MODERATION_UZ: Record<string, string> = { PENDING: "🕓 kutilmoqda", APPROVED: "✅ tasdiqlangan", REJECTED: "❌ rad etilgan" };
 
 const STATUS_BY_CODE: Record<string, AdminStatus> = { s: "STOLEN", l: "LOST", i: "INSTALLMENT", m: "MDM_LOCKED", c: "CLEAN" };
 
@@ -55,7 +57,7 @@ function userCard(u: AdminUserRow): string {
     u.email ? `✉️ ${u.email}` : null,
     u.storeName ? `🏪 ${u.storeName}` : null,
     u.role !== "ADMIN" ? `💳 Hamyon: ${u.walletBalance.toLocaleString("ru-RU")} so'm` : null,
-    `🗓 ${u.createdAt.slice(0, 16).replace("T", " ")}`,
+    `🗓 ${when(u.createdAt)}`,
     u.phones.length ? `📱 Telefonlari (${u.phones.length}):\n${phones.join("\n")}${u.phones.length > 5 ? "\n   …" : ""}` : null,
   ]
     .filter(Boolean)
@@ -101,7 +103,7 @@ export function registerAdminExtraHandlers(bot: Bot): void {
     const chatId = chatIdOf(ctx);
     if (!chatId || !(await requireRole(ctx, ["ADMIN"]))) return;
     setPending(chatId, { kind: "admin-topup", userId });
-    await ctx.reply("💳 Hamyonga qancha so'm qo'shilsin? Faqat raqam (ayirish uchun minus bilan, masalan -5000).\n(Bekor qilish: /menu)");
+    await screen(ctx, "💳 Hamyonga qancha so'm qo'shilsin? Faqat raqam (ayirish uchun minus bilan, masalan -5000).");
   });
 
   // Admin override by IMEI: the new status replaces every open record, so a check shows one answer.
@@ -117,7 +119,7 @@ export function registerAdminExtraHandlers(bot: Bot): void {
     await ctx.reply(
       status === "CLEAN"
         ? `✅ IMEI ${imei}: ${closed} ta ochiq yozuv yopildi, telefon toza ko'rinadi.`
-        : `✅ IMEI ${imei} holati o'rnatildi: ${status}.${closed ? ` Oldingi ${closed} ta yozuv yopildi.` : ""}`,
+        : `✅ IMEI ${imei} holati o'rnatildi: ${STATUS_UZ[status] ?? status}.${closed ? ` Oldingi ${closed} ta yozuv yopildi.` : ""}`,
       { reply_markup: BACK_TO_MENU },
     );
   });
@@ -146,7 +148,7 @@ export function registerAdminExtraHandlers(bot: Bot): void {
     const chatId = chatIdOf(ctx);
     if (!chatId) return;
     setPending(chatId, { kind: "admin-user-search" });
-    await ctx.reply("🔎 Ism, telefon raqami, email, do'kon nomi yoki IMEI yuboring:", { reply_markup: BACK_TO_MENU });
+    await screen(ctx, "🔎 Ism, telefon raqami, email, do'kon nomi yoki IMEI yuboring:");
   });
 
   bot.callbackQuery("a:imi", async (ctx) => {
@@ -155,16 +157,14 @@ export function registerAdminExtraHandlers(bot: Bot): void {
     const chatId = chatIdOf(ctx);
     if (!chatId) return;
     setPending(chatId, { kind: "admin-imei" });
-    await ctx.reply("📱 15 xonali IMEI yuboring: bazadagi yozuvlar, kim saqlagan, topilgan xabarlari va tekshiruvlar soni chiqadi.", {
-      reply_markup: BACK_TO_MENU,
-    });
+    await screen(ctx, "📱 15 xonali IMEI yuboring: bazadagi yozuvlar, kim saqlagan, topilgan xabarlari va tekshiruvlar soni chiqadi.");
   });
 
   bot.callbackQuery("a:fnd", async (ctx) => {
     await tapped(ctx);
     if (!(await requireRole(ctx, ["ADMIN"]))) return;
     const reports = await listFoundReports("OPEN", LIST_LIMIT);
-    if (reports.length === 0) return void (await ctx.reply("✅ Ochiq \"topilgan telefon\" xabari yo'q.", { reply_markup: BACK_TO_MENU }));
+    if (reports.length === 0) return void (await screen(ctx, "✅ Ochiq \"topilgan telefon\" xabari yo'q."));
     for (const r of reports) {
       await ctx.reply(
         [
@@ -235,11 +235,9 @@ export function registerAdminExtraHandlers(bot: Bot): void {
   });
 
   // The ad image arrives as a photo (compressed) or as a document (original file).
-  bot.on(["message:photo", "message:document"], async (ctx) => {
+  bot.on(["message:photo", "message:document"], async (ctx, next) => {
     const chatId = chatIdOf(ctx);
-    if (!chatId) return;
-    const input = takePending(chatId);
-    if (input?.kind !== "admin-banner") return;
+    if (!chatId || takePending(chatId)?.kind !== "admin-banner") return next();
     if (!(await requireRole(ctx, ["ADMIN"]))) return;
     const photo = ctx.message.photo?.at(-1);
     const doc = ctx.message.document;
@@ -248,7 +246,7 @@ export function registerAdminExtraHandlers(bot: Bot): void {
     if (!fileId) return;
     if (size > BANNER_MAX_BYTES) return void (await ctx.reply(BANNER_ERRORS.TOO_LARGE));
 
-    const bytes = await downloadTelegramFile(ctx, fileId);
+    const bytes = await downloadTelegramFile(ctx, fileId, BANNER_MAX_BYTES);
     if (!bytes) return void (await ctx.reply("Rasmni yuklab bo'lmadi. Qayta yuboring."));
     const caption = (ctx.message.caption ?? "").trim();
     const [title, link] = caption.includes("|") ? caption.split("|").map((s) => s.trim()) : /^(https?:\/\/|\/)/.test(caption) ? ["", caption] : [caption, ""];
@@ -258,23 +256,6 @@ export function registerAdminExtraHandlers(bot: Bot): void {
     await ctx.reply("✅ Reklama qo'shildi va bosh ekranda ko'rinmoqda.");
     await sendBannerList(ctx);
   });
-}
-
-/** Downloads a file the admin sent (bot API getFile + file URL). Null on any failure or if it is too large. */
-async function downloadTelegramFile(ctx: Context, fileId: string): Promise<Uint8Array | null> {
-  const token = process.env.TELEGRAM_BOT_TOKEN?.trim();
-  if (!token) return null;
-  try {
-    const file = await ctx.api.getFile(fileId);
-    if (!file.file_path) return null;
-    const res = await fetch(`https://api.telegram.org/file/bot${token}/${file.file_path}`);
-    if (!res.ok) return null;
-    const buf = new Uint8Array(await res.arrayBuffer());
-    return buf.length > BANNER_MAX_BYTES ? null : buf;
-  } catch (err) {
-    console.error("[telegram-bot] file download failed", err instanceof Error ? err.message : err);
-    return null;
-  }
 }
 
 /** Text replies to the admin's open questions (user search, IMEI lookup); the question closes once answered. */
@@ -302,7 +283,7 @@ export async function handleAdminInput(ctx: Context, chatId: string, kind: "admi
     "",
     info.records.length
       ? `📋 Yozuvlar:\n${info.records
-          .map((r) => `• ${r.status} · ${r.moderationStatus} · ${r.storeName ?? r.sourceType}${r.contactInfo ? ` · 📞 ${r.contactInfo}` : ""} · ${r.createdAt.slice(0, 10)}`)
+          .map((r) => `• ${STATUS_UZ[r.status] ?? r.status} · ${MODERATION_UZ[r.moderationStatus] ?? r.moderationStatus} · ${r.storeName ?? r.sourceType}${r.contactInfo ? ` · 📞 ${r.contactInfo}` : ""} · ${when(r.createdAt, false)}`)
           .join("\n")}`
       : "📋 Bazada yozuv yo'q.",
     info.owners.length
@@ -310,7 +291,7 @@ export async function handleAdminInput(ctx: Context, chatId: string, kind: "admi
           .map((o) => `• ${o.name}${o.phone ? ` · ${o.phone}` : ""}${o.holderName ? ` (egasi: ${o.holderName}${o.holderPhone ? `, ${o.holderPhone}` : ""})` : ""}${o.backupPhone ? ` · 2-SIM: ${o.backupPhone}` : ""}`)
           .join("\n")}`
       : "👤 Hech kim saqlamagan.",
-    info.found.length ? `📢 Topilgan xabarlari:\n${info.found.map((f) => `• ${f.finderName} · ${f.finderPhone} · ${f.status} · ${f.createdAt.slice(0, 10)}`).join("\n")}` : null,
+    info.found.length ? `📢 Topilgan xabarlari:\n${info.found.map((f) => `• ${f.finderName} · ${f.finderPhone} · ${f.status} · ${when(f.createdAt, false)}`).join("\n")}` : null,
   ].filter((l) => l !== null);
   await ctx.reply(`${lines.join("\n")}\n\n⚙️ Holatni o'zgartirish:`, { reply_markup: statusKeyboard(luhn.normalized) });
 }

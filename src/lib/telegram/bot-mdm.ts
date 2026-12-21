@@ -1,6 +1,6 @@
 import { InlineKeyboard, type Bot, type Context } from "grammy";
 import { findChatIdentity } from "./accounts";
-import { BACK_TO_MENU, chatIdOf, som, tapped } from "./bot-kit";
+import { BACK_TO_MENU, chatIdOf, screen, som, tapped } from "./bot-kit";
 import { mdmCall, type MdmActor, type MdmCommand, type MdmIdentity } from "./mdm-client";
 
 const UNAVAILABLE = "⚠️ Nasiya paneli hozir javob bermayapti. Birozdan so'ng urinib ko'ring.";
@@ -52,7 +52,7 @@ export function registerMdmHandlers(bot: Bot): void {
     if (!me) return;
     const res = await mdmCall("debtors", me.actor, {});
     if (!res) return void (await ctx.reply(UNAVAILABLE));
-    if (res.debtors.length === 0) return void (await ctx.reply("✅ Muddati o'tgan to'lov yo'q.", { reply_markup: BACK_TO_MENU }));
+    if (res.debtors.length === 0) return void (await screen(ctx, "✅ Muddati o'tgan to'lov yo'q."));
     for (const d of res.debtors) {
       const kb = new InlineKeyboard()
         .text("🔔 Eslatma", `m:cmd:SEND_REMINDER:${d.id}`)
@@ -78,7 +78,7 @@ export function registerMdmHandlers(bot: Bot): void {
     if (command === "LOCK") {
       // Locking a customer's phone is serious: one more tap to confirm.
       return void (await ctx.reply("Telefonni bloklaysizmi? Mijoz to'lov qilmaguncha telefondan foydalana olmaydi.", {
-        reply_markup: new InlineKeyboard().text("🔒 Ha, bloklash", `m:lockok:${ctx.match[2]}`).text("Bekor qilish", "menu"),
+        reply_markup: new InlineKeyboard().text("🔒 Ha, bloklash", `m:lockok:${ctx.match[2]}`).text("Bekor qilish", "home"),
       }));
     }
     await runCommand(ctx, ctx.match[2], command);
@@ -92,7 +92,7 @@ export function registerMdmHandlers(bot: Bot): void {
   bot.callbackQuery(/^m:pay:([\w-]{1,64})$/, async (ctx) => {
     const id = await tapped(ctx);
     await ctx.reply("Navbatdagi to'lov naqd qabul qilinganini tasdiqlaysizmi?", {
-      reply_markup: new InlineKeyboard().text("✅ Ha, qabul qilindi", `m:payok:${id}`).text("Bekor qilish", "menu"),
+      reply_markup: new InlineKeyboard().text("✅ Ha, qabul qilindi", `m:payok:${id}`).text("Bekor qilish", "home"),
     });
   });
 
@@ -133,7 +133,7 @@ export function registerMdmHandlers(bot: Bot): void {
             `💰 Umumiy qolgan qarz: ${som(res.store.outstanding)}`,
           ]
         : ["Ma'lumot yo'q."];
-    await ctx.reply(lines.join("\n"), { reply_markup: BACK_TO_MENU });
+    await screen(ctx, lines.join("\n"));
   });
 
   bot.callbackQuery("m:stores", async (ctx) => {
@@ -142,7 +142,7 @@ export function registerMdmHandlers(bot: Bot): void {
     if (!chatId) return;
     const res = await mdmCall("stats", chatId, {});
     if (!res?.admin) return void (await ctx.reply(res ? "⛔ Faqat super admin uchun." : UNAVAILABLE, { reply_markup: BACK_TO_MENU }));
-    if (res.admin.pendingStores.length === 0) return void (await ctx.reply("✅ Tasdiq kutayotgan nasiya do'koni yo'q.", { reply_markup: BACK_TO_MENU }));
+    if (res.admin.pendingStores.length === 0) return void (await screen(ctx, "✅ Tasdiq kutayotgan nasiya do'koni yo'q."));
     for (const s of res.admin.pendingStores) {
       await ctx.reply(`🏪 ${s.name} (${s.city})\n👤 ${s.ownerName} · 📞 ${s.phone}`, {
         reply_markup: new InlineKeyboard().text("✅ Tasdiqlash", `m:ver:${s.id}`),

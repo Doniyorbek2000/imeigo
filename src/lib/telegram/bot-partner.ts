@@ -2,12 +2,12 @@ import { InlineKeyboard, type Bot, type Context } from "grammy";
 import { addPartnerRecord } from "../partner-records";
 import { getPartnerDashboardData, markRecordPaidOff } from "../store";
 import type { TelegramIdentity } from "./accounts";
-import { BACK_TO_MENU, chatIdOf, clearPending, LIST_LIMIT, requireRole, setPending, tapped } from "./bot-kit";
+import { BACK_TO_MENU, chatIdOf, clearPending, LIST_LIMIT, requireRole, screen, setPending, tapped } from "./bot-kit";
 
 const OPEN_STATUSES = new Set(["INSTALLMENT", "MDM_LOCKED"]);
 
 export function partnerMenuRows(kb: InlineKeyboard): InlineKeyboard {
-  return kb.text("📋 Nasiyadagi telefonlar", "p:recs").text("➕ Telefon qo'shish", "p:add").row().text("📊 Do'kon statistikasi", "p:stats").row();
+  return kb.text("📋 Nasiyadagi telefonlar", "p:recs").text("➕ Telefon qo'shish", "p:add").row().text("📊 Do'kon statistikasi", "p:stats");
 }
 
 async function requirePartner(ctx: Context): Promise<(TelegramIdentity & { partnerStoreId: string }) | null> {
@@ -28,7 +28,7 @@ export function registerPartnerHandlers(bot: Bot): void {
     if (!who) return;
     const { data } = await getPartnerDashboardData(who.partnerStoreId);
     const open = data.records.filter((r) => OPEN_STATUSES.has(r.status));
-    if (open.length === 0) return void (await ctx.reply("Nasiyadagi telefon yo'q.", { reply_markup: BACK_TO_MENU }));
+    if (open.length === 0) return void (await screen(ctx, "✅ Nasiyadagi telefon yo'q."));
     for (const r of open.slice(0, LIST_LIMIT)) {
       await ctx.reply(
         [
@@ -49,7 +49,7 @@ export function registerPartnerHandlers(bot: Bot): void {
     const id = await tapped(ctx);
     if (!(await requirePartner(ctx))) return;
     await ctx.reply("Nasiya to'liq yopilganini tasdiqlaysizmi? Xaridorlar telefonni \"Kredit yopilgan\" deb ko'radi.", {
-      reply_markup: new InlineKeyboard().text("✅ Ha, to'landi", `p:paidok:${id}`).text("Bekor qilish", "menu"),
+      reply_markup: new InlineKeyboard().text("✅ Ha, to'landi", `p:paidok:${id}`).text("Bekor qilish", "home"),
     });
   });
 
@@ -68,7 +68,8 @@ export function registerPartnerHandlers(bot: Bot): void {
     if (!who) return;
     const { data } = await getPartnerDashboardData(who.partnerStoreId);
     const count = (s: string) => data.records.filter((r) => r.status === s).length;
-    await ctx.reply(
+    await screen(
+      ctx,
       [
         `🏪 ${data.store?.storeName ?? "Do'kon"}${data.store?.verified ? " ✅" : " · 🕓 tasdiq kutilmoqda"}`,
         `📋 Jami yozuvlar: ${data.records.length}`,
@@ -76,7 +77,6 @@ export function registerPartnerHandlers(bot: Bot): void {
         `🔵 Kredit yopilgan: ${count("PAID_OFF")}`,
         `🔍 Xaridorlar tekshiruvi: ${data.totalChecks}`,
       ].join("\n"),
-      { reply_markup: BACK_TO_MENU },
     );
   });
 
@@ -85,7 +85,7 @@ export function registerPartnerHandlers(bot: Bot): void {
     const chatId = chatIdOf(ctx);
     if (!chatId || !(await requirePartner(ctx))) return;
     setPending(chatId, { kind: "partner-add", step: "imei" });
-    await ctx.reply("📲 Nasiyaga berilgan telefonning 15 xonali IMEI raqamini yuboring.\n(Bekor qilish: /menu)");
+    await screen(ctx, "📲 Nasiyaga berilgan telefonning 15 xonali IMEI raqamini yuboring.");
   });
 }
 

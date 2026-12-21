@@ -7,7 +7,7 @@ import { lookupImei, lookupSerial } from "../src/lib/imei-service";
 import { createImeiReport, registerPartnerAccount, setPartnerVerification, withDb } from "../src/lib/store";
 import { createDispute, listOpenDisputes, resolveDispute } from "../src/lib/disputes";
 import { deleteOwnRecord, getStoreAlerts } from "../src/lib/partner-alerts";
-import { extractImei, extractImeis, extractImeisFromText } from "../src/components/BarcodeScanButton";
+import { extractImei, extractImeis, extractImeisFromText } from "../src/lib/imei-text";
 import { POST as syncPost } from "../src/app/api/v1/registry/sync/route";
 
 process.env.REGISTRY_SYNC_API_KEY = "test-registry-key";

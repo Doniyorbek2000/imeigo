@@ -11,7 +11,7 @@ import {
   SEED_IMEI_RECORDS,
 } from "../src/lib/seed-data";
 import { lookupImei } from "../src/lib/imei-service";
-import { formatTelegramStatusCard } from "../src/lib/telegram-bot";
+import { formatStatusCard } from "../src/lib/telegram/bot-check";
 
 test("Luhn algorithm validates and detects corrupted check digits", () => {
   const valid = buildValidImei("35891244019283");
@@ -92,8 +92,9 @@ test("lookupImei returns accurate verdicts across Not-found, Installment, Danger
   assert.equal(stolenRes.verdict, "DANGER");
   assert.equal(stolenRes.activeRecord?.status, "STOLEN");
 
-  const tgCard = formatTelegramStatusCard(stolenRes);
-  assert.match(tgCard, /XAVFLI: O'G'IRLANGAN \/ YO'QOLGAN/);
+  const tgCard = formatStatusCard(stolenRes);
+  assert.match(tgCard, /O'g'irlangan yoki yo'qolgan/);
+  assert.doesNotMatch(tgCard, /STOLEN/, "no raw status codes for people");
 
   // 4. Paid-Off (rec_9) -> PAID_OFF (credit closed, not "clean") with paidOffHistoryCount >= 1
   const paidRes = await lookupImei(SEED_IMEI_RECORDS[8].imei);

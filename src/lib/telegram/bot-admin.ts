@@ -3,7 +3,7 @@ import { decideApproval } from "../admin-approval";
 import { listOpenDisputes, resolveDispute } from "../disputes";
 import { getAdminCounts } from "../admin-users";
 import { getAdminOverview } from "../store";
-import { BACK_TO_MENU, LIST_LIMIT, requireRole, tapped } from "./bot-kit";
+import { LIST_LIMIT, requireRole, screen, STATUS_UZ, tapped } from "./bot-kit";
 import { moderateReport, verifyPartner } from "./events";
 
 export function adminMenuRows(kb: InlineKeyboard): InlineKeyboard {
@@ -23,7 +23,8 @@ export function registerAdminHandlers(bot: Bot): void {
     if (!(await requireRole(ctx, ["ADMIN"]))) return;
     const [{ data }, c] = await Promise.all([getAdminOverview(), getAdminCounts()]);
     const s = data.stats;
-    await ctx.reply(
+    await screen(
+      ctx,
       [
         "📊 IMEGO statistikasi",
         `🔍 Bugungi tekshiruvlar: ${s.checksToday}`,
@@ -33,7 +34,6 @@ export function registerAdminHandlers(bot: Bot): void {
         `👥 Foydalanuvchilar: ${c.users} (bugun +${c.usersToday}) · 📱 telefonlar: ${c.phones}`,
         `📢 Ochiq "topilgan" xabarlari: ${c.openFound} · 🖼 faol reklamalar: ${c.activeBanners}`,
       ].join("\n"),
-      { reply_markup: BACK_TO_MENU },
     );
   });
 
@@ -41,11 +41,11 @@ export function registerAdminHandlers(bot: Bot): void {
     await tapped(ctx);
     if (!(await requireRole(ctx, ["ADMIN"]))) return;
     const { data } = await getAdminOverview();
-    if (data.pendingReports.length === 0) return void (await ctx.reply("✅ Kutilayotgan ariza yo'q.", { reply_markup: BACK_TO_MENU }));
+    if (data.pendingReports.length === 0) return void (await screen(ctx, "✅ Kutilayotgan ariza yo'q."));
     for (const r of data.pendingReports.slice(0, LIST_LIMIT)) {
       await ctx.reply(
         [
-          `🕓 ${r.status} · ${r.sourceType === "PARTNER" ? r.storeName ?? "Do'kon" : "Fuqaro arizasi"}`,
+          `🕓 ${STATUS_UZ[r.status] ?? r.status} · ${r.sourceType === "PARTNER" ? r.storeName ?? "Do'kon" : "Fuqaro arizasi"}`,
           `📱 ${[r.brand, r.model].filter(Boolean).join(" ") || "Telefon"}`,
           `IMEI: ${r.imei}`,
           r.contactInfo ? `📞 ${r.contactInfo}` : null,
@@ -88,7 +88,7 @@ export function registerAdminHandlers(bot: Bot): void {
     if (!(await requireRole(ctx, ["ADMIN"]))) return;
     const { data } = await getAdminOverview();
     const waiting = data.partners.filter((p) => !p.verified);
-    if (waiting.length === 0) return void (await ctx.reply("✅ Tasdiq kutayotgan do'kon yo'q.", { reply_markup: BACK_TO_MENU }));
+    if (waiting.length === 0) return void (await screen(ctx, "✅ Tasdiq kutayotgan do'kon yo'q."));
     for (const p of waiting.slice(0, LIST_LIMIT)) {
       await ctx.reply(
         [`🏪 ${p.storeName} (${p.city})`, p.legalName ? `🏢 ${p.legalName}` : null, `📞 ${p.phone}`, p.taxId ? `STIR/JShShIR: ${p.taxId}` : null, `👤 ${p.ownerName} · ${p.ownerEmail}`, `📋 Yozuvlar: ${p.recordCount}`]
@@ -111,10 +111,10 @@ export function registerAdminHandlers(bot: Bot): void {
     await tapped(ctx);
     if (!(await requireRole(ctx, ["ADMIN"]))) return;
     const { data } = await listOpenDisputes();
-    if (data.length === 0) return void (await ctx.reply("✅ Ochiq e'tiroz yo'q.", { reply_markup: BACK_TO_MENU }));
+    if (data.length === 0) return void (await screen(ctx, "✅ Ochiq e'tiroz yo'q."));
     for (const d of data.slice(0, LIST_LIMIT)) {
       await ctx.reply(
-        [`⚖️ IMEI: ${d.imei}`, d.storeName ? `🏪 ${d.storeName} · ${d.recordStatus ?? ""}` : null, `📞 ${d.phone}`, `📝 ${d.message.slice(0, 400)}`].filter(Boolean).join("\n"),
+        [`⚖️ IMEI: ${d.imei}`, d.storeName ? `🏪 ${d.storeName} · ${d.recordStatus ? (STATUS_UZ[d.recordStatus] ?? d.recordStatus) : ""}` : null, `📞 ${d.phone}`, `📝 ${d.message.slice(0, 400)}`].filter(Boolean).join("\n"),
         { reply_markup: new InlineKeyboard().text("✔️ Hal qilindi", `a:res:${d.id}`) },
       );
     }

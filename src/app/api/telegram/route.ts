@@ -9,7 +9,7 @@ export async function GET() {
     ok: true,
     botConfigured: configured,
     endpoint: "/api/telegram",
-    commands: ["/start", "/menu", "<15-digit IMEI>"],
+    commands: ["/menu", "/tekshirish", "/yoqotdim", "/hamyon", "<15-digit IMEI>", "<barcode photo>"],
   });
 }
 

@@ -2,7 +2,7 @@ import { InlineKeyboard, type Bot, type Context } from "grammy";
 import { REPORT_LIMITS } from "../community-report";
 import { findOwnedPhone, getUserPhone, listOwnedPhones, markOwnedPhoneFound, reportOwnedPhone } from "../owner";
 import { hideHolderData } from "../holder-privacy";
-import { BACK_TO_MENU, chatIdOf, clearPending, LIST_LIMIT, requireRole, setPending, tapped } from "./bot-kit";
+import { BACK_TO_MENU, chatIdOf, clearPending, LIST_LIMIT, requireRole, screen, setPending, tapped } from "./bot-kit";
 
 const REPORT_STATE_UZ: Record<string, string> = {
   NONE: "🟢 Faol",
@@ -12,7 +12,7 @@ const REPORT_STATE_UZ: Record<string, string> = {
 };
 
 export function ownerMenuRows(kb: InlineKeyboard): InlineKeyboard {
-  return kb.text("📱 Mening telefonlarim", "o:phones").row();
+  return kb.text("📱 Telefonlarim", "o:phones");
 }
 
 /** Phone owner: list saved phones, report one stolen/lost (admin reviews it), mark it found. */
@@ -23,7 +23,7 @@ export function registerOwnerHandlers(bot: Bot): void {
     if (!who) return;
     const { data: phones } = await listOwnedPhones(who.userId);
     if (phones.length === 0) {
-      return void (await ctx.reply("Saqlangan telefon yo'q. Saytda yoki ilovada \"Mening telefonlarim\" bo'limida qo'shing.", { reply_markup: BACK_TO_MENU }));
+      return void (await screen(ctx, "📱 Saqlangan telefon yo'q. Saytda yoki ilovada \"Mening telefonlarim\" bo'limida qo'shing."));
     }
     for (const p of phones.slice(0, LIST_LIMIT).map(hideHolderData)) {
       const isOpen = p.reportState === "PENDING" || p.reportState === "PUBLISHED";
@@ -43,9 +43,7 @@ export function registerOwnerHandlers(bot: Bot): void {
   bot.callbackQuery(/^o:lost:([\w-]{1,64})$/, async (ctx) => {
     const id = await tapped(ctx);
     if (!(await requireRole(ctx, ["USER"]))) return;
-    await ctx.reply("Nima bo'ldi?", {
-      reply_markup: new InlineKeyboard().text("🔴 O'g'irlandi", `o:ls:${id}`).text("🟠 Yo'qoldi", `o:ll:${id}`).row().text("Bekor qilish", "menu"),
-    });
+    await screen(ctx, "Nima bo'ldi?", new InlineKeyboard().text("🔴 O'g'irlandi", `o:ls:${id}`).text("🟠 Yo'qoldi", `o:ll:${id}`).row().text("Bekor qilish", "home"));
   });
 
   bot.callbackQuery(/^o:l([sl]):([\w-]{1,64})$/, async (ctx) => {
@@ -53,8 +51,9 @@ export function registerOwnerHandlers(bot: Bot): void {
     const chatId = chatIdOf(ctx);
     if (!chatId || !(await requireRole(ctx, ["USER"]))) return;
     setPending(chatId, { kind: "owner-report", phoneId: ctx.match[2], status: ctx.match[1] === "s" ? "STOLEN" : "LOST" });
-    await ctx.reply(
-      `📝 Qisqacha yozing: qachon, qayerda, qanday holatda (kamida ${REPORT_LIMITS.descriptionMin} belgi). Ariza admin tekshiruvidan so'ng bazada ko'rinadi.\n(Bekor qilish: /menu)`,
+    await screen(
+      ctx,
+      `📝 Qisqacha yozing: qachon, qayerda, qanday holatda (kamida ${REPORT_LIMITS.descriptionMin} belgi). Ariza admin tekshiruvidan so'ng bazada ko'rinadi.`,
     );
   });
 
@@ -62,7 +61,7 @@ export function registerOwnerHandlers(bot: Bot): void {
     const id = await tapped(ctx);
     if (!(await requireRole(ctx, ["USER"]))) return;
     await ctx.reply("Telefon qo'lingizga qaytdimi? Ariza bazadan olib tashlanadi.", {
-      reply_markup: new InlineKeyboard().text("✅ Ha, topildi", `o:foundok:${id}`).text("Bekor qilish", "menu"),
+      reply_markup: new InlineKeyboard().text("✅ Ha, topildi", `o:foundok:${id}`).text("Bekor qilish", "home"),
     });
   });
 
