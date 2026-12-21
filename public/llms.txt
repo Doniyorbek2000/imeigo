@@ -35,7 +35,7 @@ Only installment stores and pawnshops verified by an admin can add records. Stor
 
 ## Wrong record?
 
-The phone's owner can file a dispute under the result ("Bu telefon menikimi va qayd noto'g'rimi?"). An admin checks with the store and contacts them.
+The phone's owner can file a dispute under the result ("Bu qaydga e'tiroz bildirish"). An admin checks with the store and contacts them.
 
 ## Pages
 

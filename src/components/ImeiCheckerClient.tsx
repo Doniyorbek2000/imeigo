@@ -7,7 +7,7 @@ import {
   AlertTriangle,
   ShieldAlert,
   Smartphone,
-  Info,
+  ChevronRight,
   X,
   Loader2,
   ScanLine,
@@ -20,7 +20,8 @@ import { HomeSections } from "./HomeSections";
 import { BarcodeScanButton } from "./BarcodeScanButton";
 import { OPEN_SCANNER_EVENT } from "./AppTabBar";
 import { isStandalone } from "./install/useInstallPrompt";
-import { ImeiResultView, verdictCopy } from "./ImeiResultView";
+import { ImeiResultView } from "./ImeiResultView";
+import { verdictCopy } from "./VerdictCard";
 import { parseOptionalSerial, validateImeiLuhn } from "@/lib/luhn";
 import { deviceName } from "@/lib/tac-db";
 import type { ImeiLookupResponse, RiskVerdict } from "@/lib/imei-service";
@@ -30,7 +31,7 @@ import { SAMPLE_CLEAN_TEST_IMEIS, SEED_IMEI_RECORDS } from "@/lib/seed-data";
 const SHOW_SAMPLES = process.env.NODE_ENV !== "production";
 
 const INPUT_CLASS =
-  "w-full animate-fade-in rounded-xl border border-slate-300 bg-white py-4 pl-12 pr-4 font-mono text-base font-semibold tracking-wider text-slate-900 outline-none transition placeholder:font-sans placeholder:font-normal placeholder:tracking-normal placeholder:text-slate-500 hover:border-slate-400 focus:border-blue-600 focus:ring-4 focus:ring-blue-600/15 dark:border-slate-700 dark:bg-slate-950 dark:text-white dark:focus:border-blue-400";
+  "w-full animate-fade-in rounded-xl border border-slate-300 bg-white py-4 pl-12 pr-4 font-mono text-lg font-semibold tracking-wider text-slate-900 outline-none transition placeholder:font-sans placeholder:text-base placeholder:font-normal placeholder:tracking-normal placeholder:text-slate-500 hover:border-slate-400 focus:border-blue-600 focus:ring-4 focus:ring-blue-600/15 dark:border-slate-700 dark:bg-slate-950 dark:text-white dark:placeholder:text-slate-400 dark:focus:border-blue-400";
 
 const VERDICT_RANK: Record<RiskVerdict, number> = { NOT_FOUND: 0, CLEAN: 1, PAID_OFF: 2, INSTALLMENT: 3, OVERDUE: 4, DANGER: 5 };
 
@@ -58,15 +59,38 @@ export function ImeiCheckerClient() {
   const resultRef = useRef<HTMLElement>(null);
   const verdictHeadingRef = useRef<HTMLHeadingElement>(null);
   const howToTriggerRef = useRef<HTMLButtonElement>(null);
+  /** App: the open result has its own history entry, so the phone's back button returns to the form. */
+  const hasResultEntry = useRef(false);
 
   useEffect(() => {
     if (result?.valid) {
       rememberCheck(result);
+      if (isStandalone() && !hasResultEntry.current) {
+        window.history.pushState(null, "");
+        hasResultEntry.current = true;
+      }
       resultRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
       // Move focus to the verdict so keyboard and screen-reader users land on the answer.
       verdictHeadingRef.current?.focus({ preventScroll: true });
     }
   }, [result]);
+
+  const closeResult = () => {
+    // The popstate listener below clears the result, the same way as for the phone's back button.
+    if (hasResultEntry.current) window.history.back();
+    else setResult(null);
+  };
+
+  useEffect(() => {
+    const onPop = () => {
+      if (!hasResultEntry.current) return;
+      hasResultEntry.current = false;
+      setResult(null);
+      setScanned(null);
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
 
   const closeHowTo = () => {
     setShowHowToModal(false);
@@ -164,6 +188,7 @@ export function ImeiCheckerClient() {
     }
     setErrorMsg(null);
     setLoading(true);
+    setScanned(null);
     try {
       const res = await fetch(`/api/imei/check?serial=${encodeURIComponent(serial)}`);
       if (res.status === 404 || res.status === 400) {
@@ -204,7 +229,11 @@ export function ImeiCheckerClient() {
   }, []);
 
   useEffect(() => {
-    const open = () => setScanRequest((n) => n + 1);
+    const open = () => {
+      // The scanner lives in the form, which the app hides while a result is open.
+      if (hasResultEntry.current) window.history.back();
+      setScanRequest((n) => n + 1);
+    };
     window.addEventListener(OPEN_SCANNER_EVENT, open);
     return () => window.removeEventListener(OPEN_SCANNER_EVENT, open);
   }, []);
@@ -215,24 +244,25 @@ export function ImeiCheckerClient() {
   };
 
   const resetCheck = () => {
-    setResult(null);
+    closeResult();
     setScanned(null);
     setImeiInput("");
     setSerialInput("");
     setErrorMsg(null);
-    document.getElementById("imei-input")?.focus();
+    // In the app the form is hidden until popstate, and the keyboard would cover the scan button.
+    if (!isStandalone()) document.getElementById("imei-input")?.focus();
   };
 
   return (
     <div className="mx-auto max-w-6xl space-y-4 px-4 py-8 standalone:py-4 sm:space-y-6 sm:px-6 sm:py-12">
       {/* App home: the camera scanner is the first thing, as one big tap target. */}
-      <section className="hidden standalone:block">
+      <section className={result ? "hidden" : "hidden standalone:block"}>
         {/* App-only heading: not an <h1>, so the website's server HTML keeps a single h1. */}
         <p role="heading" aria-level={1} className="sr-only">{t.hero.titleAccent}</p>
         <button
           type="button"
           onClick={() => setScanRequest((n) => n + 1)}
-          className="group relative flex w-full flex-col items-center overflow-hidden rounded-[1.75rem] bg-blue-600 px-6 pb-6 pt-7 text-white transition-transform duration-150 active:scale-[0.98] focus-visible:outline-offset-4"
+          className="group relative flex w-full flex-col items-center overflow-hidden rounded-3xl bg-gradient-to-br from-blue-600 to-blue-900 px-6 pb-6 pt-7 text-white transition-transform duration-150 active:scale-[0.98] focus-visible:outline-offset-4"
         >
           {/* Viewfinder: four corners around the barcode, one line sweeping through it. */}
           <span aria-hidden className="relative flex h-28 w-28 items-center justify-center">
@@ -296,7 +326,7 @@ export function ImeiCheckerClient() {
       </section>
 
       {/* Check form: kit "Qo'lda kiritish" panel */}
-      <section className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-6 dark:border-slate-800 dark:bg-slate-900">
+      <section className={`rounded-3xl border border-slate-200 bg-white p-4 sm:p-6 dark:border-slate-800 dark:bg-slate-900 ${result ? "standalone:hidden" : ""}`}>
         <form onSubmit={handleSubmit}>
           <h2 className="mb-3 hidden text-sm font-bold text-slate-900 standalone:block dark:text-white">{t.hero.appTypeLabel}</h2>
           <div
@@ -324,7 +354,7 @@ export function ImeiCheckerClient() {
           <label htmlFor="imei-input" className="mt-4 block text-xs font-semibold text-slate-900 standalone:sr-only dark:text-white">
             {isSerialMode ? t.hero.modeSerial : t.result.imeiLabel}
           </label>
-          <div className="mt-1.5 flex flex-col gap-3 sm:flex-row">
+          <div className="mt-1.5 flex flex-col gap-3 standalone:mt-3 sm:flex-row">
             <div className="relative flex-1">
               <Smartphone
                 aria-hidden="true"
@@ -429,7 +459,7 @@ export function ImeiCheckerClient() {
             <p className="mt-1 text-xs text-slate-600 standalone:hidden dark:text-slate-400">{t.result.dualSimHint}</p>
           )}
 
-          <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-slate-200 pt-3 text-sm dark:border-slate-800">
+          <div className="mt-4 flex flex-col gap-3 border-t border-slate-200 pt-4 sm:flex-row sm:items-center dark:border-slate-800">
             <BarcodeScanButton
               openSignal={scanRequest}
               onDetected={(imeis) => void runScanLookup(imeis)}
@@ -439,11 +469,20 @@ export function ImeiCheckerClient() {
               ref={howToTriggerRef}
               type="button"
               onClick={() => setShowHowToModal(true)}
-              className="inline-flex min-h-11 items-center gap-1.5 text-left font-semibold text-blue-700 underline decoration-blue-500/40 underline-offset-4 transition-colors hover:text-blue-800 hover:decoration-blue-600 standalone:no-underline dark:text-blue-400 dark:hover:text-blue-300"
+              className="flex w-full items-center gap-3.5 rounded-2xl bg-slate-100 p-3 text-left transition-colors hover:bg-slate-200 active:bg-slate-200 sm:w-auto sm:pr-5 dark:bg-slate-800 dark:hover:bg-slate-700 dark:active:bg-slate-700"
             >
-              <Info aria-hidden="true" className="h-4 w-4 shrink-0" />
-              <span className="standalone:hidden">{t.hero.howToFind}</span>
-              <span className="hidden standalone:inline">{t.hero.whereImei}</span>
+              {/* A dialler with the code typed in: the picture is the instruction. */}
+              <span
+                aria-hidden="true"
+                className="flex h-14 w-[3.75rem] shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-blue-600 to-blue-900 font-mono text-sm font-bold text-white"
+              >
+                *#06#
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-bold text-slate-900 dark:text-white">{t.hero.whereImei}</span>
+                <span className="mt-0.5 block text-sm leading-snug text-slate-600 dark:text-slate-300">{t.hero.whereImeiHint}</span>
+              </span>
+              <ChevronRight aria-hidden="true" className="h-5 w-5 shrink-0 text-slate-500 dark:text-slate-400" />
             </button>
           </div>
         </form>
@@ -473,13 +512,14 @@ export function ImeiCheckerClient() {
 
       {/* Instant result: kit screen 5 */}
       {result && result.valid && (
-        <section ref={resultRef} aria-labelledby="verdict-title" className="scroll-mt-24 animate-fade-in space-y-4 standalone:scroll-mt-1">
+        <section ref={resultRef} aria-labelledby="verdict-title" className="scroll-mt-24 animate-fade-in space-y-4 standalone:scroll-mt-4">
           <ImeiResultView
             result={result}
             scanned={scanned}
             isCopied={isCopied}
             headingRef={verdictHeadingRef}
             onShare={() => void shareResult(result)}
+            onBack={closeResult}
             onReset={resetCheck}
           />
         </section>

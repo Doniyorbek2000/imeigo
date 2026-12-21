@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { CircleAlert, CircleCheck, Loader2, MessageSquareWarning } from "lucide-react";
+import { CircleAlert, CircleCheck, Flag, Loader2, MessageSquareWarning } from "lucide-react";
 import { useApp } from "./AppProvider";
 
 type Props = { imei: string };
@@ -37,7 +37,7 @@ export function DisputeForm({ imei }: Props) {
 
   if (state === "sent") {
     return (
-      <p role="status" className="mt-4 flex items-start gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-xs font-semibold text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">
+      <p role="status" className="flex items-start gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-xs font-semibold text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">
         <CircleCheck aria-hidden className="mt-px h-4 w-4 shrink-0" />
         {r.disputeSent}
       </p>
@@ -45,15 +45,15 @@ export function DisputeForm({ imei }: Props) {
   }
 
   return (
-    <div className="mt-4">
+    <div>
       <button
         type="button"
         aria-expanded={isOpen}
         aria-controls="dispute-form"
         onClick={() => setIsOpen((v) => !v)}
-        className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-1 text-xs font-semibold text-slate-700 underline decoration-slate-400/60 underline-offset-4 transition-colors duration-150 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white"
+        className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-slate-300 px-4 text-sm font-semibold text-slate-900 transition-colors duration-150 hover:bg-slate-100 dark:border-slate-700 dark:text-white dark:hover:bg-slate-800"
       >
-        <MessageSquareWarning aria-hidden className="h-4 w-4 text-amber-600 dark:text-amber-400" />
+        <Flag aria-hidden className="h-4 w-4" />
         {r.disputeOpen}
       </button>
 

@@ -71,7 +71,6 @@ export interface Dictionary {
     placeholder: string;
     checkBtn: string;
     checkingBtn: string;
-    howToFind: string;
     quickSamples: string;
     luhnValid: string;
     luhnInvalid: string;
@@ -97,6 +96,7 @@ export interface Dictionary {
     appScanHint: string;
     appTypeLabel: string;
     whereImei: string;
+    whereImeiHint: string;
     recentTitle: string;
     recentClear: string;
     disclaimerTitle: string;
@@ -128,10 +128,16 @@ export interface Dictionary {
     overdueBadge: string;
     overdueTitle: string;
     overdueDesc: string;
+    adviceTitle: string;
+    cleanAdvice: string;
+    installmentAdvice: string;
+    dangerAdvice: string;
+    paidOffAdvice: string;
+    overdueAdvice: string;
+    copyImei: string;
+    copiedImei: string;
     deviceSpecs: string;
     modelUnknown: string;
-    brand: string;
-    model: string;
     tac: string;
     os: string;
     network: string;
@@ -149,7 +155,6 @@ export interface Dictionary {
     sourcePartner: string;
     sourceCommunity: string;
     callStore: string;
-    noActiveRecord: string;
     /** "{count}" is replaced with the number of closed contracts */
     paidOffHistory: string;
     soldByStore: string;
@@ -169,14 +174,12 @@ export interface Dictionary {
     summaryReported: string;
     summaryTimes: string;
     dualSimHint: string;
-    matchedSerial: string;
     imeiNumber: string;
     releaseYear: string;
     checkedAt: string;
     share: string;
     copied: string;
     shareText: string;
-    scannedImeis: string;
     serverError: string;
     imeiLabel: string;
     disputeOpen: string;
@@ -654,7 +657,6 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
       placeholder: "15 xonali IMEI raqami",
       checkBtn: "Tekshirish",
       checkingBtn: "Tekshirilmoqda...",
-      howToFind: "*#06# orqali IMEI ni qanday topish mumkin?",
       quickSamples: "Sinov uchun tayyor IMEI lar:",
       luhnValid: "Luhn nazorat raqami to'g'ri (15 raqam)",
       luhnInvalid: "Noto'g'ri IMEI nazorat raqami (Luhn xatosi)",
@@ -680,6 +682,7 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
       appScanHint: "Quti yoki *#06# ekranidagi shtrix-kod",
       appTypeLabel: "Yoki IMEI ni qo'lda kiriting",
       whereImei: "IMEI qayerda?",
+      whereImeiHint: "*#06# tering, raqam ekranda chiqadi",
       recentTitle: "Oxirgi tekshiruvlar",
       recentClear: "Tozalash",
       disclaimerTitle: "Huquqiy ogohlantirish va shaffoflik",
@@ -701,29 +704,30 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
     },
     result: {
       cleanBadge: "BAZADA SALBIY QAYD TOPILMADI",
-      cleanTitle: "Nasiya do'konlari bazasida salbiy qayd yo'q",
-      cleanDesc:
-        "Ushbu IMEI bo'yicha faol nasiya qarzdorligi, o'g'irlik yoki MDM blok qayd etilmagan. Shunga qaramay, xarid oldidan fizik tekshiruvni albatta bajaring.",
+      cleanTitle: "Salbiy qayd yo'q",
+      cleanDesc: "Bu IMEI bo'yicha nasiya qarzi, o'g'irlik yoki blok qayd etilmagan.",
       installmentBadge: "NASIYA / KREDIT QAYDI MAVJUD",
-      installmentTitle: "Diqqat! Qurilma faol nasiya / kredit ro'yxatida",
-      installmentDesc:
-        "Hamkor do'kon ushbu telefon bo'yicha to'lanmagan nasiya shartnomasi mavjudligini bildirgan. To'lov yopilmaguncha qurilma masofadan bloklanishi (MDM/Knox) mumkin.",
+      installmentTitle: "Faol nasiya bor",
+      installmentDesc: "Hamkor do'kon bu telefon bo'yicha to'lanmagan nasiya borligini bildirgan.",
       dangerBadge: "XAVFLI: O'G'IRLANGAN / YO'QOLGAN",
-      dangerTitle: "Xavf! Qurilma o'g'irlangan yoki yo'qolgan",
-      dangerDesc:
-        "Ushbu IMEI bo'yicha jiddiy ogohlantirish mavjud. Bunday qurilmani sotib olish moliyaviy va huquqiy xavf tug'diradi!",
+      dangerTitle: "O'g'irlangan yoki yo'qolgan",
+      dangerDesc: "Bu telefon o'g'irlangan yoki yo'qolgan deb xabar qilingan.",
       paidOffBadge: "KREDIT YOPILGAN",
-      paidOffTitle: "Telefon nasiyada bo'lgan, nasiya to'liq yopilgan",
-      paidOffDesc:
-        "Do'kon nasiya to'liq to'langanini tasdiqlagan. Bu telefonda boshqa muammo yo'qligini kafolatlamaydi: sotuvchidan egalik hujjatini so'rang va telefonni o'zingiz ham tekshiring.",
+      paidOffTitle: "Nasiya to'liq yopilgan",
+      paidOffDesc: "Telefon nasiyada bo'lgan, do'kon to'liq to'langanini tasdiqlagan.",
       overdueBadge: "KREDIT MUDDATI O'TGAN",
-      overdueTitle: "Diqqat! Nasiya to'lovi kechiktirilgan",
-      overdueDesc:
-        "Do'kon bu telefon bo'yicha to'lov kechikkanini bildirgan va qurilmani masofadan bloklagan. Qarz yopilmaguncha sotib olmang — do'kon bilan bog'laning.",
+      overdueTitle: "Nasiya to'lovi kechikkan",
+      overdueDesc: "Do'kon to'lov kechikkanini bildirgan va telefonni masofadan bloklagan.",
+      adviceTitle: "Tavsiya",
+      cleanAdvice: "Do'konlar hamma telefonni kiritmaydi. Sotuvchidan quti va hujjatlarni so'rang, telefonni o'zingiz ham ko'rib chiqing.",
+      installmentAdvice: "Nasiya yopilmaguncha sotib olmang: do'kon telefonni masofadan bloklashi mumkin.",
+      dangerAdvice: "Bu telefonni sotib olmang: pulingiz ham, telefon ham qo'ldan ketishi mumkin.",
+      paidOffAdvice: "Sotuvchidan egalik hujjatini so'rang va telefonni o'zingiz ham ko'rib chiqing.",
+      overdueAdvice: "Qarz yopilmaguncha sotib olmang. Avval do'kon bilan bog'laning.",
+      copyImei: "IMEI ni nusxalash",
+      copiedImei: "IMEI nusxalandi",
       deviceSpecs: "Qurilma ma'lumotlari",
       modelUnknown: "Bu model qurilmalar bazamizda hali yo'q. Nasiya va o'g'irlik tekshiruviga bu ta'sir qilmaydi.",
-      brand: "Brend",
-      model: "Model",
       tac: "TAC kodi",
       os: "Tizim",
       network: "Aloqa",
@@ -741,7 +745,6 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
       sourcePartner: "Hamkor do'kon kiritgan",
       sourceCommunity: "Foydalanuvchi xabari (admin tasdiqlagan)",
       callStore: "Do'konga qo'ng'iroq qilish",
-      noActiveRecord: "Ushbu IMEI bo'yicha faol qarzdorlik yoki blok qayd etilmagan.",
       paidOffHistory: "Bu qurilma bo'yicha {count} ta avvalgi nasiya to'liq to'langan va yopilgan.",
       soldByStore: "Bu telefonni «{store}» do'koni {date} kuni sotgan (qonuniy savdo).",
       notFoundBadge: "IMEGO BAZASIDA TOPILMADI",
@@ -761,17 +764,15 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
       summaryReported: "Xabar qilingan",
       summaryTimes: "{count} ta",
       dualSimHint: "Ikki SIM-kartali telefonda ikkala IMEI ni ham tekshiring.",
-      matchedSerial: "Seriya raqami bo'yicha topildi",
       imeiNumber: "IMEI raqami",
       releaseYear: "Chiqarilgan yil",
       checkedAt: "Tekshirilgan vaqt",
       share: "Natijani ulashish",
       copied: "Havola nusxalandi",
       shareText: "IMEI tekshiruv natijasi",
-      scannedImeis: "Skanerlangan IMEI'lar",
       serverError: "Tekshirishda xatolik. Internetni tekshirib, qayta urinib ko'ring.",
       imeiLabel: "Telefonning IMEI raqami",
-      disputeOpen: "Bu telefon menikimi va qayd noto'g'rimi?",
+      disputeOpen: "Bu qaydga e'tiroz bildirish",
       disputeTitle: "Qayd ustidan e'tiroz",
       disputeDesc: "Nasiya to'langan bo'lsa yoki IMEI xato kiritilgan bo'lsa yozing. Admin do'kon bilan tekshiradi va siz bilan bog'lanadi.",
       disputePhone: "Telefon raqamingiz",
@@ -823,7 +824,7 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
         { q: "Tekshiruv pullikmi? Ro'yxatdan o'tish kerakmi?", a: "Yo'q. Xaridorlar uchun tekshiruv bepul, 24/7 ishlaydi va ro'yxatdan o'tishni talab qilmaydi. Sizdan shaxsiy ma'lumot so'ralmaydi." },
         { q: "Ma'lumotlar qayerdan olinadi?", a: "Bazani faqat admin tasdiqlagan nasiya do'konlari va lombardlar to'ldiradi. Banklar va xususiy nasiya kompaniyalarining yopiq bazalariga to'g'ridan-to'g'ri ulanish yo'q." },
         { q: "Natija \"Toza\" chiqsa, telefon to'liq xavfsizmi?", a: "\"Toza\" — bazada salbiy qayd yo'q degani. Pul berishdan oldin baribir 5 bandli tekshiruv ro'yxatini bajaring: iCloud/Google hisobidan chiqilgani, MDM profili yo'qligi va IMEI quti bilan mosligini tekshiring." },
-        { q: "Telefonim bo'yicha qayd noto'g'ri bo'lsa nima qilaman?", a: "Natija ostidagi \"Bu telefon menikimi va qayd noto'g'rimi?\" tugmasi orqali e'tiroz yuboring. Admin do'kon bilan tekshiradi va siz bilan bog'lanadi." },
+        { q: "Telefonim bo'yicha qayd noto'g'ri bo'lsa nima qilaman?", a: "Natija ostidagi \"Bu qaydga e'tiroz bildirish\" tugmasi orqali e'tiroz yuboring. Admin do'kon bilan tekshiradi va siz bilan bog'lanadi." },
       ],
     },
     checklistItems: [
@@ -1365,7 +1366,6 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
       placeholder: "15-значный IMEI",
       checkBtn: "Проверить",
       checkingBtn: "Проверка...",
-      howToFind: "Как узнать IMEI через *#06#?",
       quickSamples: "Тестовые IMEI для проверки:",
       luhnValid: "Контрольная сумма Luhn верна (15 цифр)",
       luhnInvalid: "Неверная контрольная сумма IMEI (ошибка Luhn)",
@@ -1391,6 +1391,7 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
       appScanHint: "Штрихкод на коробке или на экране *#06#",
       appTypeLabel: "Или введите IMEI вручную",
       whereImei: "Где найти IMEI?",
+      whereImeiHint: "Наберите *#06#, номер появится на экране",
       recentTitle: "Последние проверки",
       recentClear: "Очистить",
       disclaimerTitle: "Юридическое уведомление",
@@ -1412,29 +1413,30 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
     },
     result: {
       cleanBadge: "В БАЗЕ НЕГАТИВНЫХ ЗАПИСЕЙ НЕ НАЙДЕНО",
-      cleanTitle: "В базе магазинов рассрочки записей не найдено",
-      cleanDesc:
-        "По данному IMEI нет активных записей о рассрочке, краже или MDM-блокировке. Тем не менее перед оплатой обязательно проверьте сам телефон.",
+      cleanTitle: "Негативных записей нет",
+      cleanDesc: "По этому IMEI нет записей о долге по рассрочке, краже или блокировке.",
       installmentBadge: "ЕСТЬ ЗАПИСЬ О РАССРОЧКЕ / КРЕДИТЕ",
-      installmentTitle: "Внимание! Устройство числится в активной рассрочке (насия)",
-      installmentDesc:
-        "Партнёрский магазин сообщил о незакрытом договоре рассрочки. До полного погашения телефон может быть заблокирован удалённо (MDM/Knox).",
+      installmentTitle: "Есть активная рассрочка",
+      installmentDesc: "Партнёрский магазин сообщил о непогашенной рассрочке за этот телефон.",
       dangerBadge: "ОПАСНО: КРАЖА / ПОТЕРЯ",
-      dangerTitle: "Высокий риск! Устройство украдено или утеряно",
-      dangerDesc:
-        "В базе зафиксировано критическое предупреждение по этому IMEI. Покупка такого телефона несёт финансовые и юридические риски!",
+      dangerTitle: "Украден или утерян",
+      dangerDesc: "Об этом телефоне заявили как об украденном или утерянном.",
       paidOffBadge: "КРЕДИТ ЗАКРЫТ",
-      paidOffTitle: "Телефон был в рассрочке, рассрочка полностью погашена",
-      paidOffDesc:
-        "Магазин подтвердил полное погашение. Это не гарантирует отсутствие других проблем: попросите у продавца документы на телефон и проверьте его сами.",
+      paidOffTitle: "Рассрочка полностью закрыта",
+      paidOffDesc: "Телефон был в рассрочке, магазин подтвердил полное погашение.",
       overdueBadge: "ПРОСРОЧКА ПО КРЕДИТУ",
-      overdueTitle: "Внимание! Платёж по рассрочке просрочен",
-      overdueDesc:
-        "Магазин сообщил о просрочке платежа и удалённо заблокировал устройство. Не покупайте, пока долг не погашен — свяжитесь с магазином.",
+      overdueTitle: "Платёж по рассрочке просрочен",
+      overdueDesc: "Магазин сообщил о просрочке и удалённо заблокировал телефон.",
+      adviceTitle: "Что делать",
+      cleanAdvice: "Магазины вносят не все телефоны. Попросите у продавца коробку и документы и осмотрите телефон сами.",
+      installmentAdvice: "Не покупайте, пока рассрочка не закрыта: магазин может заблокировать телефон удалённо.",
+      dangerAdvice: "Не покупайте этот телефон: можно потерять и деньги, и сам телефон.",
+      paidOffAdvice: "Попросите у продавца документы на телефон и осмотрите его сами.",
+      overdueAdvice: "Не покупайте, пока долг не погашен. Сначала свяжитесь с магазином.",
+      copyImei: "Скопировать IMEI",
+      copiedImei: "IMEI скопирован",
       deviceSpecs: "Устройство",
       modelUnknown: "Этой модели пока нет в нашей базе устройств. На проверку рассрочки и кражи это не влияет.",
-      brand: "Бренд",
-      model: "Модель",
       tac: "TAC-код",
       os: "ОС",
       network: "Сеть",
@@ -1452,7 +1454,6 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
       sourcePartner: "Внесено магазином-партнёром",
       sourceCommunity: "Сообщение пользователя (одобрено админом)",
       callStore: "Позвонить в магазин",
-      noActiveRecord: "По этому IMEI нет активной задолженности или блокировки.",
       paidOffHistory: "По этому устройству {count} прежних рассрочек полностью оплачены и закрыты.",
       soldByStore: "Этот телефон продан магазином «{store}» {date} (законная продажа).",
       notFoundBadge: "НЕ НАЙДЕН В БАЗЕ IMEGO",
@@ -1472,17 +1473,15 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
       summaryReported: "Есть заявление",
       summaryTimes: "{count}",
       dualSimHint: "На телефоне с двумя SIM проверьте оба IMEI.",
-      matchedSerial: "Найдено по серийному номеру",
       imeiNumber: "Номер IMEI",
       releaseYear: "Год выпуска",
       checkedAt: "Время проверки",
       share: "Поделиться результатом",
       copied: "Ссылка скопирована",
       shareText: "Результат проверки IMEI",
-      scannedImeis: "Отсканированные IMEI",
       serverError: "Ошибка проверки. Проверьте интернет и попробуйте снова.",
       imeiLabel: "IMEI-номер телефона",
-      disputeOpen: "Это мой телефон и запись ошибочна?",
+      disputeOpen: "Оспорить эту запись",
       disputeTitle: "Оспорить запись",
       disputeDesc: "Если рассрочка погашена или IMEI указан неверно, напишите нам. Админ проверит с магазином и свяжется с вами.",
       disputePhone: "Ваш номер телефона",
@@ -1534,7 +1533,7 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
         { q: "Проверка платная? Нужна регистрация?", a: "Нет. Для покупателей проверка бесплатна, работает 24/7 и не требует регистрации. Личные данные не запрашиваются." },
         { q: "Откуда берутся данные?", a: "Базу пополняют только магазины рассрочки и ломбарды, подтверждённые администратором. Прямого доступа к закрытым базам банков и частных компаний рассрочки нет." },
         { q: "Если результат «Чистый», телефон полностью безопасен?", a: "«Чистый» значит, что в базе нет негативных записей. Перед оплатой всё равно пройдите чек-лист из 5 пунктов: выход из iCloud/Google, отсутствие MDM-профиля и совпадение IMEI с коробкой." },
-        { q: "Что делать, если запись о моём телефоне ошибочна?", a: "Отправьте возражение кнопкой «Это мой телефон и запись ошибочна?» под результатом. Администратор проверит с магазином и свяжется с вами." },
+        { q: "Что делать, если запись о моём телефоне ошибочна?", a: "Отправьте возражение кнопкой «Оспорить эту запись» под результатом. Администратор проверит с магазином и свяжется с вами." },
       ],
     },
     checklistItems: [
@@ -2076,7 +2075,6 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
       placeholder: "15-digit IMEI number",
       checkBtn: "Verify IMEI",
       checkingBtn: "Checking...",
-      howToFind: "How to find your IMEI with *#06#?",
       quickSamples: "Quick test IMEIs:",
       luhnValid: "Valid Luhn checksum (15 digits)",
       luhnInvalid: "Invalid IMEI checksum (Luhn check failed)",
@@ -2102,6 +2100,7 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
       appScanHint: "Barcode on the box or the *#06# screen",
       appTypeLabel: "Or type the IMEI",
       whereImei: "Where is my IMEI?",
+      whereImeiHint: "Dial *#06# and the number appears on screen",
       recentTitle: "Recent checks",
       recentClear: "Clear",
       disclaimerTitle: "Legal Disclaimer & Transparency",
@@ -2123,29 +2122,30 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
     },
     result: {
       cleanBadge: "NO NEGATIVE RECORDS FOUND",
-      cleanTitle: "No negative records in the installment-store registry",
-      cleanDesc:
-        "No active installment debt, theft report, or MDM lock was found for this IMEI in our database. Still inspect the phone itself before handing over cash.",
+      cleanTitle: "No negative records",
+      cleanDesc: "No installment debt, theft or lock is recorded for this IMEI.",
       installmentBadge: "ACTIVE INSTALLMENT / CREDIT RECORD",
-      installmentTitle: "Caution! Device flagged as active installment (Nasiya)",
-      installmentDesc:
-        "A partner store reports unpaid installment debt on this device. It may be remotely locked (MDM/Knox) until paid off.",
+      installmentTitle: "Active installment",
+      installmentDesc: "A partner store reports unpaid installments on this phone.",
       dangerBadge: "HIGH RISK: STOLEN / LOST",
-      dangerTitle: "Danger! Device reported stolen or lost",
-      dangerDesc:
-        "A critical warning exists for this IMEI. Buying this device carries severe financial and legal risk.",
+      dangerTitle: "Stolen or lost",
+      dangerDesc: "This phone has been reported stolen or lost.",
       paidOffBadge: "CREDIT CLOSED",
-      paidOffTitle: "This phone was on installment, now fully paid off",
-      paidOffDesc:
-        "The store confirmed full repayment. This does not rule out other problems: ask the seller for proof of ownership and inspect the phone yourself.",
+      paidOffTitle: "Installment fully paid off",
+      paidOffDesc: "The phone was on installment, and the store confirmed full repayment.",
       overdueBadge: "CREDIT OVERDUE",
-      overdueTitle: "Caution! Installment payment is overdue",
-      overdueDesc:
-        "The store reports missed payments and has locked the device remotely. Do not buy until the debt is settled — contact the store.",
+      overdueTitle: "Installment overdue",
+      overdueDesc: "The store reports missed payments and has locked the phone remotely.",
+      adviceTitle: "What to do",
+      cleanAdvice: "Stores do not register every phone. Ask the seller for the box and papers, and inspect the phone yourself.",
+      installmentAdvice: "Do not buy until it is paid off: the store can lock the phone remotely.",
+      dangerAdvice: "Do not buy this phone: you could lose both the money and the phone.",
+      paidOffAdvice: "Ask the seller for proof of ownership and inspect the phone yourself.",
+      overdueAdvice: "Do not buy until the debt is settled. Contact the store first.",
+      copyImei: "Copy IMEI",
+      copiedImei: "IMEI copied",
       deviceSpecs: "Device",
       modelUnknown: "This model is not in our device database yet. It does not affect the installment and theft check.",
-      brand: "Brand",
-      model: "Model",
       tac: "TAC Code",
       os: "OS",
       network: "Network",
@@ -2163,7 +2163,6 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
       sourcePartner: "Entered by a partner store",
       sourceCommunity: "User report (approved by admin)",
       callStore: "Call the store",
-      noActiveRecord: "No active debt or block is recorded for this IMEI.",
       paidOffHistory: "{count} earlier installment contract(s) for this device were fully paid and closed.",
       soldByStore: "This phone was sold by the store «{store}» on {date} (a legal sale).",
       notFoundBadge: "NOT IN IMEGO DATABASE",
@@ -2183,17 +2182,15 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
       summaryReported: "Reported",
       summaryTimes: "{count}",
       dualSimHint: "On a dual-SIM phone, check both IMEIs.",
-      matchedSerial: "Found by serial number",
       imeiNumber: "IMEI number",
       releaseYear: "Release year",
       checkedAt: "Checked at",
       share: "Share result",
       copied: "Link copied",
       shareText: "IMEI check result",
-      scannedImeis: "Scanned IMEIs",
       serverError: "Check failed. Check your internet connection and try again.",
       imeiLabel: "Phone IMEI number",
-      disputeOpen: "Is this your phone and the record wrong?",
+      disputeOpen: "Dispute this record",
       disputeTitle: "Dispute this record",
       disputeDesc: "If the installment is paid off or the IMEI was entered by mistake, tell us. An admin checks with the store and contacts you.",
       disputePhone: "Your phone number",
@@ -2245,7 +2242,7 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
         { q: "Is the check paid? Do I need to sign up?", a: "No. Checks are free for buyers, available 24/7, and need no sign-up. No personal data is requested." },
         { q: "Where does the data come from?", a: "Only installment stores and pawnshops verified by an admin add records. There is no direct access to the closed databases of banks or private installment companies." },
         { q: "If the result is \"Clean\", is the phone fully safe?", a: "\"Clean\" means the database has no negative record. Before paying, still run the 5-point checklist: signed out of iCloud/Google, no MDM profile, and the IMEI matches the box." },
-        { q: "What if the record about my phone is wrong?", a: "Send a dispute with the \"Is this your phone and the record wrong?\" button under the result. An admin checks with the store and contacts you." },
+        { q: "What if the record about my phone is wrong?", a: "Send a dispute with the \"Dispute this record\" button under the result. An admin checks with the store and contacts you." },
       ],
     },
     checklistItems: [

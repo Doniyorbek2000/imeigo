@@ -2,48 +2,27 @@
 
 import React from "react";
 import {
-  CheckCircle2,
-  AlertTriangle,
-  ShieldAlert,
-  Info,
   Building2,
   Calendar,
-  Phone,
-  FileText,
-  Scale,
+  CalendarDays,
   Cpu,
+  FileText,
+  Hash,
+  Info,
+  Phone,
   RotateCcw,
-  BadgeCheck,
+  Scale,
   Share2,
-  ArrowRight,
-  Clock,
+  Signal,
+  Smartphone,
   Store,
-  SearchX,
   UserCheck,
 } from "lucide-react";
 import { useApp } from "./AppProvider";
+import { AppScreenHeader } from "./app/AppScreenHeader";
 import { DisputeForm } from "./DisputeForm";
-import { NotFoundCard } from "./NotFoundCard";
+import { InfoRow, VerdictCard } from "./VerdictCard";
 import type { ImeiLookupResponse, RiskVerdict } from "@/lib/imei-service";
-import type { Dictionary } from "@/lib/i18n";
-
-/** Badge, title and description for a verdict, in the current language. */
-export function verdictCopy(r: Dictionary["result"], v: RiskVerdict): { badge: string; title: string; desc: string } {
-  switch (v) {
-    case "NOT_FOUND":
-      return { badge: r.notFoundBadge, title: r.notFoundTitle, desc: r.notFoundDesc };
-    case "CLEAN":
-      return { badge: r.cleanBadge, title: r.cleanTitle, desc: r.cleanDesc };
-    case "PAID_OFF":
-      return { badge: r.paidOffBadge, title: r.paidOffTitle, desc: r.paidOffDesc };
-    case "INSTALLMENT":
-      return { badge: r.installmentBadge, title: r.installmentTitle, desc: r.installmentDesc };
-    case "OVERDUE":
-      return { badge: r.overdueBadge, title: r.overdueTitle, desc: r.overdueDesc };
-    case "DANGER":
-      return { badge: r.dangerBadge, title: r.dangerTitle, desc: r.dangerDesc };
-  }
-}
 
 /** Returns a dialable tel: href when the text looks like a phone number, else null. */
 function telHref(contact: string): string | null {
@@ -51,50 +30,13 @@ function telHref(contact: string): string | null {
   return digits.replace(/\D/g, "").length >= 7 ? `tel:${digits}` : null;
 }
 
-// Kit status pills: soft container + dark text + icon, never colour alone.
-const VERDICT_PILL: Record<RiskVerdict, string> = {
-  NOT_FOUND: "bg-slate-200 text-slate-800 dark:bg-slate-700 dark:text-slate-200",
-  CLEAN: "bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300",
-  PAID_OFF: "bg-blue-50 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300",
-  INSTALLMENT: "bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300",
-  OVERDUE: "bg-amber-200 text-amber-900 dark:bg-amber-500/25 dark:text-amber-200",
-  DANGER: "bg-rose-100 text-rose-800 dark:bg-rose-500/15 dark:text-rose-300",
-};
-
-const VERDICT_CARD: Record<RiskVerdict, string> = {
-  NOT_FOUND: "border-slate-300 dark:border-slate-600",
-  CLEAN: "border-emerald-200 dark:border-emerald-500/30",
-  PAID_OFF: "border-blue-200 dark:border-blue-500/30",
-  INSTALLMENT: "border-amber-300 dark:border-amber-500/40",
-  OVERDUE: "border-amber-400 dark:border-amber-500/60",
-  DANGER: "border-rose-300 dark:border-rose-500/40",
-};
-
-const VERDICT_ICON: Record<RiskVerdict, typeof CheckCircle2> = {
-  NOT_FOUND: SearchX,
-  CLEAN: CheckCircle2,
-  PAID_OFF: BadgeCheck,
-  INSTALLMENT: AlertTriangle,
-  OVERDUE: Clock,
-  DANGER: ShieldAlert,
-};
-
-const CARD = "rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 dark:border-slate-800 dark:bg-slate-900";
-const CARD_TITLE = "flex items-center gap-2 text-base font-semibold text-slate-900 dark:text-white";
-const ROW = "flex items-center justify-between gap-3 border-b border-slate-200 py-2.5 last:border-b-0 dark:border-slate-800";
-const ROW_LABEL = "flex shrink-0 items-center gap-1.5 text-sm text-slate-600 dark:text-slate-400";
-const ROW_VALUE = "min-w-0 text-right text-sm font-semibold text-slate-900 dark:text-white";
-const TONE = {
-  ok: "text-emerald-700 dark:text-emerald-400",
-  info: "text-blue-700 dark:text-blue-300",
-  warn: "text-amber-700 dark:text-amber-300",
-  bad: "text-rose-700 dark:text-rose-400",
-} as const;
-const TILE = "rounded-xl bg-slate-100 p-3 dark:bg-slate-800";
-const TILE_LABEL = "text-xs text-slate-600 dark:text-slate-400";
-const TILE_VALUE = "mt-0.5 text-sm font-semibold text-slate-900 dark:text-white";
-const BTN_SECONDARY =
-  "inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-5 text-sm font-semibold text-slate-900 transition-colors hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-white dark:hover:bg-slate-800";
+const CARD = "rounded-3xl border border-slate-200 bg-white p-5 sm:p-6 dark:border-slate-800 dark:bg-slate-900";
+const CARD_TITLE = "text-base font-bold text-slate-900 dark:text-white";
+const NOTE = "flex items-start gap-3 text-sm leading-relaxed text-slate-700 dark:text-slate-300";
+const NOTE_ICON = "mt-0.5 h-[18px] w-[18px] shrink-0 text-blue-600 dark:text-blue-400";
+const BTN = "inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl px-5 text-sm font-semibold transition-colors";
+const BTN_PRIMARY = `${BTN} bg-blue-600 text-white hover:bg-blue-700 active:scale-[0.99]`;
+const BTN_SECONDARY = `${BTN} border border-slate-300 bg-white text-slate-900 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-white dark:hover:bg-slate-800`;
 
 type Props = {
   result: ImeiLookupResponse;
@@ -102,316 +44,171 @@ type Props = {
   isCopied: boolean;
   headingRef: React.RefObject<HTMLHeadingElement | null>;
   onShare: () => void;
+  /** Back to the form as it was (app header arrow). */
+  onBack: () => void;
+  /** Back to an empty form. */
   onReset: () => void;
 };
 
-/** Kit screen 5 (Tekshiruv natijasi): status banner, info cards, actions. */
-export function ImeiResultView({ result, scanned, isCopied, headingRef, onShare, onReset }: Props) {
+/** Check result: the verdict card, then the store's record, the device and the legal note. */
+export function ImeiResultView({ result, scanned, isCopied, headingRef, onShare, onBack, onReset }: Props) {
   const { t } = useApp();
-  const verdictBadge = (v: RiskVerdict) => verdictCopy(t.result, v).badge;
-  const copy = verdictCopy(t.result, result.verdict);
-  const VerdictIcon = VERDICT_ICON[result.verdict];
-  const record = result.activeRecord;
-  // Nobody registered the phone: there are no records to detail, one card says it all.
-  const isNotFound = result.verdict === "NOT_FOUND";
 
   return (
     <>
-      {result.matchedSerial && (
-        <div className="inline-flex flex-wrap items-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-800 dark:border-blue-500/30 dark:bg-blue-500/10 dark:text-blue-200">
-          <BadgeCheck aria-hidden="true" className="h-4 w-4" />
-          {t.result.matchedSerial}:
-          <span className="font-mono">{result.matchedSerial}</span>
-          <ArrowRight aria-hidden="true" className="h-3.5 w-3.5" />
-          <span className="font-mono">IMEI {result.luhn.normalized}</span>
-        </div>
-      )}
-
-      {/* Status banner */}
-      {isNotFound ? (
-        <NotFoundCard
-          imeis={scanned ? scanned.map((s) => s.imei) : [result.luhn.normalized]}
-          checkedAt={result.checkedAt}
-          headingRef={headingRef}
+      {/* In the app the result is a screen of its own; the website keeps the form above it. */}
+      <div className="hidden standalone:block">
+        <AppScreenHeader
+          title={t.result.shareText}
+          onBack={onBack}
+          trailing={
+            <button
+              type="button"
+              onClick={onShare}
+              aria-label={t.result.share}
+              className="flex h-11 w-11 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-900 transition-colors active:bg-slate-100 dark:border-slate-800 dark:bg-slate-900 dark:text-white dark:active:bg-slate-800"
+            >
+              <Share2 aria-hidden="true" className="h-5 w-5" />
+            </button>
+          }
         />
-      ) : (
-        <div className={`rounded-2xl border bg-white p-4 sm:p-6 dark:bg-slate-900 ${VERDICT_CARD[result.verdict]}`}>
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold tracking-wide ${VERDICT_PILL[result.verdict]}`}>
-              <VerdictIcon aria-hidden="true" className="h-4 w-4" />
-              {verdictBadge(result.verdict)}
-            </span>
-            <span className="text-xs text-slate-600 dark:text-slate-400">
-              {t.result.checkedAt}:{" "}
-              <time dateTime={result.checkedAt} className="font-mono tabular-nums">
-                {new Date(result.checkedAt).toLocaleString(undefined, { dateStyle: "short", timeStyle: "short" })}
-              </time>
-            </span>
-          </div>
-
-          <h2
-            id="verdict-title"
-            ref={headingRef}
-            tabIndex={-1}
-            className="mt-3 text-balance text-xl font-bold tracking-tight text-slate-900 outline-none sm:text-2xl dark:text-white"
-          >
-            {copy.title}
-          </h2>
-          <p className="mt-1.5 text-sm leading-relaxed text-slate-600 dark:text-slate-300">{copy.desc}</p>
-
-          {result.valid && <VerdictSummary result={result} r={t.result} />}
-
-          {record && (
-            <div className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-200">
-              <BadgeCheck aria-hidden="true" className="h-4 w-4 text-blue-600 dark:text-blue-400" />
-              {record.sourceType === "MDM" ? t.result.sourceMdm : record.sourceType === "PARTNER" ? t.result.sourcePartner : t.result.sourceCommunity}
-            </div>
-          )}
-
-          <div className="mt-4 border-t border-slate-200 pt-1 dark:border-slate-800">
-            {scanned ? (
-              <div>
-                <div className="pt-2 text-xs font-semibold text-slate-600 dark:text-slate-400">{t.result.scannedImeis}:</div>
-                <ul>
-                  {scanned.map((s, i) => (
-                    <li key={s.imei} className={ROW}>
-                      <span className="text-xs font-semibold text-slate-600 dark:text-slate-400">IMEI-{i + 1}</span>
-                      <span className="flex flex-wrap items-center justify-end gap-2">
-                        <span className="font-mono text-sm font-medium text-slate-900 dark:text-white">{s.imei}</span>
-                        <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${VERDICT_PILL[s.verdict]}`}>{verdictBadge(s.verdict)}</span>
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ) : (
-              <div className={ROW}>
-                <span className="text-xs font-semibold text-slate-600 dark:text-slate-400">{t.result.imeiNumber}</span>
-                <span className="break-all font-mono text-sm font-medium text-slate-900 dark:text-white">{result.luhn.normalized}</span>
-              </div>
-            )}
-          </div>
-        </div>
-      )}
-
-      <div className={isNotFound ? "" : "grid gap-4 md:grid-cols-2"}>
-        {/* Device specs: kit list rows */}
-        <div className={CARD}>
-          <h3 className={CARD_TITLE}>
-            <Cpu aria-hidden="true" className="h-4 w-4 text-blue-600 dark:text-blue-400" />
-            {t.result.deviceSpecs}
-          </h3>
-          <dl className="mt-2">
-            {/* A brand guessed from the TAC prefix is not shown: a wrong model name looks worse than none. */}
-            {result.device.recognized && (
-              <>
-                <div className={ROW}>
-                  <dt className={ROW_LABEL}>{t.result.brand}</dt>
-                  <dd className={ROW_VALUE}>{result.device.brand}</dd>
-                </div>
-                <div className={ROW}>
-                  <dt className={ROW_LABEL}>{t.result.model}</dt>
-                  <dd className={ROW_VALUE}>{result.device.model}</dd>
-                </div>
-              </>
-            )}
-            <div className={ROW}>
-              <dt className={ROW_LABEL}>{t.result.tac}</dt>
-              <dd className={`${ROW_VALUE} font-mono`}>{result.device.tac}</dd>
-            </div>
-            {result.device.recognized && (
-              <div className={ROW}>
-                <dt className={ROW_LABEL}>{t.result.os}</dt>
-                <dd className={ROW_VALUE}>{result.device.os}</dd>
-              </div>
-            )}
-            {result.device.releaseYear && (
-              <div className={ROW}>
-                <dt className={ROW_LABEL}>{t.result.releaseYear}</dt>
-                <dd className={`${ROW_VALUE} tabular-nums`}>{result.device.releaseYear}</dd>
-              </div>
-            )}
-            {result.device.network && (
-              <div className={ROW}>
-                <dt className={ROW_LABEL}>{t.result.network}</dt>
-                <dd className={ROW_VALUE}>{result.device.network}</dd>
-              </div>
-            )}
-          </dl>
-          {!result.device.recognized && (
-            <p className="mt-1 text-pretty text-sm leading-relaxed text-slate-600 dark:text-slate-400">{t.result.modelUnknown}</p>
-          )}
-          {result.device.mdmRiskNote && (
-            <p className="mt-3 rounded-xl bg-slate-100 p-3 text-xs text-slate-700 dark:bg-slate-800 dark:text-slate-300">
-              <span className="font-semibold">{t.result.mdmNoteLabel}: </span>
-              {result.device.mdmRiskNote}
-            </p>
-          )}
-        </div>
-
-        {/* Record details: kit tile grid */}
-        {!isNotFound && (
-          <div className={CARD}>
-            <h3 className={CARD_TITLE}>
-              <FileText aria-hidden="true" className="h-4 w-4 text-blue-600 dark:text-blue-400" />
-              {t.result.recordDetails}
-            </h3>
-
-            {record ? (
-              <div className="mt-3 grid grid-cols-2 gap-2">
-                <div className={`${TILE} col-span-2 sm:col-span-1`}>
-                  <div className={`${TILE_LABEL} flex items-center gap-1.5`}>
-                    <Building2 aria-hidden="true" className="h-3.5 w-3.5" />
-                    {t.result.storeName}
-                  </div>
-                  <div className={`${TILE_VALUE} wrap-break-word`}>
-                    {record.storeName || (record.sourceType === "COMMUNITY" ? t.result.sourceCommunity : record.sourceType)}
-                  </div>
-                </div>
-                <div className={`${TILE} col-span-2 sm:col-span-1`}>
-                  <div className={`${TILE_LABEL} flex items-center gap-1.5`}>
-                    <Calendar aria-hidden="true" className="h-3.5 w-3.5" />
-                    {t.result.reportedDate}
-                  </div>
-                  <time dateTime={record.reportedDate} className={`${TILE_VALUE} block font-mono tabular-nums`}>
-                    {record.reportedDate.slice(0, 10)}
-                  </time>
-                </div>
-                {record.contractNumber && (
-                  <div className={`${TILE} col-span-2`}>
-                    <div className={TILE_LABEL}>{t.result.contractNumber}</div>
-                    <div className={`${TILE_VALUE} break-all font-mono`}>{record.contractNumber}</div>
-                  </div>
-                )}
-                {record.contactInfo && (
-                  <div className={`${TILE} col-span-2`}>
-                    <div className={`${TILE_LABEL} flex items-center gap-1.5`}>
-                      <Phone aria-hidden="true" className="h-3.5 w-3.5" />
-                      {t.result.contact}
-                    </div>
-                    {telHref(record.contactInfo) ? (
-                      <a
-                        href={telHref(record.contactInfo) ?? undefined}
-                        aria-label={`${t.result.callStore}: ${record.contactInfo}`}
-                        className="inline-flex min-h-11 items-center gap-1.5 font-mono text-sm font-semibold text-blue-700 underline decoration-blue-500/40 underline-offset-4 hover:text-blue-800 dark:text-blue-400"
-                      >
-                        {record.contactInfo}
-                      </a>
-                    ) : (
-                      <div className={`${TILE_VALUE} font-mono`}>{record.contactInfo}</div>
-                    )}
-                  </div>
-                )}
-                {record.description && (
-                  <div className={`${TILE} col-span-2 text-sm text-slate-700 dark:text-slate-300`}>
-                    <div className={`${TILE_LABEL} mb-1 font-semibold`}>{t.result.notes}:</div>
-                    {record.description}
-                  </div>
-                )}
-                <div className="col-span-2">
-                  <DisputeForm key={result.luhn.normalized} imei={result.luhn.normalized} />
-                </div>
-              </div>
-            ) : (
-              <div className="mt-3 space-y-2 text-sm">
-                <div className="flex items-start gap-2 rounded-xl bg-emerald-50 p-3 text-emerald-800 dark:bg-emerald-500/10 dark:text-emerald-300">
-                  <CheckCircle2 aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
-                  <div>
-                    <div className="font-mono font-semibold">{result.luhn.normalized}</div>
-                    {t.result.noActiveRecord}
-                  </div>
-                </div>
-                {result.ownerRegistered && (
-                  <div className="flex items-start gap-2 rounded-xl bg-blue-50 p-3 text-blue-800 dark:bg-blue-500/10 dark:text-blue-300">
-                    <UserCheck aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
-                    {t.result.ownerRegistered}
-                  </div>
-                )}
-                {result.soldBy && (
-                  <div className="flex items-start gap-2 rounded-xl bg-emerald-50 p-3 text-emerald-800 dark:bg-emerald-500/10 dark:text-emerald-300">
-                    <Store aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
-                    {t.result.soldByStore
-                      .replace("{store}", result.soldBy.storeName)
-                      .replace("{date}", new Date(result.soldBy.date).toLocaleDateString("ru-RU"))}
-                  </div>
-                )}
-                {result.paidOffHistoryCount > 0 && (
-                  <div className="flex items-start gap-2 rounded-xl bg-slate-100 p-3 text-slate-700 dark:bg-slate-800 dark:text-slate-300">
-                    <Info aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-blue-600 dark:text-blue-400" />
-                    {t.result.paidOffHistory.replace("{count}", String(result.paidOffHistoryCount))}
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-        )}
       </div>
 
-      {/* Disclaimer: kit "Eslatma" note */}
-      <div className="flex items-start gap-3 rounded-2xl border border-slate-200 bg-white p-4 text-xs leading-relaxed text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
-        <Scale aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-slate-500 dark:text-slate-400" />
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
+        <div className="space-y-4">
+          <VerdictCard result={result} scanned={scanned} headingRef={headingRef} />
+          <div className="grid gap-2 sm:grid-cols-2">
+            <button type="button" onClick={onReset} className={BTN_PRIMARY}>
+              <RotateCcw aria-hidden="true" className="h-4 w-4" />
+              {t.result.checkAnother}
+            </button>
+            <button type="button" onClick={onShare} className={BTN_SECONDARY}>
+              <Share2 aria-hidden="true" className="h-4 w-4" />
+              <span aria-live="polite">{isCopied ? t.result.copied : t.result.share}</span>
+            </button>
+          </div>
+        </div>
+        <div className="space-y-4">
+          <RecordCard result={result} />
+          <DeviceCard device={result.device} />
+        </div>
+      </div>
+
+      <div className="flex items-start gap-3 px-1 text-xs leading-relaxed text-slate-600 dark:text-slate-400">
+        <Scale aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
         <p>
           <span className="font-semibold text-slate-900 dark:text-white">{t.hero.disclaimerTitle}: </span>
           {t.hero.disclaimerText}
         </p>
       </div>
-
-      {/* Actions: kit primary + outline */}
-      <div className="grid gap-2 sm:grid-cols-2">
-        <button
-          type="button"
-          onClick={onReset}
-          className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 text-sm font-semibold text-white transition-colors hover:bg-blue-700 active:scale-[0.99]"
-        >
-          <RotateCcw aria-hidden="true" className="h-4 w-4" />
-          {t.result.checkAnother}
-        </button>
-        <button type="button" onClick={onShare} className={BTN_SECONDARY}>
-          <Share2 aria-hidden="true" className="h-4 w-4" />
-          <span aria-live="polite">{isCopied ? t.result.copied : t.result.share}</span>
-        </button>
-      </div>
     </>
   );
 }
 
-/** Kit result checklist: one row per risk, each with a coloured word (never colour alone). */
-function VerdictSummary({ result, r }: { result: ImeiLookupResponse; r: Dictionary["result"] }) {
-  const v = result.verdict;
-  // No data is not a clean bill: neutral grey instead of green.
-  const none = v === "NOT_FOUND" ? "text-slate-600 dark:text-slate-300" : TONE.ok;
-  const credit =
-    v === "OVERDUE"
-      ? { text: r.summaryOverdue, tone: TONE.warn, Icon: Clock }
-      : v === "INSTALLMENT"
-        ? { text: r.summaryActive, tone: TONE.warn, Icon: Clock }
-        : result.paidOffHistoryCount > 0
-          ? { text: r.summaryClosed, tone: TONE.info, Icon: BadgeCheck }
-          : { text: r.summaryNone, tone: none, Icon: Clock };
-  const theft = v === "DANGER" ? { text: r.summaryReported, tone: TONE.bad } : { text: r.summaryNone, tone: none };
+/** The active record with the store's phone and the dispute form, or what is known about a phone without one. */
+function RecordCard({ result }: { result: ImeiLookupResponse }) {
+  const { t } = useApp();
+  const r = t.result;
+  const record = result.activeRecord;
+
+  if (!record) {
+    if (!result.ownerRegistered && !result.soldBy && !result.paidOffHistoryCount) return null;
+    return (
+      <div className={`${CARD} space-y-3`}>
+        <h3 className={CARD_TITLE}>{r.recordDetails}</h3>
+        {result.ownerRegistered && (
+          <p className={NOTE}>
+            <UserCheck aria-hidden="true" className={NOTE_ICON} />
+            {r.ownerRegistered}
+          </p>
+        )}
+        {result.soldBy && (
+          <p className={NOTE}>
+            <Store aria-hidden="true" className={NOTE_ICON} />
+            {r.soldByStore
+              .replace("{store}", result.soldBy.storeName)
+              .replace("{date}", new Date(result.soldBy.date).toLocaleDateString("ru-RU"))}
+          </p>
+        )}
+        {result.paidOffHistoryCount > 0 && (
+          <p className={NOTE}>
+            <Info aria-hidden="true" className={NOTE_ICON} />
+            {r.paidOffHistory.replace("{count}", String(result.paidOffHistoryCount))}
+          </p>
+        )}
+      </div>
+    );
+  }
+
+  const tel = record.contactInfo ? telHref(record.contactInfo) : null;
   return (
-    <dl className="mt-4 rounded-xl bg-slate-50 px-3 dark:bg-slate-800/50">
-      <div className={ROW}>
-        <dt className={ROW_LABEL}>
-          <credit.Icon aria-hidden="true" className="h-4 w-4" />
-          {r.summaryCredit}
-        </dt>
-        <dd className={`text-right text-sm font-semibold ${credit.tone}`}>{credit.text}</dd>
+    <div className={CARD}>
+      <h3 className={CARD_TITLE}>{r.recordDetails}</h3>
+      <dl className="mt-1">
+        {record.storeName && <InfoRow Icon={Building2} label={r.storeName}>{record.storeName}</InfoRow>}
+        <InfoRow Icon={Calendar} label={r.reportedDate}>
+          <time dateTime={record.reportedDate} className="tabular-nums">
+            {new Date(record.reportedDate).toLocaleDateString("ru-RU")}
+          </time>
+        </InfoRow>
+        {record.contractNumber && (
+          <InfoRow Icon={Hash} label={r.contractNumber}>
+            <span className="font-mono">{record.contractNumber}</span>
+          </InfoRow>
+        )}
+        {record.contactInfo && !tel && <InfoRow Icon={Phone} label={r.contact}>{record.contactInfo}</InfoRow>}
+      </dl>
+      {record.description && (
+        <p className={`${NOTE} border-t border-slate-200 pt-3 dark:border-slate-800`}>
+          <FileText aria-hidden="true" className={NOTE_ICON} />
+          <span>
+            <span className="sr-only">{r.notes}: </span>
+            {record.description}
+          </span>
+        </p>
+      )}
+      <div className="mt-4 space-y-2">
+        {tel && (
+          <a href={tel} className={BTN_PRIMARY}>
+            <Phone aria-hidden="true" className="h-4 w-4 shrink-0" />
+            <span className="py-1.5 text-center leading-snug">
+              {r.callStore}
+              <span className="block font-mono text-xs font-medium">{record.contactInfo}</span>
+            </span>
+          </a>
+        )}
+        <DisputeForm key={result.luhn.normalized} imei={result.luhn.normalized} />
       </div>
-      <div className={ROW}>
-        <dt className={ROW_LABEL}>
-          <ShieldAlert aria-hidden="true" className="h-4 w-4" />
-          {r.summaryTheft}
-        </dt>
-        <dd className={`text-right text-sm font-semibold ${theft.tone}`}>{theft.text}</dd>
-      </div>
-      <div className={ROW}>
-        <dt className={ROW_LABEL}>
-          <FileText aria-hidden="true" className="h-4 w-4" />
-          {r.summaryRecords}
-        </dt>
-        <dd className={`${ROW_VALUE} tabular-nums`}>{r.summaryTimes.replace("{count}", String(result.historyCount))}</dd>
-      </div>
-    </dl>
+    </div>
+  );
+}
+
+/** What the TAC (first 8 digits) tells. The name itself is in the verdict card, next to the IMEI. */
+function DeviceCard({ device }: { device: ImeiLookupResponse["device"] }) {
+  const { t } = useApp();
+  const r = t.result;
+  return (
+    <div className={CARD}>
+      <h3 className={CARD_TITLE}>{r.deviceSpecs}</h3>
+      <dl className="mt-1">
+        <InfoRow Icon={Cpu} label={r.tac}>
+          <span className="font-mono">{device.tac}</span>
+        </InfoRow>
+        {/* A brand guessed from the TAC prefix is not shown: a wrong model name looks worse than none. */}
+        {device.recognized && <InfoRow Icon={Smartphone} label={r.os}>{device.os}</InfoRow>}
+        {device.releaseYear && <InfoRow Icon={CalendarDays} label={r.releaseYear}>{device.releaseYear}</InfoRow>}
+        {device.network && <InfoRow Icon={Signal} label={r.network}>{device.network}</InfoRow>}
+      </dl>
+      {!device.recognized && <p className="text-pretty text-sm leading-relaxed text-slate-600 dark:text-slate-400">{r.modelUnknown}</p>}
+      {device.mdmRiskNote && (
+        <p className={`${NOTE} mt-2 rounded-xl bg-slate-100 p-3 dark:bg-slate-800`}>
+          <Info aria-hidden="true" className={NOTE_ICON} />
+          <span>
+            <span className="font-semibold">{r.mdmNoteLabel}: </span>
+            {device.mdmRiskNote}
+          </span>
+        </p>
+      )}
+    </div>
   );
 }
