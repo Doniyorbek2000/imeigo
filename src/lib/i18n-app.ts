@@ -5,6 +5,10 @@ export interface AppStrings {
     heroTitle: string;
     heroCta: string;
     tiles: { register: string; registerOther: string; lost: string; found: string };
+    /** One line under each tile title. */
+    tileHints: { register: string; registerOther: string; lost: string; found: string };
+    /** Three short words on the default hero. */
+    heroChips: [string, string, string];
     adsLabel: string;
     recentTitle: string;
     seeAll: string;
@@ -22,6 +26,7 @@ export interface AppStrings {
   };
   profile: {
     title: string;
+    subtitle: string;
     guestTitle: string;
     guestText: string;
     loginBtn: string;
@@ -156,6 +161,13 @@ export const APP_STRINGS: Record<"uz" | "ru" | "en", AppStrings> = {
       heroTitle: "Telefon holatini tekshiring — xavfsiz bo'ling!",
       heroCta: "Tekshirish",
       tiles: { register: "Ro'yxatdan o'tkazish", registerOther: "Boshqa shaxs telefonini ro'yxatdan o'tkazish", lost: "Yo'qolgan deb belgilash", found: "Topib olingan telefon" },
+      tileHints: {
+        register: "Telefoningizni IMEGO'da ro'yxatdan o'tkazing",
+        registerOther: "Boshqa telefon ma'lumotini qo'shing",
+        lost: "Telefoningizni yo'qotgan bo'lsangiz, belgilang",
+        found: "Topilgan telefon haqida ma'lumot bering",
+      },
+      heroChips: ["IMEI", "Himoya", "Ishonch"],
       adsLabel: "Reklama",
       recentTitle: "So'nggi faoliyatlar",
       seeAll: "Barchasi",
@@ -173,6 +185,7 @@ export const APP_STRINGS: Record<"uz" | "ru" | "en", AppStrings> = {
     },
     profile: {
       title: "Mening profilim",
+      subtitle: "Shaxsiy ma'lumotlaringiz",
       guestTitle: "Profilga kiring",
       guestText: "Telefonlaringizni saqlash, yo'qolganda bir bosishda xabar berish va arizalarni kuzatish uchun kiring.",
       loginBtn: "Kirish yoki ro'yxatdan o'tish",
@@ -339,6 +352,13 @@ export const APP_STRINGS: Record<"uz" | "ru" | "en", AppStrings> = {
       heroTitle: "Проверьте статус телефона — будьте в безопасности!",
       heroCta: "Проверить",
       tiles: { register: "Регистрация телефона", registerOther: "Телефон другого человека", lost: "Отметить как утерянный", found: "Найденный телефон" },
+      tileHints: {
+        register: "Зарегистрируйте свой телефон в IMEGO",
+        registerOther: "Добавьте данные другого телефона",
+        lost: "Потеряли телефон? Отметьте его",
+        found: "Сообщите о найденном телефоне",
+      },
+      heroChips: ["IMEI", "Защита", "Доверие"],
       adsLabel: "Реклама",
       recentTitle: "Последние действия",
       seeAll: "Все",
@@ -356,6 +376,7 @@ export const APP_STRINGS: Record<"uz" | "ru" | "en", AppStrings> = {
     },
     profile: {
       title: "Мой профиль",
+      subtitle: "Ваши личные данные",
       guestTitle: "Войдите в профиль",
       guestText: "Войдите, чтобы сохранить свои телефоны, сообщать о пропаже в одно касание и следить за заявками.",
       loginBtn: "Войти или зарегистрироваться",
@@ -522,6 +543,13 @@ export const APP_STRINGS: Record<"uz" | "ru" | "en", AppStrings> = {
       heroTitle: "Check a phone's status — stay safe!",
       heroCta: "Check now",
       tiles: { register: "Register a phone", registerOther: "Register another person's phone", lost: "Mark as lost", found: "Found a phone" },
+      tileHints: {
+        register: "Register your phone in IMEGO",
+        registerOther: "Add another phone's details",
+        lost: "Lost your phone? Mark it here",
+        found: "Report a phone you found",
+      },
+      heroChips: ["IMEI", "Protection", "Trust"],
       adsLabel: "Ads",
       recentTitle: "Recent activity",
       seeAll: "See all",
@@ -539,6 +567,7 @@ export const APP_STRINGS: Record<"uz" | "ru" | "en", AppStrings> = {
     },
     profile: {
       title: "My profile",
+      subtitle: "Your personal details",
       guestTitle: "Sign in to your profile",
       guestText: "Sign in to save your phones, report a loss in one tap and follow your reports.",
       loginBtn: "Sign in or register",

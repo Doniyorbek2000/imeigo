@@ -15,12 +15,14 @@ import {
   SearchX,
   ShieldAlert,
   ShieldCheck,
+  Smartphone,
   Store,
   type LucideIcon,
 } from "lucide-react";
 import { useApp } from "./AppProvider";
 import { VERDICT_VIEW } from "./RecentChecks";
-import { deviceName } from "@/lib/tac-db";
+import { ShieldBadge } from "./app/ShieldBadge";
+import { deviceName } from "@/lib/device-name";
 import type { ImeiLookupResponse, RiskVerdict } from "@/lib/imei-service";
 import type { Dictionary } from "@/lib/i18n";
 
@@ -44,54 +46,49 @@ export function verdictCopy(r: Dictionary["result"], v: RiskVerdict): VerdictTex
   }
 }
 
-type Look = { Icon: LucideIcon; border: string; band: string; badge: string; advice: string };
+type Look = { Icon: LucideIcon; border: string; badge: string; advice: string };
 
-const CAUTION = "bg-amber-100 text-amber-900 dark:bg-amber-500/15 dark:text-amber-200";
-const NEUTRAL = "bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-200";
+const CAUTION = "border-amber-300 bg-amber-100 text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/15 dark:text-amber-200";
+// A tip, not a warning: the kit's soft amber card with a lightbulb.
+const NEUTRAL = "border-amber-200 bg-gradient-to-br from-amber-50 to-orange-50 text-amber-950 dark:border-amber-500/20 dark:from-amber-500/10 dark:to-orange-500/10 dark:text-amber-100";
 
 // Never colour alone: every verdict also has its own icon and title.
 const LOOK: Record<RiskVerdict, Look> = {
   NOT_FOUND: {
     Icon: SearchX,
     border: "border-slate-300 dark:border-slate-700",
-    band: "bg-slate-200 dark:from-slate-700 dark:to-slate-800",
     badge: "bg-slate-600 text-white",
     advice: CAUTION,
   },
   CLEAN: {
     Icon: ShieldCheck,
     border: "border-emerald-200 dark:border-emerald-500/30",
-    band: "bg-emerald-100 dark:from-emerald-500/30 dark:to-emerald-500/5",
     badge: "bg-emerald-700 text-white",
     advice: NEUTRAL,
   },
   PAID_OFF: {
     Icon: BadgeCheck,
     border: "border-blue-200 dark:border-blue-500/40",
-    band: "bg-blue-100 dark:from-blue-500/40 dark:to-blue-500/10",
     badge: "bg-blue-600 text-white",
     advice: NEUTRAL,
   },
   INSTALLMENT: {
     Icon: Hourglass,
     border: "border-amber-300 dark:border-amber-500/40",
-    band: "bg-amber-100 dark:from-amber-500/30 dark:to-amber-500/5",
     badge: "bg-amber-700 text-white",
     advice: CAUTION,
   },
   OVERDUE: {
     Icon: Clock,
     border: "border-amber-400 dark:border-amber-500/60",
-    band: "bg-amber-200 dark:from-amber-500/40 dark:to-amber-500/15",
     badge: "bg-amber-800 text-white",
     advice: CAUTION,
   },
   DANGER: {
     Icon: ShieldAlert,
     border: "border-rose-300 dark:border-rose-500/50",
-    band: "bg-rose-100 dark:from-rose-500/40 dark:to-rose-500/10",
     badge: "bg-rose-600 text-white",
-    advice: "bg-rose-100 text-rose-800 dark:bg-rose-500/20 dark:text-rose-100",
+    advice: "border-rose-300 bg-rose-100 text-rose-800 dark:border-rose-500/30 dark:bg-rose-500/20 dark:text-rose-100",
   },
 };
 
@@ -144,10 +141,31 @@ function PhonePicture() {
   return (
     <span
       aria-hidden="true"
-      className="relative h-24 w-12 shrink-0 self-center rounded-xl border-[3px] border-slate-800 bg-gradient-to-br from-blue-300 via-blue-500 to-blue-900 max-[359px]:hidden dark:border-slate-600"
+      className="flex w-20 shrink-0 items-center justify-center self-stretch rounded-[1.25rem] bg-gradient-to-br from-teal-50 to-white shadow-inner max-[359px]:hidden dark:from-slate-800 dark:to-slate-900"
     >
-      <span className="absolute left-1/2 top-1 h-1 w-3 -translate-x-1/2 rounded-full bg-slate-900" />
+      <span className="relative h-24 w-12 rounded-xl border-[3px] border-slate-800 bg-gradient-to-br from-teal-200 via-teal-500 to-teal-900 shadow-lg dark:border-slate-600">
+        <span className="absolute left-1/2 top-1 h-1 w-3 -translate-x-1/2 rounded-full bg-slate-900" />
+        <span className="absolute inset-x-1 bottom-2 top-6 rounded-lg bg-[radial-gradient(80%_60%_at_70%_70%,rgba(167,243,208,0.6),transparent)]" />
+      </span>
     </span>
+  );
+}
+
+const TILE = "flex items-center gap-3 rounded-[1.5rem] border border-slate-200/80 bg-white p-3 shadow-[0_8px_24px_-16px_rgba(15,23,42,0.3)] dark:border-slate-800 dark:bg-slate-900";
+const TILE_ICON = "flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-teal-50 text-teal-700 dark:bg-teal-500/15 dark:text-teal-300";
+
+/** One fact as a small card: round icon, label, value. */
+function FactTile({ Icon, label, tone, children }: { Icon: LucideIcon; label: string; tone: string; children: React.ReactNode }) {
+  return (
+    <div className={TILE}>
+      <span aria-hidden="true" className={TILE_ICON}>
+        <Icon className="h-5 w-5" />
+      </span>
+      <div className="min-w-0">
+        <dt className="text-xs font-semibold text-slate-700 dark:text-slate-300">{label}</dt>
+        <dd className={`mt-0.5 text-base font-bold leading-tight ${tone}`}>{children}</dd>
+      </div>
+    </div>
   );
 }
 
@@ -157,7 +175,7 @@ export function InfoRow({ Icon, label, tone = "text-slate-900 dark:text-white", 
   return (
     <div className="flex items-center justify-between gap-4 border-b border-slate-200 py-3 last:border-b-0 dark:border-slate-800">
       <dt className="flex shrink-0 items-center gap-2.5 text-sm text-slate-600 dark:text-slate-400">
-        <Icon aria-hidden="true" className="h-[18px] w-[18px] text-blue-600 dark:text-blue-400" />
+        <Icon aria-hidden="true" className="h-[18px] w-[18px] text-teal-600 dark:text-teal-400" />
         {label}
       </dt>
       <dd className={`min-w-0 text-balance text-right text-sm font-semibold wrap-break-word ${tone}`}>{children}</dd>
@@ -177,7 +195,7 @@ export function VerdictCard({ result, scanned, headingRef }: Props) {
   const { t } = useApp();
   const r = t.result;
   const { verdict, activeRecord: record } = result;
-  const { Icon, border, band, badge, advice } = LOOK[verdict];
+  const { Icon, border, badge, advice } = LOOK[verdict];
   const copy = verdictCopy(r, verdict);
   const name = deviceName(result.device);
   const imeis = scanned ?? [{ imei: result.luhn.normalized, verdict }];
@@ -196,77 +214,104 @@ export function VerdictCard({ result, scanned, headingRef }: Props) {
           : none;
   const theft = verdict === "DANGER" ? { text: record ? t.statusLabels[record.status] : r.summaryReported, tone: TONE.bad } : none;
 
+  // The green check shield only where the answer is calm; other verdicts show their own icon.
+  const isCalm = verdict === "CLEAN" || verdict === "PAID_OFF";
+  const hasExtras = result.historyCount > 0 || Boolean(record) || Boolean(result.matchedSerial);
+
   return (
-    <div className={`overflow-hidden rounded-3xl border bg-white dark:bg-slate-900 ${border}`}>
-      <div className={`flex items-center gap-4 p-5 sm:p-6 dark:bg-transparent dark:bg-gradient-to-br ${band}`}>
-        <span className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl ${badge}`}>
-          <Icon aria-hidden="true" className="h-7 w-7" />
-        </span>
-        <div className="min-w-0">
+    <div className="space-y-3">
+      <section className={`relative flex gap-3 overflow-hidden rounded-[1.75rem] border bg-gradient-to-r from-white via-white to-teal-50 p-3 shadow-[0_14px_34px_-18px_rgba(15,118,110,0.45)] dark:from-slate-900 dark:via-slate-900 dark:to-teal-950 ${border}`}>
+        <PhonePicture />
+        <div className="min-w-0 flex-1 space-y-3 py-1 min-[400px]:pr-20">
+          {name && <p className="text-lg font-bold leading-tight text-slate-900 dark:text-white">{name}</p>}
+          {imeis.map((item, i) => (
+            <div key={item.imei}>
+              <div className="flex items-center justify-between gap-2">
+                <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  <span className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white/80 px-2.5 py-1 dark:border-slate-700 dark:bg-slate-800">
+                    <Smartphone aria-hidden="true" className="h-3.5 w-3.5" />
+                    {scanned ? `IMEI ${i + 1}` : r.imeiNumber}
+                  </span>
+                  {scanned && (
+                    <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${VERDICT_VIEW[item.verdict].pill}`}>
+                      {t.home.verdicts[VERDICT_VIEW[item.verdict].index]?.title}
+                    </span>
+                  )}
+                </p>
+                <CopyImei imei={item.imei} />
+              </div>
+              <ImeiDigits imei={item.imei} />
+            </div>
+          ))}
           <h2
             id="verdict-title"
             ref={headingRef}
             tabIndex={-1}
-            className="text-balance text-xl font-bold leading-tight tracking-tight text-slate-900 outline-none sm:text-2xl dark:text-white"
+            className={`inline-flex items-center gap-2 rounded-full py-1.5 pl-1.5 pr-4 text-sm font-bold leading-tight outline-none ${VERDICT_VIEW[verdict].pill}`}
           >
+            <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${badge}`}>
+              <Icon aria-hidden="true" className="h-4 w-4" />
+            </span>
             {copy.title}
           </h2>
-          <p className="mt-1 text-sm leading-relaxed text-slate-700 dark:text-slate-200">{copy.desc}</p>
+          <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-300">{copy.desc}</p>
         </div>
-      </div>
+        {isCalm ? (
+          <ShieldBadge className="pointer-events-none absolute -right-2 top-3 hidden h-24 w-24 drop-shadow-[0_8px_14px_rgba(15,118,110,0.4)] min-[400px]:block" />
+        ) : (
+          <span aria-hidden="true" className={`pointer-events-none absolute right-3 top-4 hidden h-16 w-16 items-center justify-center rounded-3xl shadow-lg min-[400px]:flex ${badge}`}>
+            <Icon className="h-8 w-8" />
+          </span>
+        )}
+      </section>
 
-      <div className="px-5 sm:px-6">
-        <div className="flex items-center gap-4 border-b border-slate-200 py-5 dark:border-slate-800">
-          <PhonePicture />
-          <div className="min-w-0 flex-1 space-y-3">
-            {name && <p className="text-lg font-bold leading-tight text-slate-900 dark:text-white">{name}</p>}
-            {imeis.map((item, i) => (
-              <div key={item.imei} className="flex items-center justify-between gap-2">
-                <div className="min-w-0">
-                  <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-600 dark:text-slate-400">
-                    {scanned ? <span className="whitespace-nowrap">IMEI {i + 1}</span> : r.imeiNumber}
-                    {scanned && (
-                      <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${VERDICT_VIEW[item.verdict].pill}`}>
-                        {t.home.verdicts[VERDICT_VIEW[item.verdict].index]?.title}
-                      </span>
-                    )}
-                  </p>
-                  <ImeiDigits imei={item.imei} />
-                </div>
-                <CopyImei imei={item.imei} />
-              </div>
-            ))}
+      <dl className="space-y-3">
+        <div className="grid grid-cols-2 gap-3">
+          <FactTile Icon={Hourglass} label={r.summaryCredit} tone={credit.tone}>{credit.text}</FactTile>
+          <FactTile Icon={verdict === "DANGER" ? ShieldAlert : ShieldCheck} label={r.summaryTheft} tone={theft.tone}>{theft.text}</FactTile>
+        </div>
+        <div className={`${TILE} flex-wrap`}>
+          <span aria-hidden="true" className={TILE_ICON}>
+            <CalendarClock className="h-5 w-5" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <dt className="text-xs font-semibold text-slate-700 dark:text-slate-300">{r.checkedAt}</dt>
+            <dd className="mt-0.5 text-lg font-bold leading-tight text-slate-900 dark:text-white">
+              <time dateTime={result.checkedAt} className="tabular-nums">
+                {new Date(result.checkedAt).toLocaleString("ru-RU", { dateStyle: "short", timeStyle: "short" })}
+              </time>
+            </dd>
           </div>
+          <p className="inline-flex items-center gap-2 rounded-full bg-emerald-50 py-1.5 pl-1.5 pr-3 text-xs font-medium leading-tight text-emerald-900 dark:bg-emerald-500/15 dark:text-emerald-200">
+            <span aria-hidden="true" className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-white">
+              <Check className="h-3.5 w-3.5" />
+            </span>
+            {r.checkedOk}
+          </p>
         </div>
+        {hasExtras && (
+          <div className="rounded-[1.5rem] border border-slate-200/80 bg-white px-4 shadow-[0_8px_24px_-16px_rgba(15,23,42,0.3)] dark:border-slate-800 dark:bg-slate-900">
+            {result.historyCount > 0 && (
+              <InfoRow Icon={FileText} label={r.summaryRecords}>{r.summaryTimes.replace("{count}", String(result.historyCount))}</InfoRow>
+            )}
+            {record && (
+              <InfoRow Icon={Store} label={r.source}>
+                {record.sourceType === "MDM" ? r.sourceMdm : record.sourceType === "PARTNER" ? r.sourcePartner : r.sourceCommunity}
+              </InfoRow>
+            )}
+            {result.matchedSerial && (
+              <InfoRow Icon={Hash} label={t.hero.modeSerial}>
+                <span className="font-mono">{result.matchedSerial}</span>
+              </InfoRow>
+            )}
+          </div>
+        )}
+      </dl>
 
-        <dl className="py-1">
-          <InfoRow Icon={Hourglass} label={r.summaryCredit} tone={credit.tone}>{credit.text}</InfoRow>
-          <InfoRow Icon={ShieldAlert} label={r.summaryTheft} tone={theft.tone}>{theft.text}</InfoRow>
-          {result.historyCount > 0 && (
-            <InfoRow Icon={FileText} label={r.summaryRecords}>{r.summaryTimes.replace("{count}", String(result.historyCount))}</InfoRow>
-          )}
-          {record && (
-            <InfoRow Icon={Store} label={r.source}>
-              {record.sourceType === "MDM" ? r.sourceMdm : record.sourceType === "PARTNER" ? r.sourcePartner : r.sourceCommunity}
-            </InfoRow>
-          )}
-          {result.matchedSerial && (
-            <InfoRow Icon={Hash} label={t.hero.modeSerial}>
-              <span className="font-mono">{result.matchedSerial}</span>
-            </InfoRow>
-          )}
-          <InfoRow Icon={CalendarClock} label={r.checkedAt}>
-            <time dateTime={result.checkedAt} className="tabular-nums">
-              {new Date(result.checkedAt).toLocaleString("ru-RU", { dateStyle: "short", timeStyle: "short" })}
-            </time>
-          </InfoRow>
-        </dl>
-      </div>
-
-      <div className={`flex items-start gap-3 px-5 py-4 sm:px-6 ${advice}`}>
-        <AdviceIcon aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0" />
+      <div className={`flex items-start gap-3 rounded-[1.5rem] border p-4 ${advice}`}>
+        <AdviceIcon aria-hidden="true" className={`mt-0.5 h-7 w-7 shrink-0 ${advice === NEUTRAL ? "fill-amber-300 text-amber-600" : ""}`} />
         <div>
-          <p className="text-base font-bold leading-snug">{isNotFound ? r.notFoundWarningTitle : r.adviceTitle}</p>
+          <p className="text-lg font-bold leading-snug">{isNotFound ? r.notFoundWarningTitle : r.adviceTitle}</p>
           <p className="mt-0.5 text-sm leading-relaxed">{copy.advice}</p>
         </div>
       </div>

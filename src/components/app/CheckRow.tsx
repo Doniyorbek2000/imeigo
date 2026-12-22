@@ -17,9 +17,9 @@ export function CheckRow({ check }: { check: RecentCheck }) {
   return (
     <Link
       href={`/check?imei=${check.imei}`}
-      className="flex min-h-[4.5rem] items-center gap-3 rounded-2xl border border-slate-200 bg-white px-3.5 py-3 transition-colors active:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:active:bg-slate-800"
+      className="flex min-h-[4.5rem] items-center gap-3 rounded-[1.5rem] border border-slate-200/80 bg-white px-3.5 py-3 shadow-[0_8px_24px_-16px_rgba(15,23,42,0.3)] transition-colors active:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:active:bg-slate-800"
     >
-      <span aria-hidden className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300">
+      <span aria-hidden className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-teal-50 text-teal-700 dark:bg-teal-500/15 dark:text-teal-300">
         <Smartphone className="h-5 w-5" />
       </span>
       <span className="min-w-0 flex-1">

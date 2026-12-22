@@ -4,13 +4,17 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   Wallet,
+  CalendarDays,
   ChevronRight,
+  FileCheck2,
   Headphones,
   History,
   LayoutDashboard,
   Loader2,
   LogIn,
   LogOut,
+  Pencil,
+  Phone,
   Send,
   Settings,
   ShieldCheck,
@@ -24,12 +28,27 @@ import { useApp } from "../AppProvider";
 import { useRecentChecks } from "../RecentChecks";
 import { displayLogin, TELEGRAM_BOT_URL } from "@/lib/app-links";
 import type { OwnedPhoneView } from "@/lib/owner";
-import { AppScreenHeader } from "./AppScreenHeader";
+import { ShieldBadge } from "./ShieldBadge";
 
 type Session = { name: string; email: string; role: "USER" | "PARTNER" | "ADMIN" } | null;
-type MenuItem = { href: string; label: string; icon: LucideIcon; external?: boolean; plain?: boolean };
+/** tone: the coloured tile behind the menu icon. */
+type MenuItem = { href: string; label: string; icon: LucideIcon; tone: string; external?: boolean; plain?: boolean };
 
-/** Kit screen _2: account card with counters, then the account menu. Guests get a sign-in card. */
+const TONE = {
+  green: "bg-gradient-to-br from-emerald-500 to-green-700",
+  blue: "bg-gradient-to-br from-sky-500 to-blue-600",
+  orange: "bg-gradient-to-br from-amber-400 to-orange-600",
+  violet: "bg-gradient-to-br from-violet-200 to-violet-300 text-violet-700 dark:from-violet-500/40 dark:to-violet-600/40 dark:text-violet-100",
+  teal: "bg-gradient-to-br from-teal-500 to-emerald-700",
+  gold: "bg-gradient-to-br from-amber-300 to-yellow-600",
+  indigo: "bg-gradient-to-br from-indigo-500 to-slate-700",
+};
+
+const CARD =
+  "rounded-[1.75rem] border border-white bg-white/90 shadow-[0_10px_30px_-12px_rgba(13,148,136,0.25)] dark:border-slate-800 dark:bg-slate-900/90";
+const ROW = "flex min-h-[3.75rem] w-full items-center gap-4 px-4 text-left transition-colors active:bg-teal-50/70 dark:active:bg-slate-800";
+
+/** Kit screen _2: account card, counters, wallet, then the account menu. Guests get a sign-in card. */
 export function ProfileScreen() {
   const { t } = useApp();
   const p = t.app.profile;
@@ -92,104 +111,146 @@ export function ProfileScreen() {
   const roleItems: MenuItem[] =
     session?.role === "PARTNER"
       ? [
-          { href: "/partner", label: p.partnerPanel, icon: Store },
+          { href: "/partner", label: p.partnerPanel, icon: Store, tone: TONE.green },
           // One store account: this signs the store into the MDM panel (a separate app under /mdm, full page load).
-          { href: "/api/auth/mdm-sso", label: p.installmentPanel, icon: LockKeyhole, plain: true },
+          { href: "/api/auth/mdm-sso", label: p.installmentPanel, icon: LockKeyhole, tone: TONE.blue, plain: true },
         ]
       : session?.role === "ADMIN"
-        ? [{ href: "/admin", label: p.adminPanel, icon: LayoutDashboard }]
-        : [{ href: "/my-phones", label: p.myPhones, icon: Smartphone }];
+        ? [{ href: "/admin", label: p.adminPanel, icon: LayoutDashboard, tone: TONE.indigo }]
+        : [{ href: "/my-phones", label: p.myPhones, icon: Smartphone, tone: TONE.green }];
   const menu: MenuItem[] = [
     ...roleItems,
-    // The wallet sits on the account card with its balance; the menu keeps it only until the balance loads.
-    ...(session && session.role !== "ADMIN" && balance === null ? [{ href: "/wallet", label: p.wallet, icon: Wallet }] : []),
-    { href: "/history", label: p.history, icon: History },
-    { href: TELEGRAM_BOT_URL, label: p.support, icon: Headphones, external: true },
-    { href: "/settings", label: p.settings, icon: Settings },
-    { href: "/privacy", label: p.privacy, icon: ShieldCheck },
+    // The wallet has its own card with the balance; the menu keeps it only until the balance loads.
+    ...(session && session.role !== "ADMIN" && balance === null
+      ? [{ href: "/wallet", label: p.wallet, icon: Wallet, tone: TONE.teal }]
+      : []),
+    { href: "/history", label: p.history, icon: History, tone: TONE.orange },
+    { href: TELEGRAM_BOT_URL, label: p.support, icon: Headphones, tone: TONE.violet, external: true },
+    { href: "/settings", label: p.settings, icon: Settings, tone: TONE.teal },
+    { href: "/privacy", label: p.privacy, icon: ShieldCheck, tone: TONE.gold },
   ];
   const openReports = phones.filter((ph) => ph.reportState === "PENDING" || ph.reportState === "PUBLISHED").length;
+  const phonesHref = session?.role === "ADMIN" ? "/admin" : "/my-phones";
+  // Each counter opens the screen it counts: saved phones (and their reports) or the check history.
+  const stats = [
+    { label: p.statPhones, value: phones.length, href: phonesHref, icon: Phone },
+    { label: p.statChecks, value: checks.length, href: "/history", icon: FileCheck2 },
+    { label: p.statReports, value: openReports, href: phonesHref, icon: CalendarDays },
+  ];
 
   return (
-    <div className="mx-auto max-w-md space-y-4 px-4 py-4 standalone:pt-[calc(env(safe-area-inset-top)+1rem)] sm:py-8">
-      <AppScreenHeader title={p.title} />
+    <div className="relative isolate mx-auto max-w-md space-y-4 px-4 pb-6 pt-2 standalone:pt-[calc(env(safe-area-inset-top)+0.5rem)] sm:py-8">
+      {/* Mint glow behind the heading, as in the kit. */}
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-x-0 -top-16 -z-10 h-80 bg-[radial-gradient(60%_55%_at_85%_10%,rgba(45,212,191,0.35),transparent_70%),radial-gradient(45%_40%_at_10%_30%,rgba(167,243,208,0.35),transparent_70%)] dark:opacity-40"
+      />
+
+      <header className="pb-1 pt-2 text-center">
+        <h1 className="font-display text-[1.7rem] font-extrabold leading-tight text-slate-900 dark:text-white">{p.title}</h1>
+        <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">{p.subtitle}</p>
+      </header>
 
       {session === undefined ? (
-        <div role="status" aria-busy="true" className="flex h-40 items-center justify-center rounded-3xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
-          <Loader2 aria-hidden className="h-6 w-6 animate-spin text-blue-700" />
+        <div role="status" aria-busy="true" className={`flex h-40 items-center justify-center ${CARD}`}>
+          <Loader2 aria-hidden className="h-6 w-6 animate-spin text-teal-600" />
         </div>
       ) : session ? (
-        <section className="rounded-3xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
-          <div className="flex items-center gap-3">
-            <span aria-hidden className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-blue-100 text-xl font-bold text-blue-800 dark:bg-blue-500/20 dark:text-blue-200">
-              {session.name.trim().charAt(0).toUpperCase() || <UserRound className="h-6 w-6" />}
-            </span>
-            <div className="min-w-0">
-              <p className="truncate text-base font-bold text-slate-900 dark:text-white">{session.name}</p>
-              <p className="truncate text-sm text-slate-600 dark:text-slate-400">{displayLogin(session.email)}</p>
+        <>
+          <section className="relative rounded-[1.75rem] bg-gradient-to-r from-white via-teal-50 to-teal-300 p-4 pr-24 shadow-[0_14px_34px_-14px_rgba(13,148,136,0.45)] dark:from-slate-900 dark:via-teal-950 dark:to-teal-800">
+            <ShieldBadge className="pointer-events-none absolute -right-1 -top-5 h-28 w-28 drop-shadow-[0_8px_14px_rgba(15,118,110,0.45)]" />
+            <div className="flex items-center gap-4">
+              <div className="relative shrink-0">
+                <span
+                  aria-hidden
+                  className="flex h-[4.5rem] w-[4.5rem] items-center justify-center rounded-full border-[3px] border-teal-400 bg-gradient-to-br from-white to-teal-100 font-display text-3xl font-extrabold text-slate-900 shadow-[0_0_0_4px_rgba(255,255,255,0.8)] dark:from-slate-800 dark:to-teal-900 dark:text-white dark:shadow-none"
+                >
+                  {session.name.trim().charAt(0).toUpperCase() || <UserRound className="h-7 w-7" />}
+                </span>
+                <Link
+                  href="/settings"
+                  aria-label={p.settings}
+                  className="absolute -bottom-1 -right-1 flex h-8 w-8 items-center justify-center rounded-full border-2 border-white bg-slate-900 text-white transition-transform active:scale-90 dark:border-slate-900 dark:bg-teal-500"
+                >
+                  <Pencil aria-hidden className="h-3.5 w-3.5" />
+                </Link>
+              </div>
+              <div className="min-w-0">
+                <p className="truncate font-display text-xl font-extrabold text-slate-900 dark:text-white">{session.name}</p>
+                <p className="mt-1 flex items-center gap-1.5 text-sm font-medium text-slate-700 dark:text-slate-300">
+                  <Phone aria-hidden className="h-4 w-4 shrink-0 text-teal-700 dark:text-teal-300" />
+                  <span className="truncate tabular-nums">{displayLogin(session.email)}</span>
+                </p>
+              </div>
             </div>
-          </div>
-          {/* Each counter opens the screen it counts: saved phones (and their reports) or the check history. */}
-          <div className="mt-4 grid grid-cols-3 divide-x divide-slate-200 border-t border-slate-200 pt-3 text-center dark:divide-slate-800 dark:border-slate-800">
-            {[
-              { label: p.statPhones, value: phones.length, href: session.role === "ADMIN" ? "/admin" : "/my-phones" },
-              { label: p.statChecks, value: checks.length, href: "/history" },
-              { label: p.statReports, value: openReports, href: session.role === "ADMIN" ? "/admin" : "/my-phones" },
-            ].map((s) => (
+          </section>
+
+          <section className={`grid grid-cols-3 divide-x divide-slate-200 py-3 dark:divide-slate-800 ${CARD}`}>
+            {stats.map(({ label, value, href, icon: Icon }) => (
               <Link
-                key={s.label}
-                href={s.href}
-                className="flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-xl transition-colors active:bg-slate-100 dark:active:bg-slate-800"
+                key={label}
+                href={href}
+                className="mx-1 flex min-h-14 items-center justify-center gap-2 rounded-2xl px-1 transition-colors active:bg-teal-50 dark:active:bg-slate-800"
               >
-                <span className="text-lg font-bold text-slate-900 dark:text-white">{s.value}</span>
-                <span className="text-xs text-slate-600 dark:text-slate-400">{s.label}</span>
+                <span aria-hidden className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-teal-100 text-teal-700 dark:bg-teal-500/20 dark:text-teal-300">
+                  <Icon className="h-5 w-5" />
+                </span>
+                <span className="min-w-0">
+                  <span className="block font-display text-xl font-extrabold leading-none text-slate-900 dark:text-white">{value}</span>
+                  <span className="mt-1 block truncate text-xs text-slate-600 dark:text-slate-400">{label}</span>
+                </span>
               </Link>
             ))}
-          </div>
+          </section>
+
           {balance !== null && (
             <Link
               href="/wallet"
-              className="mt-3 flex min-h-12 items-center gap-3 rounded-2xl bg-blue-50 px-4 native-ios:hidden transition-colors active:bg-blue-100 dark:bg-blue-500/10 dark:active:bg-blue-500/20"
+              className="flex min-h-16 items-center gap-4 rounded-[1.75rem] border border-white bg-gradient-to-r from-teal-100 via-emerald-50 to-teal-100 px-4 shadow-[0_10px_30px_-12px_rgba(13,148,136,0.3)] transition-transform native-ios:hidden active:scale-[0.98] dark:border-slate-800 dark:from-teal-950 dark:via-slate-900 dark:to-teal-950"
             >
-              <Wallet aria-hidden className="h-5 w-5 shrink-0 text-blue-700 dark:text-blue-300" />
-              <span className="flex-1 text-sm font-semibold text-slate-900 dark:text-white">{p.wallet}</span>
-              <span className="text-base font-bold tabular-nums text-slate-900 dark:text-white">
+              <span aria-hidden className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-500 to-teal-700 text-white shadow-md">
+                <Wallet className="h-5 w-5" />
+              </span>
+              <span className="flex-1 text-base font-bold text-slate-900 dark:text-white">{p.wallet}</span>
+              <span className="font-display text-xl font-extrabold tabular-nums text-slate-900 dark:text-white">
                 {p.walletAmount.replace("{amount}", balance.toLocaleString("ru-RU"))}
               </span>
-              <ChevronRight aria-hidden className="h-4 w-4 text-slate-400" />
+              <ChevronRight aria-hidden className="h-5 w-5 text-slate-700 dark:text-slate-300" />
             </Link>
           )}
-        </section>
+        </>
       ) : (
-        <section className="rounded-3xl bg-gradient-to-br from-blue-700 to-blue-900 p-5 text-white">
-          <h2 className="text-lg font-bold text-white">{p.guestTitle}</h2>
-          <p className="mt-1 text-sm text-blue-100">{p.guestText}</p>
-          <Link href="/login" className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-full bg-white px-5 text-sm font-bold text-blue-900 active:scale-95">
+        <section className="relative overflow-hidden rounded-[1.75rem] bg-gradient-to-br from-teal-500 to-teal-800 p-5 pr-24 text-white shadow-[0_14px_34px_-14px_rgba(13,148,136,0.6)]">
+          <ShieldBadge className="pointer-events-none absolute -right-3 top-2 h-28 w-28 opacity-90" />
+          <h2 className="relative text-lg font-bold text-white">{p.guestTitle}</h2>
+          <p className="relative mt-1 text-sm text-teal-50">{p.guestText}</p>
+          <Link href="/login" className="relative mt-4 inline-flex min-h-11 items-center gap-2 rounded-full bg-white px-5 text-sm font-bold text-teal-900 active:scale-95">
             <LogIn aria-hidden className="h-4 w-4" />
             {p.loginBtn}
           </Link>
         </section>
       )}
 
-      <nav aria-label={p.title} className="overflow-hidden rounded-3xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
-        <ul className="divide-y divide-slate-200 dark:divide-slate-800">
-          {menu.map(({ href, label, icon: Icon, external, plain }) => {
+      <nav aria-label={p.title} className={`overflow-hidden px-1 ${CARD}`}>
+        <ul className="divide-y divide-slate-200/80 dark:divide-slate-800">
+          {menu.map(({ href, label, icon: Icon, tone, external, plain }) => {
             const inner = (
               <>
-                <Icon aria-hidden className="h-5 w-5 shrink-0 text-blue-700 dark:text-blue-300" />
-                <span className="flex-1 text-sm font-semibold text-slate-900 dark:text-white">{label}</span>
-                <ChevronRight aria-hidden className="h-4 w-4 text-slate-400" />
+                <span aria-hidden className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl text-white shadow-sm ${tone}`}>
+                  <Icon className="h-5 w-5" />
+                </span>
+                <span className="flex-1 text-[15px] font-semibold text-slate-900 dark:text-white">{label}</span>
+                <ChevronRight aria-hidden className="h-5 w-5 text-slate-500" />
               </>
             );
-            const cls = "flex min-h-14 items-center gap-3 px-4 transition-colors active:bg-slate-50 dark:active:bg-slate-800";
             return (
               <li key={href} className={href === "/wallet" ? "native-ios:hidden" : undefined}>
                 {external || plain ? (
-                  <a href={href} className={cls} {...(external ? { target: "_blank", rel: "noopener noreferrer" } : {})}>
+                  <a href={href} className={ROW} {...(external ? { target: "_blank", rel: "noopener noreferrer" } : {})}>
                     {inner}
                   </a>
                 ) : (
-                  <Link href={href} className={cls}>
+                  <Link href={href} className={ROW}>
                     {inner}
                   </Link>
                 )}
@@ -198,43 +259,35 @@ export function ProfileScreen() {
           })}
           {session && (
             <li>
-              <button
-                type="button"
-                onClick={connectTelegram}
-                disabled={telegramState === "busy"}
-                className="flex min-h-14 w-full items-center gap-3 px-4 text-left transition-colors active:bg-slate-50 disabled:opacity-60 dark:active:bg-slate-800"
-              >
-                {telegramState === "busy" ? (
-                  <Loader2 aria-hidden className="h-5 w-5 animate-spin text-blue-700 dark:text-blue-300" />
-                ) : (
-                  <Send aria-hidden className="h-5 w-5 text-blue-700 dark:text-blue-300" />
-                )}
+              <button type="button" onClick={connectTelegram} disabled={telegramState === "busy"} className={`${ROW} disabled:opacity-60`}>
+                <span aria-hidden className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl text-white shadow-sm ${TONE.blue}`}>
+                  {telegramState === "busy" ? <Loader2 className="h-5 w-5 animate-spin" /> : <Send className="h-5 w-5" />}
+                </span>
                 <span className="flex-1">
-                  <span className="block text-sm font-semibold text-slate-900 dark:text-white">{p.telegram}</span>
+                  <span className="block text-[15px] font-semibold text-slate-900 dark:text-white">{p.telegram}</span>
                   {telegramState === "error" && (
                     <span role="alert" className="block text-xs text-rose-700 dark:text-rose-400">
                       {p.telegramError}
                     </span>
                   )}
                 </span>
-                <ChevronRight aria-hidden className="h-4 w-4 text-slate-400" />
-              </button>
-            </li>
-          )}
-          {session && (
-            <li>
-              <button
-                type="button"
-                onClick={logout}
-                className="flex min-h-14 w-full items-center gap-3 px-4 text-left text-sm font-semibold text-rose-700 transition-colors active:bg-rose-50 dark:text-rose-400 dark:active:bg-rose-500/10"
-              >
-                <LogOut aria-hidden className="h-5 w-5" />
-                {p.logout}
+                <ChevronRight aria-hidden className="h-5 w-5 text-slate-500" />
               </button>
             </li>
           )}
         </ul>
       </nav>
+
+      {session && (
+        <button
+          type="button"
+          onClick={logout}
+          className="flex min-h-12 w-full items-center justify-center gap-2 rounded-[1.75rem] text-sm font-semibold text-rose-700 transition-colors active:bg-rose-50 dark:text-rose-400 dark:active:bg-rose-500/10"
+        >
+          <LogOut aria-hidden className="h-5 w-5" />
+          {p.logout}
+        </button>
+      )}
     </div>
   );
 }

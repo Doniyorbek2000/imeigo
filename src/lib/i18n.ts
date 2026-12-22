@@ -139,8 +139,6 @@ export interface Dictionary {
     deviceSpecs: string;
     modelUnknown: string;
     tac: string;
-    os: string;
-    network: string;
     recordDetails: string;
     source: string;
     storeName: string;
@@ -150,7 +148,6 @@ export interface Dictionary {
     contact: string;
     checklistTitle: string;
     checkAnother: string;
-    mdmNoteLabel: string;
     sourceMdm: string;
     sourcePartner: string;
     sourceCommunity: string;
@@ -175,8 +172,9 @@ export interface Dictionary {
     summaryTimes: string;
     dualSimHint: string;
     imeiNumber: string;
-    releaseYear: string;
     checkedAt: string;
+    /** Pill next to the check time: the lookup itself went through. */
+    checkedOk: string;
     share: string;
     copied: string;
     shareText: string;
@@ -729,8 +727,6 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
       deviceSpecs: "Qurilma ma'lumotlari",
       modelUnknown: "Bu model qurilmalar bazamizda hali yo'q. Nasiya va o'g'irlik tekshiruviga bu ta'sir qilmaydi.",
       tac: "TAC kodi",
-      os: "Tizim",
-      network: "Aloqa",
       recordDetails: "Baza qaydi tafsilotlari",
       source: "Manba",
       storeName: "Do'kon / Manba",
@@ -740,7 +736,6 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
       contact: "Bog'lanish",
       checklistTitle: "Xaridor uchun firibgarlikka qarshi tekshiruv ro'yxati",
       checkAnother: "Boshqa IMEI tekshirish",
-      mdmNoteLabel: "Model bo'yicha maxsus eslatma",
       sourceMdm: "Do'kon MDM tizimi tasdiqlagan",
       sourcePartner: "Hamkor do'kon kiritgan",
       sourceCommunity: "Foydalanuvchi xabari (admin tasdiqlagan)",
@@ -765,8 +760,8 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
       summaryTimes: "{count} ta",
       dualSimHint: "Ikki SIM-kartali telefonda ikkala IMEI ni ham tekshiring.",
       imeiNumber: "IMEI raqami",
-      releaseYear: "Chiqarilgan yil",
       checkedAt: "Tekshirilgan vaqt",
+      checkedOk: "Ma'lumot muvaffaqiyatli tekshirildi",
       share: "Natijani ulashish",
       copied: "Havola nusxalandi",
       shareText: "IMEI tekshiruv natijasi",
@@ -1438,8 +1433,6 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
       deviceSpecs: "Устройство",
       modelUnknown: "Этой модели пока нет в нашей базе устройств. На проверку рассрочки и кражи это не влияет.",
       tac: "TAC-код",
-      os: "ОС",
-      network: "Сеть",
       recordDetails: "Детали записи в базе",
       source: "Источник",
       storeName: "Магазин / Источник",
@@ -1449,7 +1442,6 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
       contact: "Контакт",
       checklistTitle: "Чек-лист покупателя против мошенничества",
       checkAnother: "Проверить другой IMEI",
-      mdmNoteLabel: "Примечание по модели",
       sourceMdm: "Подтверждено MDM-системой магазина",
       sourcePartner: "Внесено магазином-партнёром",
       sourceCommunity: "Сообщение пользователя (одобрено админом)",
@@ -1474,8 +1466,8 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
       summaryTimes: "{count}",
       dualSimHint: "На телефоне с двумя SIM проверьте оба IMEI.",
       imeiNumber: "Номер IMEI",
-      releaseYear: "Год выпуска",
       checkedAt: "Время проверки",
+      checkedOk: "Данные успешно проверены",
       share: "Поделиться результатом",
       copied: "Ссылка скопирована",
       shareText: "Результат проверки IMEI",
@@ -2147,8 +2139,6 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
       deviceSpecs: "Device",
       modelUnknown: "This model is not in our device database yet. It does not affect the installment and theft check.",
       tac: "TAC Code",
-      os: "OS",
-      network: "Network",
       recordDetails: "Database Record Details",
       source: "Source",
       storeName: "Store / Reporter",
@@ -2158,7 +2148,6 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
       contact: "Contact",
       checklistTitle: "Buyer's Interactive Anti-Fraud Checklist",
       checkAnother: "Check another IMEI",
-      mdmNoteLabel: "Model-specific advisory",
       sourceMdm: "Confirmed by the store's MDM system",
       sourcePartner: "Entered by a partner store",
       sourceCommunity: "User report (approved by admin)",
@@ -2183,8 +2172,8 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
       summaryTimes: "{count}",
       dualSimHint: "On a dual-SIM phone, check both IMEIs.",
       imeiNumber: "IMEI number",
-      releaseYear: "Release year",
       checkedAt: "Checked at",
+      checkedOk: "Lookup completed",
       share: "Share result",
       copied: "Link copied",
       shareText: "IMEI check result",

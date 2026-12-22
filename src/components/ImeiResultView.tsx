@@ -4,8 +4,9 @@ import React from "react";
 import {
   Building2,
   Calendar,
-  CalendarDays,
+  ChevronRight,
   Cpu,
+  LockKeyhole,
   FileText,
   Hash,
   Info,
@@ -13,8 +14,6 @@ import {
   RotateCcw,
   Scale,
   Share2,
-  Signal,
-  Smartphone,
   Store,
   UserCheck,
 } from "lucide-react";
@@ -30,13 +29,14 @@ function telHref(contact: string): string | null {
   return digits.replace(/\D/g, "").length >= 7 ? `tel:${digits}` : null;
 }
 
-const CARD = "rounded-3xl border border-slate-200 bg-white p-5 sm:p-6 dark:border-slate-800 dark:bg-slate-900";
-const CARD_TITLE = "text-base font-bold text-slate-900 dark:text-white";
+const CARD =
+  "rounded-[1.5rem] border border-slate-200/80 bg-white p-5 shadow-[0_8px_24px_-16px_rgba(15,23,42,0.3)] sm:p-6 dark:border-slate-800 dark:bg-slate-900";
+const CARD_TITLE = "text-lg font-bold text-slate-900 dark:text-white";
 const NOTE = "flex items-start gap-3 text-sm leading-relaxed text-slate-700 dark:text-slate-300";
-const NOTE_ICON = "mt-0.5 h-[18px] w-[18px] shrink-0 text-blue-600 dark:text-blue-400";
-const BTN = "inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl px-5 text-sm font-semibold transition-colors";
-const BTN_PRIMARY = `${BTN} bg-blue-600 text-white hover:bg-blue-700 active:scale-[0.99]`;
-const BTN_SECONDARY = `${BTN} border border-slate-300 bg-white text-slate-900 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-white dark:hover:bg-slate-800`;
+const NOTE_ICON = "mt-0.5 h-[18px] w-[18px] shrink-0 text-teal-600 dark:text-teal-400";
+const BTN = "relative inline-flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl px-5 text-base font-semibold transition-all";
+const BTN_PRIMARY = `${BTN} bg-gradient-to-r from-teal-700 via-teal-600 to-emerald-500 text-white shadow-[0_10px_24px_-12px_rgba(15,118,110,0.8)] hover:brightness-110 active:scale-[0.99]`;
+const BTN_SECONDARY = `${BTN} border border-slate-200 bg-white text-slate-900 shadow-[0_8px_24px_-16px_rgba(15,23,42,0.3)] hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-white dark:hover:bg-slate-800`;
 
 type Props = {
   result: ImeiLookupResponse;
@@ -77,13 +77,14 @@ export function ImeiResultView({ result, scanned, isCopied, headingRef, onShare,
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
         <div className="space-y-4">
           <VerdictCard result={result} scanned={scanned} headingRef={headingRef} />
-          <div className="grid gap-2 sm:grid-cols-2">
+          <div className="grid gap-3 sm:grid-cols-2">
             <button type="button" onClick={onReset} className={BTN_PRIMARY}>
-              <RotateCcw aria-hidden="true" className="h-4 w-4" />
+              <RotateCcw aria-hidden="true" className="h-5 w-5" />
               {t.result.checkAnother}
+              <ChevronRight aria-hidden="true" className="absolute right-4 h-5 w-5" />
             </button>
             <button type="button" onClick={onShare} className={BTN_SECONDARY}>
-              <Share2 aria-hidden="true" className="h-4 w-4" />
+              <Share2 aria-hidden="true" className="h-5 w-5 text-teal-700 dark:text-teal-300" />
               <span aria-live="polite">{isCopied ? t.result.copied : t.result.share}</span>
             </button>
           </div>
@@ -114,7 +115,13 @@ function RecordCard({ result }: { result: ImeiLookupResponse }) {
   if (!record) {
     if (!result.ownerRegistered && !result.soldBy && !result.paidOffHistoryCount) return null;
     return (
-      <div className={`${CARD} space-y-3`}>
+      <div className={`${CARD} relative space-y-3 pl-20 sm:pl-24`}>
+        <span
+          aria-hidden="true"
+          className="absolute left-4 top-5 flex h-12 w-12 items-center justify-center bg-gradient-to-br from-teal-400 to-teal-700 text-white shadow-md [clip-path:polygon(50%_0,100%_25%,100%_75%,50%_100%,0_75%,0_25%)] sm:left-5 sm:top-6 sm:h-14 sm:w-14"
+        >
+          <LockKeyhole className="h-6 w-6" />
+        </span>
         <h3 className={CARD_TITLE}>{r.recordDetails}</h3>
         {result.ownerRegistered && (
           <p className={NOTE}>
@@ -194,21 +201,8 @@ function DeviceCard({ device }: { device: ImeiLookupResponse["device"] }) {
         <InfoRow Icon={Cpu} label={r.tac}>
           <span className="font-mono">{device.tac}</span>
         </InfoRow>
-        {/* A brand guessed from the TAC prefix is not shown: a wrong model name looks worse than none. */}
-        {device.recognized && <InfoRow Icon={Smartphone} label={r.os}>{device.os}</InfoRow>}
-        {device.releaseYear && <InfoRow Icon={CalendarDays} label={r.releaseYear}>{device.releaseYear}</InfoRow>}
-        {device.network && <InfoRow Icon={Signal} label={r.network}>{device.network}</InfoRow>}
       </dl>
       {!device.recognized && <p className="text-pretty text-sm leading-relaxed text-slate-600 dark:text-slate-400">{r.modelUnknown}</p>}
-      {device.mdmRiskNote && (
-        <p className={`${NOTE} mt-2 rounded-xl bg-slate-100 p-3 dark:bg-slate-800`}>
-          <Info aria-hidden="true" className={NOTE_ICON} />
-          <span>
-            <span className="font-semibold">{r.mdmNoteLabel}: </span>
-            {device.mdmRiskNote}
-          </span>
-        </p>
-      )}
     </div>
   );
 }
