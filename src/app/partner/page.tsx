@@ -256,7 +256,7 @@ export default function PartnerDashboardPage() {
 
   if (loading) {
     return (
-      <div role="status" aria-busy="true" aria-label={p.title} className="mx-auto max-w-6xl animate-pulse space-y-4 px-4 py-8 standalone:py-4 sm:space-y-6 sm:px-6">
+      <div role="status" aria-busy="true" aria-label={p.title} className="mx-auto max-w-7xl animate-pulse space-y-4 px-4 py-8 standalone:py-4 sm:space-y-6 sm:px-6">
         <div className="h-28 rounded-[1.75rem] bg-slate-200 dark:bg-slate-800" />
         <div className="grid grid-cols-2 gap-2 sm:gap-4 md:grid-cols-4">
           {[0, 1, 2, 3].map((i) => (
@@ -283,7 +283,7 @@ export default function PartnerDashboardPage() {
   const StoreStateIcon = store.verified ? BadgeCheck : Clock;
 
   return (
-    <div className="relative isolate mx-auto max-w-6xl px-4 py-8 standalone:pt-[calc(env(safe-area-inset-top)+1rem)] standalone:pb-6 sm:px-6">
+    <div className="relative isolate mx-auto max-w-7xl px-4 py-8 standalone:pt-[calc(env(safe-area-inset-top)+1rem)] standalone:pb-6 sm:px-6">
       <ScreenGlow />
       {/* Retailer header: the app's teal hero band, with the store's name and state. */}
       <header className="relative flex flex-wrap items-center justify-between gap-3 overflow-hidden rounded-[1.75rem] bg-gradient-to-br from-teal-500 via-teal-700 to-teal-900 px-4 py-5 text-white shadow-[0_18px_40px_-18px_rgba(15,118,110,0.7)] sm:px-6 sm:py-6">

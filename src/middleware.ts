@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { pathLocale } from "@/lib/site-paths";
 
 const IS_DEV = process.env.NODE_ENV !== "production";
 
@@ -28,6 +29,7 @@ export function middleware(request: NextRequest) {
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set("x-nonce", nonce);
   requestHeaders.set("Content-Security-Policy", csp);
+  requestHeaders.set("x-page-lang", pathLocale(request.nextUrl.pathname) ?? "uz");
   const response = NextResponse.next({ request: { headers: requestHeaders } });
   response.headers.set("Content-Security-Policy", csp);
   return response;

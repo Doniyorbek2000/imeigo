@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { History, House, Search, UserRound, type LucideIcon } from "lucide-react";
+import { translatedPath } from "@/lib/site-paths";
 import { useApp } from "./AppProvider";
 
 /** Fired on window to open the camera scanner on the check screen without a reload. */
@@ -29,7 +30,7 @@ export function AppTabBar() {
   };
 
   const tabs: Tab[] = [
-    { href: "/", label: t.app.tabs.home, icon: House, active: pathname === "/" },
+    { href: "/", label: t.app.tabs.home, icon: House, active: translatedPath(pathname, "uz") === "/" },
     { href: "/check", label: t.app.tabs.check, icon: Search, active: pathname === "/check" || pathname.startsWith("/report"), onClick: rescan },
     { href: "/history", label: t.app.tabs.history, icon: History, active: pathname.startsWith("/history") },
     { href: "/profile", label: t.app.tabs.profile, icon: UserRound, active: PROFILE_PATHS.some((p) => pathname.startsWith(p)) },

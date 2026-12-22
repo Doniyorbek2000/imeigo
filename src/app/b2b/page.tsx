@@ -253,13 +253,13 @@ export default function B2bApiPage() {
               <button
                 type="button"
                 onClick={() => void handleCopy()}
-                className="inline-flex min-h-9 shrink-0 items-center gap-1 whitespace-nowrap rounded-md border border-slate-300 px-2.5 text-[11px] transition-colors hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800"
+                className="inline-flex min-h-11 shrink-0 items-center gap-1 whitespace-nowrap rounded-md border border-slate-300 px-3 text-xs transition-colors hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800"
               >
                 {copied ? <Check aria-hidden className="h-3 w-3 text-emerald-600" /> : <Copy aria-hidden className="h-3 w-3" />}
                 <span aria-live="polite">{copied ? b.copied : b.copy}</span>
               </button>
             </div>
-            <pre className="overflow-x-auto rounded-xl bg-slate-900 p-4 font-mono text-[11px] leading-relaxed text-sky-300">
+            <pre className="overflow-x-auto rounded-xl bg-slate-900 p-4 font-mono text-xs leading-relaxed text-sky-300">
               {curlSnippet}
             </pre>
           </div>

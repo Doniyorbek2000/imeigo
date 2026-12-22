@@ -173,8 +173,8 @@ export default function ReportPage() {
 
       <ol className="mt-4 grid gap-2 sm:mt-6 sm:grid-cols-3 sm:gap-3">
         {r.steps.map((step, i) => (
-          <li key={step} className="flex gap-3 rounded-2xl border border-slate-200 bg-white p-4 text-xs leading-relaxed text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400">
-            <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-blue-50 font-mono text-[11px] font-semibold text-blue-700 dark:bg-blue-500/15 dark:text-blue-300">{i + 1}</span>
+          <li key={step} className="flex gap-3 rounded-2xl border border-slate-200 bg-white p-4 text-sm leading-relaxed text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400">
+            <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-blue-50 font-mono text-xs font-semibold text-blue-700 dark:bg-blue-500/15 dark:text-blue-300">{i + 1}</span>
             {step}
           </li>
         ))}
@@ -303,7 +303,7 @@ export default function ReportPage() {
             <button
               type="button"
               onClick={() => setNoImei((v) => !v)}
-              className="-mt-2 text-sm font-semibold text-blue-700 underline underline-offset-4 dark:text-blue-300"
+              className="-my-2 inline-flex min-h-11 items-center text-sm font-semibold text-blue-700 underline underline-offset-4 dark:text-blue-300"
             >
               {noImei ? r.withImeiToggle : r.noImeiToggle}
             </button>
@@ -347,7 +347,7 @@ export default function ReportPage() {
                 onChange={set("description")}
                 className={TEXTAREA}
               />
-              <p className="mt-1 text-right text-[11px] tabular-nums text-slate-500 dark:text-slate-400">
+              <p className="mt-1 text-right text-xs tabular-nums text-slate-500 dark:text-slate-400">
                 {form.description.length}/{REPORT_LIMITS.descriptionMax}
               </p>
             </div>

@@ -6,20 +6,21 @@ import { usePathname } from "next/navigation";
 import { Download, Share, X } from "lucide-react";
 import { useApp } from "./AppProvider";
 import { isStandalone, useInstallPrompt } from "./install/useInstallPrompt";
-import { isInAppBrowser, isIosBrowser } from "@/lib/install-detect";
+import { detectPlatform, isInAppBrowser, isIosBrowser } from "@/lib/install-detect";
+import { PLAY_STORE_URL } from "@/lib/seo";
 
 const DISMISS_KEY = "imei_uz_install_dismissed";
-// Chrome may fire its install event a moment after load; wait before falling back to the guide link.
-const GUIDE_FALLBACK_DELAY_MS = 2500;
+// The IMEI field comes first: the banner waits until the visitor scrolls past it.
+const SHOW_AFTER_SCROLL_PX = 500;
 
-type Variant = "prompt" | "ios" | "guide";
+type Variant = "play" | "ios" | "guide";
 
-/** Mobile-only banner offering to install the site as an app (Android dialog, iOS steps, else the /install guide). */
+/** Mobile-only banner offering to install the site as an app (Google Play on Android, iOS steps, else the /install guide). */
 export function InstallPrompt() {
   const { t } = useApp();
   const pathname = usePathname();
-  const { canPrompt, installed, install } = useInstallPrompt();
-  const [fallback, setFallback] = useState<Exclude<Variant, "prompt"> | null>(null);
+  const { installed } = useInstallPrompt();
+  const [variant, setVariant] = useState<Variant | null>(null);
   const [isDismissed, setIsDismissed] = useState(true);
   const [inApp, setInApp] = useState(false);
 
@@ -33,12 +34,14 @@ export function InstallPrompt() {
     setIsDismissed(false);
     const ua = navigator.userAgent;
     setInApp(isInAppBrowser(ua));
-    if (isIosBrowser(ua, navigator.maxTouchPoints)) {
-      setFallback("ios");
-      return;
-    }
-    const timer = window.setTimeout(() => setFallback("guide"), GUIDE_FALLBACK_DELAY_MS);
-    return () => window.clearTimeout(timer);
+    const next: Variant = detectPlatform(ua) === "android" ? "play" : isIosBrowser(ua, navigator.maxTouchPoints) ? "ios" : "guide";
+    const onScroll = () => {
+      if (window.scrollY < SHOW_AFTER_SCROLL_PX) return;
+      setVariant(next);
+      window.removeEventListener("scroll", onScroll);
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
   const dismiss = () => {
@@ -50,10 +53,9 @@ export function InstallPrompt() {
     }
   };
 
-  const variant: Variant | null = canPrompt ? "prompt" : fallback;
   if (isDismissed || installed || !variant || pathname === "/install") return null;
 
-  const text = variant === "prompt" ? t.install.desc : variant === "ios" ? t.install.iosHint : inApp ? t.install.inAppDetected : t.install.desc;
+  const text = variant === "ios" ? t.install.iosHint : variant === "guide" && inApp ? t.install.inAppDetected : t.install.desc;
 
   return (
     <aside
@@ -81,14 +83,13 @@ export function InstallPrompt() {
           <X aria-hidden className="h-5 w-5" />
         </button>
       </div>
-      {variant === "prompt" ? (
-        <button
-          type="button"
-          onClick={() => void install()}
-          className="mt-3 min-h-11 w-full rounded-xl bg-blue-600 text-sm font-bold text-white hover:bg-blue-700"
+      {variant === "play" ? (
+        <a
+          href={PLAY_STORE_URL}
+          className="mt-3 flex min-h-11 w-full items-center justify-center rounded-xl bg-blue-600 text-sm font-bold text-white hover:bg-blue-700"
         >
-          {t.install.button}
-        </button>
+          {t.install.playButton}
+        </a>
       ) : (
         <Link
           href="/install"

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 
 const TITLE = "Telefon topib oldingizmi? Egasiga xabar bering";
 const DESCRIPTION =
-  "Topilgan telefonning IMEI raqamini kiriting: telefon yo'qolgan deb belgilangan bo'lsa, egasiga darhol xabar boradi. Egasining raqami ko'rsatilmaydi.";
+  "Topilgan telefonning IMEI raqamini kiriting: telefon yo'qolgan deb belgilangan bo'lsa, egasining raqami shu yerda chiqadi: qo'ng'iroq qilib, telefonni qaytaring.";
 
 export const metadata: Metadata = {
   title: TITLE,

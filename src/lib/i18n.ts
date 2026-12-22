@@ -42,6 +42,7 @@ export interface Dictionary {
     home: string;
     partner: string;
     mainLabel: string;
+    footerLabel: string;
     themeToggle: string;
     menuToggle: string;
     settings: string;
@@ -382,6 +383,8 @@ export interface Dictionary {
     guideLink: string;
     pageTitle: string;
     pageIntro: string;
+    playText: string;
+    playButton: string;
     installedTitle: string;
     installedText: string;
     readyTitle: string;
@@ -603,6 +606,7 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
       home: "Tekshirish",
       partner: "Hamkor do'konlar",
       mainLabel: "Asosiy menyu",
+      footerLabel: "Pastki menyu",
       themeToggle: "Yorug' / qorong'i rejim",
       menuToggle: "Menyuni ochish / yopish",
       settings: "Sozlamalar",
@@ -826,6 +830,7 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
         { q: "Ma'lumotlar qayerdan olinadi?", a: "Bazani faqat admin tasdiqlagan nasiya do'konlari va lombardlar to'ldiradi. Banklar va xususiy nasiya kompaniyalarining yopiq bazalariga to'g'ridan-to'g'ri ulanish yo'q." },
         { q: "Natija \"Toza\" chiqsa, telefon to'liq xavfsizmi?", a: "\"Toza\" — bazada salbiy qayd yo'q degani. Pul berishdan oldin baribir 5 bandli tekshiruv ro'yxatini bajaring: iCloud/Google hisobidan chiqilgani, MDM profili yo'qligi va IMEI quti bilan mosligini tekshiring." },
         { q: "Telefonim bo'yicha qayd noto'g'ri bo'lsa nima qilaman?", a: "Natija ostidagi \"Bu qaydga e'tiroz bildirish\" tugmasi orqali e'tiroz yuboring. Admin do'kon bilan tekshiradi va siz bilan bog'lanadi." },
+        { q: "IMEGO va UzIMEI (uzimei.uz) farqi nima?", a: "UzIMEI davlat tizimi: telefon O'zbekistonda ro'yxatdan o'tganini va aloqa uzilmasligini ko'rsatadi. IMEGO esa nasiya do'konlari va egalari kiritgan yozuvlar bo'yicha telefon nasiyada, o'g'irlangan yoki yo'qolganini ko'rsatadi. Xariddan oldin ikkalasida ham tekshiring." },
       ],
     },
     checklistItems: [
@@ -1042,11 +1047,13 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
       dismiss: "Yopish",
       guideLink: "Qanday o'rnatiladi?",
       pageTitle: "Ilovani telefonga o'rnatish",
-      pageIntro: "IMEGO ni Play Market yoki App Store'siz, to'g'ridan-to'g'ri saytdan o'rnatasiz. Bosh ekranda ikonka paydo bo'ladi va ilova alohida oynada ochiladi.",
+      pageIntro: "Android uchun ilova Google Play'da. iPhone'da saytni bosh ekranga qo'shasiz: ikonka paydo bo'ladi va ilova alohida oynada ochiladi.",
+      playText: "Eng oson yo'l: rasmiy ilovani do'kondan bepul o'rnating.",
+      playButton: "Google Play'da ochish",
       installedTitle: "Ilova o'rnatilgan",
       installedText: "Siz IMEGO ni ilova sifatida ochib turibsiz. Hech narsa qilish shart emas.",
       readyTitle: "Telefoningiz o'rnatishga tayyor",
-      androidTitle: "Android (Chrome, Samsung Internet)",
+      androidTitle: "Android: Chrome, Samsung Internet",
       androidSteps: ["imei.temdon.uz ni Chrome'da oching.", "Pastdagi «O'rnatish» tugmasini bosing yoki ⋮ menyusidan «Ilovani o'rnatish» ni tanlang.", "«O'rnatish» ni tasdiqlang: ikonka bosh ekranga chiqadi."],
       iosTitle: "iPhone va iPad (Safari)",
       iosSteps: ["imei.temdon.uz ni Safari'da oching.", "Pastdagi «Ulashish» tugmasini bosing (yuqoriga strelkali kvadrat).", "«Bosh ekranga qo'shish» ni tanlang va «Qo'shish» ni bosing."],
@@ -1313,6 +1320,7 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
       home: "Проверить IMEI",
       partner: "Партнёрские магазины",
       mainLabel: "Главное меню",
+      footerLabel: "Нижнее меню",
       themeToggle: "Светлая / тёмная тема",
       menuToggle: "Открыть / закрыть меню",
       settings: "Настройки",
@@ -1536,6 +1544,7 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
         { q: "Откуда берутся данные?", a: "Базу пополняют только магазины рассрочки и ломбарды, подтверждённые администратором. Прямого доступа к закрытым базам банков и частных компаний рассрочки нет." },
         { q: "Если результат «Чистый», телефон полностью безопасен?", a: "«Чистый» значит, что в базе нет негативных записей. Перед оплатой всё равно пройдите чек-лист из 5 пунктов: выход из iCloud/Google, отсутствие MDM-профиля и совпадение IMEI с коробкой." },
         { q: "Что делать, если запись о моём телефоне ошибочна?", a: "Отправьте возражение кнопкой «Оспорить эту запись» под результатом. Администратор проверит с магазином и свяжется с вами." },
+        { q: "Чем IMEGO отличается от UzIMEI (uzimei.uz)?", a: "UzIMEI: государственная система, она показывает, зарегистрирован ли телефон в Узбекистане и не отключат ли связь. IMEGO показывает по записям магазинов рассрочки и владельцев, числится ли телефон в рассрочке, украденным или потерянным. Перед покупкой проверьте в обеих." },
       ],
     },
     checklistItems: [
@@ -1752,11 +1761,13 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
       dismiss: "Закрыть",
       guideLink: "Как установить?",
       pageTitle: "Установка приложения на телефон",
-      pageIntro: "IMEGO устанавливается прямо с сайта, без Play Market и App Store. На главном экране появится иконка, приложение откроется в отдельном окне.",
+      pageIntro: "Для Android приложение есть в Google Play. На iPhone добавьте сайт на экран «Домой»: появится иконка, и он будет открываться в отдельном окне.",
+      playText: "Самый простой способ: бесплатно установите официальное приложение из магазина.",
+      playButton: "Открыть в Google Play",
       installedTitle: "Приложение установлено",
       installedText: "Вы открыли IMEGO как приложение. Ничего делать не нужно.",
       readyTitle: "Телефон готов к установке",
-      androidTitle: "Android (Chrome, Samsung Internet)",
+      androidTitle: "Android: Chrome, Samsung Internet",
       androidSteps: ["Откройте imei.temdon.uz в Chrome.", "Нажмите кнопку «Установить» внизу или выберите «Установить приложение» в меню ⋮.", "Подтвердите «Установить»: иконка появится на главном экране."],
       iosTitle: "iPhone и iPad (Safari)",
       iosSteps: ["Откройте imei.temdon.uz в Safari.", "Нажмите «Поделиться» внизу (квадрат со стрелкой вверх).", "Выберите «На экран Домой» и нажмите «Добавить»."],
@@ -2023,6 +2034,7 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
       home: "Check IMEI",
       partner: "Partner stores",
       mainLabel: "Main menu",
+      footerLabel: "Footer menu",
       themeToggle: "Light / dark mode",
       menuToggle: "Open / close menu",
       settings: "Settings",
@@ -2246,6 +2258,7 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
         { q: "Where does the data come from?", a: "Only installment stores and pawnshops verified by an admin add records. There is no direct access to the closed databases of banks or private installment companies." },
         { q: "If the result is \"Clean\", is the phone fully safe?", a: "\"Clean\" means the database has no negative record. Before paying, still run the 5-point checklist: signed out of iCloud/Google, no MDM profile, and the IMEI matches the box." },
         { q: "What if the record about my phone is wrong?", a: "Send a dispute with the \"Dispute this record\" button under the result. An admin checks with the store and contacts you." },
+        { q: "How is IMEGO different from UzIMEI (uzimei.uz)?", a: "UzIMEI is the government system: it shows whether a phone is registered in Uzbekistan and will keep mobile service. IMEGO shows, from records added by installment stores and owners, whether a phone is on installment, stolen or lost. Check both before you buy." },
       ],
     },
     checklistItems: [
@@ -2462,11 +2475,13 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
       dismiss: "Close",
       guideLink: "How to install?",
       pageTitle: "Install the app on your phone",
-      pageIntro: "IMEGO installs straight from the website, without Play Store or App Store. An icon appears on your home screen and the app opens in its own window.",
+      pageIntro: "The Android app is on Google Play. On iPhone, add the site to your home screen: you get an icon and it opens in its own window.",
+      playText: "The easiest way: install the official app from the store for free.",
+      playButton: "Open in Google Play",
       installedTitle: "The app is installed",
       installedText: "You are using IMEGO as an app. Nothing else to do.",
       readyTitle: "Your phone is ready to install",
-      androidTitle: "Android (Chrome, Samsung Internet)",
+      androidTitle: "Android: Chrome, Samsung Internet",
       androidSteps: ["Open imei.temdon.uz in Chrome.", "Tap the “Install” button below, or choose “Install app” in the ⋮ menu.", "Confirm “Install”: the icon appears on your home screen."],
       iosTitle: "iPhone and iPad (Safari)",
       iosSteps: ["Open imei.temdon.uz in Safari.", "Tap Share at the bottom (the square with an up arrow).", "Choose “Add to Home Screen”, then “Add”."],

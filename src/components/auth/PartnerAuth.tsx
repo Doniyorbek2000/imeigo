@@ -118,7 +118,7 @@ export function PartnerAuth({ onAuthenticated }: Props) {
   const isLogin = mode === "login";
 
   return (
-    <div className="relative isolate mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-10 lg:py-14 standalone:pt-[calc(env(safe-area-inset-top)+1rem)]">
+    <div className="relative isolate mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-10 lg:py-14 standalone:pt-[calc(env(safe-area-inset-top)+1rem)]">
       <ScreenGlow />
       {/* Teal-kit sheet: brand panel in the hero gradient, the form on a white card. */}
       <div className="grid overflow-hidden rounded-[1.75rem] border border-white bg-white/90 shadow-[0_10px_30px_-12px_rgba(13,148,136,0.25)] lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] dark:border-slate-800 dark:bg-slate-900/90">

@@ -164,6 +164,23 @@
     color-scheme: dark;
   }
 
+  /* Big monitors and TVs: every size here is in rem, so the whole site grows with the screen instead of shrinking into the middle. */
+  @media (min-width: 1800px) {
+    html {
+      font-size: 112.5%;
+    }
+  }
+  @media (min-width: 2400px) {
+    html {
+      font-size: 137.5%;
+    }
+  }
+  @media (min-width: 3400px) {
+    html {
+      font-size: 200%;
+    }
+  }
+
   /* Store app: the standalone block below cannot match <html> itself there. The header also covers the status bar. */
   html.native-app {
     scroll-padding-top: calc(4rem + env(safe-area-inset-top));

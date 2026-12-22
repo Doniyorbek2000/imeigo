@@ -129,7 +129,7 @@ export default function AdminPanelPage() {
 
   if (loading) {
     return (
-      <div role="status" aria-busy="true" aria-label={t.adminPage.title} className="mx-auto max-w-6xl animate-pulse space-y-4 px-4 py-6 sm:space-y-6 sm:px-6 sm:py-8">
+      <div role="status" aria-busy="true" aria-label={t.adminPage.title} className="mx-auto max-w-7xl animate-pulse space-y-4 px-4 py-6 sm:space-y-6 sm:px-6 sm:py-8">
         <div className="h-20 rounded-3xl bg-slate-200 dark:bg-slate-800" />
         <div className="grid grid-cols-2 gap-2 sm:gap-4 md:grid-cols-4">
           {[0, 1, 2, 3].map((i) => (
@@ -149,7 +149,7 @@ export default function AdminPanelPage() {
   const pendingPartners = data.partners.filter((p) => !p.verified).length;
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
+    <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8">
       {/* Kit 11: deep-navy admin header bar */}
       <header className="flex items-center justify-between gap-3 rounded-3xl bg-blue-950 px-4 py-4 text-white sm:px-6 sm:py-5 dark:border dark:border-slate-800 dark:bg-slate-900">
         <div className="flex min-w-0 items-center gap-3">

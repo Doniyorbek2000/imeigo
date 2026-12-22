@@ -11,9 +11,14 @@ Operator: TGROUP LLC ("TGROUP" MChJ), tax ID 312 963 267, Chust, Namangan region
 - On installment ("Nasiyada"): a store reported an unpaid installment plan; the phone can be locked remotely until it is paid off. Do not buy until it is closed.
 - Overdue ("Muddati o'tgan"): an installment payment is late and the store has locked the phone. Do not buy until the debt is closed.
 - Danger ("Xavfli"): reported stolen or lost. Do not buy.
+- Not in the database ("Bazada yo'q"): the phone was never registered in IMEGO, so nothing is known about it. This does not mean it is safe; run the checklist.
 - Paid off ("Kredit yopilgan"): was on installment, fully paid and closed. No risk from that record; still run the checklist.
 
 Every check also validates the IMEI with the Luhn algorithm and decodes the first 8 digits (TAC) to the phone brand and model.
+
+## IMEGO and UzIMEI
+
+UzIMEI (uzimei.uz) is the government system: it shows whether a phone is registered in Uzbekistan and will keep mobile service. IMEGO shows, from records added by installment stores and owners, whether a phone is on installment, stolen or lost. A buyer should check both.
 
 ## Where the data comes from
 
@@ -39,9 +44,11 @@ The phone's owner can file a dispute under the result ("Bu qaydga e'tiroz bildir
 
 ## Pages
 
-- [IMEI check (home)](https://imei.temdon.uz/): check by IMEI or serial number, with FAQ.
-- [Buyer guide in Uzbek, Russian and English](https://imei.temdon.uz/imei-tekshirish): how to find the IMEI, what each result means, checklist and FAQ ("проверить IMEI телефона", "проверка телефона на рассрочку", "IMEI check Uzbekistan").
+- IMEI check (home), by IMEI or serial number, with FAQ: [Uzbek](https://imei.temdon.uz/), [Russian](https://imei.temdon.uz/ru), [English](https://imei.temdon.uz/en).
+- Buyer guide (how to find the IMEI, what each result means, checklist, FAQ): [Uzbek](https://imei.temdon.uz/imei-tekshirish), [Russian](https://imei.temdon.uz/ru/proverka-imei), [English](https://imei.temdon.uz/en/imei-check).
+- [Report a stolen or lost phone](https://imei.temdon.uz/report): an admin reviews it, then every buyer who checks the phone is warned.
+- [Found a phone](https://imei.temdon.uz/found): enter its IMEI to reach the owner.
 - [Android app on Google Play](https://play.google.com/store/apps/details?id=uz.temdon.imei): the same free check, installable.
-- [Install as an app](https://imei.temdon.uz/install): add the site to the home screen.
+- [Install](https://imei.temdon.uz/install): Google Play on Android, home screen on iPhone.
 - [B2B Zero-PII API](https://imei.temdon.uz/b2b): installment platforms check whether a device is on active credit without exposing customer name, phone or debt amount.
 - Deep link: https://imei.temdon.uz/?imei=<15-digit IMEI> runs the check directly.

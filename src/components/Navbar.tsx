@@ -23,6 +23,8 @@ import {
 import { useApp } from "./AppProvider";
 import { LOCALE_OPTIONS } from "@/lib/i18n";
 import { BRAND_MARK_DATA_URI } from "@/lib/brand-mark";
+import { PLAY_STORE_URL } from "@/lib/seo";
+import { LOCALIZED_PAGES, URL_LOCALES, urlLocale } from "@/lib/site-paths";
 
 // Signed-in roles land in their own cabinet.
 const CABINET_BY_ROLE: Record<string, string> = { USER: "/my-phones", PARTNER: "/partner", ADMIN: "/admin" };
@@ -41,6 +43,7 @@ export function Navbar() {
   // Installed app: the bar names the current screen, as in the kit; home shows the wordmark.
   const appTitles: Record<string, string> = { "/check": t.app.tabs.check, "/report": t.report.navLink };
   const appTitle = appTitles[pathname];
+  const isHome = Object.values<string>(LOCALIZED_PAGES.home).includes(pathname);
 
   // Public nav: buyers check, installment stores go to their cabinet. Admin is reached via /admin directly.
   const navItems = [
@@ -93,7 +96,7 @@ export function Navbar() {
 
   return (
     <header className={`sticky top-0 z-40 standalone:pt-[env(safe-area-inset-top)] ${hasOwnHeader ? "standalone:hidden" : ""} border-b border-slate-200/80 bg-white/90 backdrop-blur-md dark:border-slate-800 dark:bg-slate-950/90`}>
-      <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3 standalone:py-2 sm:px-6">
+      <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3 standalone:py-2 sm:px-6">
         <Link href="/" aria-label={t.brandName} className="flex min-w-0 items-center gap-2">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={BRAND_MARK_DATA_URI} alt="" width={40} height={40} className="h-10 w-10 shrink-0 standalone:h-9 standalone:w-9" />
@@ -114,7 +117,7 @@ export function Navbar() {
         <nav aria-label={t.nav.mainLabel} className="hidden shrink-0 items-center gap-1 xl:flex standalone:hidden">
           {navItems.map((item) => {
             const Icon = item.icon;
-            const active = pathname === item.href;
+            const active = pathname === item.href || (item.href === "/" && isHome);
             return (
               <Link
                 key={item.href}
@@ -235,7 +238,7 @@ export function Navbar() {
           <div className="flex flex-col gap-1">
             {navItems.map((item) => {
               const Icon = item.icon;
-              const active = pathname === item.href;
+              const active = pathname === item.href || (item.href === "/" && isHome);
               return (
                 <Link
                   key={item.href}
@@ -269,28 +272,45 @@ export function Navbar() {
   );
 }
 
+const FOOTER_LINK = "inline-flex min-h-11 items-center hover:text-teal-700 hover:underline dark:hover:text-teal-300";
+
 export function Footer() {
-  const { t } = useApp();
+  const { t, locale, setLocale } = useApp();
+  const links = [
+    { href: LOCALIZED_PAGES.guide[urlLocale(locale)], label: t.howToModal.title },
+    { href: "/report", label: t.report.navLink },
+    { href: "/found", label: t.app.home.tiles.found },
+    { href: "/partner", label: t.nav.partner },
+    { href: "/b2b", label: "B2B API" },
+    { href: "/install", label: t.install.pageTitle },
+    { href: "/privacy", label: t.footer.privacy },
+  ];
   return (
     <footer className="mt-16 standalone:hidden border-t border-teal-100 bg-gradient-to-b from-white/80 to-teal-50/60 py-8 text-xs text-slate-500 dark:border-slate-800 dark:from-slate-950/70 dark:to-slate-950 dark:text-slate-400">
       {/* Two rows: brand and links on top, the legal notes under a rule, so nothing gets squeezed into a narrow column. */}
-      <div className="mx-auto max-w-6xl px-4 sm:px-6">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6">
+        <div className="flex flex-col gap-3 sm:flex-row sm:justify-between sm:gap-10">
           <p aria-hidden className="font-display text-base font-extrabold tracking-wide text-slate-900 dark:text-white">
             IME<span className="text-teal-600 dark:text-teal-400">GO</span>
           </p>
-          <div className="flex flex-wrap items-center gap-x-6 gap-y-1 text-sm">
-            <Link href="/imei-tekshirish" className="inline-flex min-h-11 items-center hover:text-teal-700 hover:underline sm:min-h-0 dark:hover:text-teal-300">
-              {t.howToModal.title}
-            </Link>
-            <Link href="/install" className="inline-flex min-h-11 items-center font-semibold text-teal-700 hover:underline sm:min-h-0 dark:text-teal-300">
-              {t.install.pageTitle}
-            </Link>
-            <Link href="/privacy" className="inline-flex min-h-11 items-center hover:text-teal-700 hover:underline sm:min-h-0 dark:hover:text-teal-300">
-              {t.footer.privacy}
-            </Link>
-          </div>
+          <nav aria-label={t.nav.footerLabel} className="grid grid-cols-2 gap-x-6 text-sm sm:grid-cols-3 lg:gap-x-12">
+            {links.map((link) => (
+              <Link key={link.href} href={link.href} className={FOOTER_LINK}>
+                {link.label}
+              </Link>
+            ))}
+            <a href={PLAY_STORE_URL} className={FOOTER_LINK}>
+              Google Play
+            </a>
+          </nav>
         </div>
+        <nav aria-label="Til / Язык / Language" className="mt-4 flex flex-wrap gap-x-6 text-sm">
+          {URL_LOCALES.map((loc) => (
+            <Link key={loc} href={LOCALIZED_PAGES.home[loc]} hrefLang={loc} lang={loc} onClick={() => setLocale(loc)} className={FOOTER_LINK}>
+              {LOCALE_OPTIONS.find((o) => o.code === loc)?.name}
+            </Link>
+          ))}
+        </nav>
         <div className="mt-5 flex flex-col gap-2 border-t border-teal-100/80 pt-5 leading-5 md:flex-row md:items-start md:justify-between md:gap-10 dark:border-slate-800">
           <p className="max-w-2xl">{t.footer.legal}</p>
           <p className="font-medium text-slate-600 md:max-w-sm md:text-right dark:text-slate-300">{t.footer.uzimeiNote}</p>

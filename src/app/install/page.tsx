@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { AlertTriangle, Check, Copy, Download, RefreshCw, Smartphone } from "lucide-react";
 import { useApp } from "@/components/AppProvider";
+import { PLAY_STORE_URL } from "@/lib/seo";
 import { isStandalone, useInstallPrompt } from "@/components/install/useInstallPrompt";
 import { detectPlatform, isInAppBrowser, type InstallPlatform } from "@/lib/install-detect";
 
@@ -93,6 +94,22 @@ export default function InstallPage() {
             </button>
           </section>
         ) : null}
+
+        {device?.platform !== "ios" && !device?.standalone && (
+          <section className={`${CARD} sm:flex sm:items-center sm:justify-between sm:gap-6`}>
+            <div>
+              <h2 className="font-bold text-slate-900 dark:text-white">Google Play</h2>
+              <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">{i.playText}</p>
+            </div>
+            <a
+              href={PLAY_STORE_URL}
+              className="mt-4 inline-flex min-h-12 w-full shrink-0 items-center justify-center gap-2 rounded-xl bg-blue-600 px-6 text-sm font-bold text-white hover:bg-blue-700 sm:mt-0 sm:w-auto"
+            >
+              <Download aria-hidden className="h-5 w-5" />
+              {i.playButton}
+            </a>
+          </section>
+        )}
 
         {guides.map((g) => (
           <section key={g.key} className={CARD}>

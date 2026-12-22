@@ -7,7 +7,7 @@ import { InstallPrompt } from "@/components/InstallPrompt";
 import { AppUpdatePrompt } from "@/components/AppUpdatePrompt";
 import { AppTabBar } from "@/components/AppTabBar";
 import { ServiceWorkerRegister } from "@/components/ServiceWorkerRegister";
-import { SITE_NAME, SITE_URL } from "@/lib/seo";
+import { HOME_META, SITE_NAME, SITE_URL } from "@/lib/seo";
 import "./globals.css";
 
 // Self-hosted at build time (no runtime Google request, CSP unchanged). Inter carries Cyrillic Extended, which
@@ -15,9 +15,7 @@ import "./globals.css";
 const bodyFont = Inter({ subsets: ["latin", "latin-ext", "cyrillic", "cyrillic-ext"], variable: "--font-inter", display: "swap" });
 const monoFont = Source_Code_Pro({ subsets: ["latin"], variable: "--font-source-code-pro", display: "swap" });
 
-const TITLE ="IMEI tekshirish — telefon nasiyada, o'g'irlangan yoki bloklanganmi? | IMEGO";
-const DESCRIPTION =
-  "Telefon sotib olishdan oldin IMEI ni bepul tekshiring: nasiya/kredit qarzdorligi, o'g'irlangan, yo'qolgan yoki MDM-bloklangan qurilmalar. O'zbekiston nasiya do'konlari bazasi, ro'yxatdan o'tmasdan.";
+const { title: TITLE, description: DESCRIPTION } = HOME_META.uz;
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -28,7 +26,6 @@ export const metadata: Metadata = {
     "IMEI tekshirish", "IMEI tekshiruv", "nasiya telefon tekshirish", "telefon nasiyadami",
     "o'g'irlangan telefon tekshirish", "MDM blok", "проверка IMEI", "телефон в рассрочке", "IMEI check Uzbekistan",
   ],
-  alternates: { canonical: "/" },
   openGraph: {
     type: "website",
     url: "/",
@@ -60,7 +57,7 @@ export const viewport: Viewport = {
 // A store wrapper (Capacitor) appends "IMEIUZApp" to its user agent: mark <html> so the app shell shows.
 // The App Store build also gets .native-ios: it hides the wallet (App Review 3.1.1). Same rule as isIosStoreApp().
 // Static string with no user input, so inlining it is safe.
-const PREPAINT_SCRIPT = `try{var d=document.documentElement,t=localStorage.getItem("imei_uz_theme"),l=localStorage.getItem("imei_uz_locale");if(t==="dark"||(!t&&matchMedia("(prefers-color-scheme: dark)").matches))d.classList.add("dark");if(l==="ru"||l==="en"||l==="uz-Cyrl")d.lang=l;var u=navigator.userAgent;if(/IMEIUZApp/.test(u)){d.classList.add("native-app");if(!/Android/.test(u))d.classList.add("native-ios")}}catch(e){}`;
+const PREPAINT_SCRIPT = `try{var d=document.documentElement,t=localStorage.getItem("imei_uz_theme"),l=localStorage.getItem("imei_uz_locale");if(t==="dark"||(!t&&matchMedia("(prefers-color-scheme: dark)").matches))d.classList.add("dark");if(!/^\\/(ru|en)(\\/|$)/.test(location.pathname)&&(l==="ru"||l==="en"||l==="uz-Cyrl"))d.lang=l;var u=navigator.userAgent;if(/IMEIUZApp/.test(u)){d.classList.add("native-app");if(!/Android/.test(u))d.classList.add("native-ios")}}catch(e){}`;
 
 export default async function RootLayout({
   children,
@@ -68,10 +65,11 @@ export default async function RootLayout({
   children: React.ReactNode;
 }>) {
   // Reading headers makes every page dynamic, which the per-request CSP nonce needs.
-  const nonce = (await headers()).get("x-nonce") ?? undefined;
+  const requestHeaders = await headers();
+  const nonce = requestHeaders.get("x-nonce") ?? undefined;
   return (
     <html
-      lang="uz"
+      lang={requestHeaders.get("x-page-lang") ?? "uz"}
       suppressHydrationWarning
       className={`${bodyFont.variable} ${monoFont.variable}`}
     >
