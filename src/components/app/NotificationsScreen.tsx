@@ -101,7 +101,7 @@ export function NotificationsScreen() {
                 {f.finderPhone && (
                   <a
                     href={`tel:${f.finderPhone.replace(/[^\d+]/g, "")}`}
-                    className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-2xl bg-gradient-to-r from-violet-600 to-purple-700 px-4 text-sm font-bold text-white shadow-sm transition-transform active:scale-95"
+                    className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-2xl bg-violet-700 px-4 text-sm font-bold text-white shadow-sm transition-transform active:scale-95"
                   >
                     <Phone aria-hidden className="h-4 w-4" />
                     {f.finderPhone}
