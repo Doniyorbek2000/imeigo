@@ -108,11 +108,14 @@ export async function announceFoundPhone(f: {
   message: string | null;
   device: string | null;
   matched: boolean;
+  /** The owner already got an SMS on their second SIM: the admins are left out (user's choice, 2026-12-22). */
+  ownerTexted?: boolean;
 }): Promise<void> {
   const finder = [`👤 ${f.finderName}`, f.finderPhone ? `📞 ${f.finderPhone}` : null, f.message ? `📝 ${f.message.slice(0, 300)}` : null].filter(Boolean).join("\n");
   const device = `📱 ${f.device ?? "Telefon"}\nIMEI: ${f.imei}`;
   const held = f.ownerUserId ? await heldPhoneName(f.ownerUserId, f.imei) : null;
   await notifyUser(f.ownerUserId, `📢 Yo'qolgan telefoningizni topgan odam bog'lanmoqchi!\n${held ? `📱 ${held}` : device}\n\n${finder}`);
+  if (f.ownerTexted) return;
   await notifyAdmins(
     `📢 Topilgan telefon xabari${f.matched ? "" : " (bazada yo'qolgan deb belgilanmagan)"}\n${device}\n\nTopgan odam:\n${finder}${
       f.matched && !f.ownerUserId ? "\n\nEgasining hisobi yo'q: arizadagi raqam orqali bog'laning." : ""

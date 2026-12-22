@@ -34,6 +34,15 @@ export function otpMessage(code: string, purpose?: keyof typeof PURPOSE_TEMPLATE
   return template.replace("{code}", code);
 }
 
+// To submit to Eskiz (2026-12-22): goes to the owner's second SIM when someone reports their lost phone found.
+// Sent only once ESKIZ_FOUND_TEMPLATE=1 (set after approval); until then the admins get the report instead.
+const FOUND_TEMPLATE = "IMEGO: yo'qolgan telefoningizni topgan odam siz bilan bog'lanmoqchi. Uning raqami: {phone}";
+
+/** The "your phone was found" SMS, or null while its template is not approved yet. `phone` is "+998…". */
+export function foundSmsMessage(phone: string): string | null {
+  return process.env.ESKIZ_FOUND_TEMPLATE === "1" ? FOUND_TEMPLATE.replace("{phone}", phone) : null;
+}
+
 async function login(): Promise<string> {
   const form = new FormData();
   form.set("email", process.env.ESKIZ_EMAIL ?? "");

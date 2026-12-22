@@ -111,7 +111,7 @@ export async function createFoundReport(input: {
   finderName: string;
   finderPhone: string;
   message: string | null;
-}): Promise<{ report: StoredFoundReport; matched: boolean; device: string | null }> {
+}): Promise<{ report: StoredFoundReport; matched: boolean; device: string | null; ownerBackup12: string | null }> {
   const record = await findPublishedLostRecord(input.imei);
   const base = {
     imei: input.imei,
@@ -133,7 +133,19 @@ export async function createFoundReport(input: {
     },
   );
   const device = record ? [record.brand, record.model].filter(Boolean).join(" ") || null : null;
-  return { report, matched: Boolean(record), device };
+  return { report, matched: Boolean(record), device, ownerBackup12: record ? await backupPhone12(record.id) : null };
+}
+
+/**
+ * The owner's second SIM for a lost/stolen record, as 998XXXXXXXXX, or null. Never the main number: that SIM is
+ * usually inside the found (or stolen) phone itself. User's choice, 2026-12-22.
+ */
+async function backupPhone12(recordId: string): Promise<string | null> {
+  const { data } = await withDb<string | null>(
+    async () => (await prisma.ownedPhone.findFirst({ where: { reportRecordId: recordId }, select: { backupPhone: true } }))?.backupPhone ?? null,
+    (db) => ({ result: (db.ownedPhones ?? []).find((p) => p.reportRecordId === recordId)?.backupPhone ?? null }),
+  );
+  return data ? normalizeUzPhone(data) : null;
 }
 
 export async function listFoundReports(status: "OPEN" | "ALL", limit = 100): Promise<FoundReportView[]> {

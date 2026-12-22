@@ -5,7 +5,8 @@ import { buildValidImei } from "../src/lib/luhn";
 import { issueOtp } from "../src/lib/otp";
 import { addOwnedPhone, linkReport, registerOwnerAccount } from "../src/lib/owner";
 import { createImeiReport } from "../src/lib/store";
-import { findLostPhoneContact } from "../src/lib/found";
+import { createFoundReport, findLostPhoneContact } from "../src/lib/found";
+import { foundSmsMessage } from "../src/lib/sms";
 import { lookupImei } from "../src/lib/imei-service";
 import { POST as registerPost } from "../src/app/api/auth/register/route";
 import { POST as loginPost } from "../src/app/api/auth/login/route";
@@ -67,6 +68,30 @@ test("a found LOST phone shows its owner's name and number; a STOLEN one shows n
   await publishedRecord(stolen, "STOLEN", { submittedById: data.user.id });
   assert.equal(await findLostPhoneContact(stolen), null, "a thief must not get the owner's number");
   assert.equal(await findLostPhoneContact(randomImei()), null);
+});
+
+test("a found report reaches the owner's second SIM only, and the SMS waits for its approved template", async () => {
+  const { data } = await registerOwnerAccount({ phone12: randomPhone12(), name: "Bobur", password: "secret123" });
+  assert.ok(data.user);
+  const backup12 = randomPhone12();
+  const { data: added } = await addOwnedPhone({ userId: data.user.id, imei: randomImei(), imei2: null, serialNumber: null, label: null, backupPhone: backup12 });
+  assert.ok("phone" in added);
+  const rec = await publishedRecord(added.phone.imei, "STOLEN", { submittedById: data.user.id });
+  await linkReport(added.phone.id, rec.data.id);
+
+  const finder = { finderName: "Topgan", finderPhone: "+998901112233", message: null };
+  assert.equal((await createFoundReport({ imei: added.phone.imei, ...finder })).ownerBackup12, backup12);
+
+  // No saved phone with a second SIM: nobody to text, the main number is never used.
+  const bare = randomImei();
+  await publishedRecord(bare, "LOST", { submittedById: data.user.id });
+  assert.equal((await createFoundReport({ imei: bare, ...finder })).ownerBackup12, null);
+
+  delete process.env.ESKIZ_FOUND_TEMPLATE;
+  assert.equal(foundSmsMessage("+998901112233"), null);
+  process.env.ESKIZ_FOUND_TEMPLATE = "1";
+  assert.match(foundSmsMessage("+998901112233") ?? "", /raqami: \+998901112233$/);
+  delete process.env.ESKIZ_FOUND_TEMPLATE;
 });
 
 test("a store's 'Sotdim' record makes a clean verdict that names the store", async () => {
