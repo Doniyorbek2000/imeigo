@@ -73,6 +73,9 @@ export async function handleClickWebhook(req: NextRequest, auth: { secret: strin
       provider: "CLICK",
     });
     if (payment.outcome === "DUPLICATE") return reply(-4, "Already paid");
+    if (payment.outcome === "DEVICE_NOT_FOUND") return reply(-5, "Qurilma topilmadi");
+    // Paid meanwhile through Payme or in cash: Click gives the money back.
+    if (payment.outcome === "EXCEEDS_DEBT") return reply(-2, "Noto'g'ri summa");
 
     if (device.status === "LOCKED") {
       const log = await issueCommand({ deviceId: device.id, command: "UNLOCK", issuedBy: "click-webhook" });

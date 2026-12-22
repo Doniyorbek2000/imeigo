@@ -13,7 +13,7 @@ const BUTTON =
 const PRIMARY = CTA;
 const SECONDARY = "bg-teal-50 text-teal-900 hover:bg-teal-100 dark:bg-teal-500/15 dark:text-teal-100 dark:hover:bg-teal-500/25";
 
-/** The owner's phone and optional email login, with add / change / remove for the email, and account deletion. */
+/** The account's phone, an owner's optional email login with add / change / remove, and account deletion. */
 export function AccountCard({ onNotice, onDeleted }: { onNotice: (message: string) => void; onDeleted: () => void }) {
   const { t } = useApp();
   const m = t.myPhones;
@@ -29,7 +29,7 @@ export function AccountCard({ onNotice, onDeleted }: { onNotice: (message: strin
       .catch(() => setAccount(null)); // card is optional: the phone list still works without it
   }, []);
 
-  if (!account?.isOwner) return null;
+  if (!account?.canDelete) return null;
 
   const save = async (value: string) => {
     setIsSaving(true);
@@ -55,31 +55,33 @@ export function AccountCard({ onNotice, onDeleted }: { onNotice: (message: strin
         <h2 className="min-w-0 font-display text-lg font-extrabold leading-6 text-slate-900 dark:text-white">{m.accountTitle}</h2>
       </div>
       <dl className="rounded-2xl bg-slate-50 px-4 text-sm dark:bg-slate-800/60">
-        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 border-b border-slate-200/80 py-2.5 dark:border-slate-700">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 py-2.5">
           <dt className="flex items-center gap-2 text-slate-900 dark:text-slate-100">
             <Phone aria-hidden className="h-4 w-4 text-teal-600 dark:text-teal-400" />
             {m.accountPhone}
           </dt>
           <dd className="font-mono font-semibold tabular-nums text-slate-900 dark:text-slate-100">{account.phone}</dd>
         </div>
-        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 py-2.5">
-          <dt className="flex items-center gap-2 text-slate-900 dark:text-slate-100">
-            <Mail aria-hidden className="h-4 w-4 text-teal-600 dark:text-teal-400" />
-            {m.accountEmail}
-          </dt>
-          <dd
-            className={
-              account.email
-                ? "break-all text-xs font-semibold text-teal-800 dark:text-teal-300"
-                : "text-xs font-semibold text-slate-600 dark:text-slate-400"
-            }
-          >
-            {account.email ?? m.emailNone}
-          </dd>
-        </div>
+        {account.isOwner && (
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 border-t border-slate-200/80 py-2.5 dark:border-slate-700">
+            <dt className="flex items-center gap-2 text-slate-900 dark:text-slate-100">
+              <Mail aria-hidden className="h-4 w-4 text-teal-600 dark:text-teal-400" />
+              {m.accountEmail}
+            </dt>
+            <dd
+              className={
+                account.email
+                  ? "break-all text-xs font-semibold text-teal-800 dark:text-teal-300"
+                  : "text-xs font-semibold text-slate-600 dark:text-slate-400"
+              }
+            >
+              {account.email ?? m.emailNone}
+            </dd>
+          </div>
+        )}
       </dl>
 
-      {draft === null ? (
+      {!account.isOwner ? null : draft === null ? (
         <div className="flex flex-wrap gap-2">
           <button
             type="button"

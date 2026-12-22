@@ -23,11 +23,24 @@ import { pushCommand } from "@/lib/push";
 const TX_TIMEOUT_MS = 12 * 60 * 60 * 1000;
 
 type RpcParams = Record<string, unknown>;
-type RpcError = { error: { code: number; message: string; data?: string } };
+type Message = { uz: string; ru: string; en: string };
+type RpcError = { error: { code: number; message: Message; data?: string } };
 type RpcResult = { result: unknown } | RpcError;
 
-const err = (code: number, message: string, data?: string): RpcError => ({
-  error: { code, message, ...(data ? { data } : {}) },
+const MESSAGES: Record<number, Message> = {
+  [-32600]: { uz: "Noto'g'ri so'rov", ru: "Неверный запрос", en: "Invalid request" },
+  [-32601]: { uz: "Metod topilmadi", ru: "Метод не найден", en: "Method not found" },
+  [-32504]: { uz: "Ruxsat yo'q", ru: "Недостаточно привилегий", en: "Insufficient privileges" },
+  [-32400]: { uz: "Tizim xatosi", ru: "Системная ошибка", en: "System error" },
+  [-31001]: { uz: "Noto'g'ri summa", ru: "Неверная сумма", en: "Wrong amount" },
+  [-31003]: { uz: "Tranzaksiya topilmadi", ru: "Транзакция не найдена", en: "Transaction not found" },
+  [-31007]: { uz: "Bajarilgan to'lovni bekor qilib bo'lmaydi", ru: "Выполненный платёж нельзя отменить", en: "A performed payment cannot be cancelled" },
+  [-31008]: { uz: "Tranzaksiyani bajarib bo'lmaydi", ru: "Невозможно выполнить операцию", en: "Cannot perform operation" },
+  [-31050]: { uz: "Qurilma topilmadi", ru: "Устройство не найдено", en: "Device not found" },
+};
+
+const err = (code: number, data?: string): RpcError => ({
+  error: { code, message: MESSAGES[code] ?? MESSAGES[-32400], ...(data ? { data } : {}) },
 });
 
 /** storeId: the merchant is that store's own, so it may only take payments for that store's devices. */
@@ -37,13 +50,13 @@ async function resolveAccount(params: RpcParams, scope: Scope): Promise<StoredDe
   const account = params.account as Record<string, unknown> | undefined;
   const imei = typeof account?.imei === "string" ? account.imei.replace(/\D/g, "") : "";
   const device = imei ? await findDeviceByImei(imei) : null;
-  if (!device || (scope.storeId && device.storeId !== scope.storeId)) return err(-31050, "Qurilma topilmadi", "imei");
+  if (!device || (scope.storeId && device.storeId !== scope.storeId)) return err(-31050, "imei");
   // Tiyin, in whole so'm only: amounts are stored as Int so'm.
   const tiyin = Number(params.amount);
   const amountUzs = tiyin / 100;
   const remaining = device.totalDebt - device.paidAmount;
   if (!Number.isInteger(tiyin) || tiyin % 100 !== 0 || amountUzs <= 0 || amountUzs > remaining) {
-    return err(-31001, "Noto'g'ri summa");
+    return err(-31001);
   }
   return device;
 }
@@ -66,6 +79,14 @@ async function unlockAndPush(device: StoredDevice, issuedBy: string): Promise<vo
   if (log) void pushCommand(device, "UNLOCK", log.id).catch((e) => console.error("[webhooks/payme] push failed", e));
 }
 
+const isExpired = (tx: StoredGatewayTx) => Date.now() - new Date(tx.createTime).getTime() > TX_TIMEOUT_MS;
+
+/** Payme's 12 hours are over: cancels with reason 4 and refuses. */
+async function expire(tx: StoredGatewayTx): Promise<RpcError> {
+  await transitionGatewayTx(tx.id, 1, { state: -1, reason: 4, cancelTime: new Date().toISOString() });
+  return err(-31008, "timeout");
+}
+
 /** A transaction only exists for a store's endpoint when it is for one of that store's devices. */
 async function scopedTx(txId: string, scope: Scope): Promise<StoredGatewayTx | null> {
   const tx = await getGatewayTx(txId);
@@ -85,7 +106,8 @@ async function handle(method: string, params: RpcParams, scope: Scope): Promise<
     case "CreateTransaction": {
       const existing = await scopedTx(txId, scope);
       if (existing) {
-        if (existing.state !== 1) return err(-31008, "Tranzaksiyani bajarib bo'lmaydi");
+        if (existing.state !== 1) return err(-31008);
+        if (isExpired(existing)) return expire(existing);
         return { result: txView(existing) };
       }
       const device = await resolveAccount(params, scope);
@@ -97,6 +119,7 @@ async function handle(method: string, params: RpcParams, scope: Scope): Promise<
         amount: Number(params.amount) / 100,
         state: 1,
         reason: null,
+        paymeTime: new Date(Number(params.time) || Date.now()).toISOString(),
         createTime: new Date().toISOString(),
         performTime: null,
         cancelTime: null,
@@ -106,54 +129,56 @@ async function handle(method: string, params: RpcParams, scope: Scope): Promise<
 
     case "PerformTransaction": {
       const tx = await scopedTx(txId, scope);
-      if (!tx) return err(-31003, "Tranzaksiya topilmadi");
-      if (tx.state === 2) return { result: txView(tx) };
-      if (tx.state !== 1) return err(-31008, "Tranzaksiyani bajarib bo'lmaydi");
-      if (Date.now() - new Date(tx.createTime).getTime() > TX_TIMEOUT_MS) {
-        await transitionGatewayTx(tx.id, 1, { state: -1, reason: 4, cancelTime: new Date().toISOString() });
-        return err(-31008, "Tranzaksiya muddati o'tgan");
-      }
+      if (!tx) return err(-31003);
+      if (tx.state < 0) return err(-31008);
+      if (tx.state === 1 && isExpired(tx)) return expire(tx);
 
       // Claim 1 -> 2 first: a Cancel racing this call now fails instead of cancelling a credited payment.
-      const done = await transitionGatewayTx(tx.id, 1, { state: 2, performTime: new Date().toISOString() });
+      let done = tx.state === 2 ? tx : await transitionGatewayTx(tx.id, 1, { state: 2, performTime: new Date().toISOString() });
       if (!done) {
-        const now = await scopedTx(txId, scope);
-        return now?.state === 2 ? { result: txView(now) } : err(-31008, "Tranzaksiyani bajarib bo'lmaydi");
+        done = await scopedTx(txId, scope);
+        if (done?.state !== 2) return err(-31008);
       }
+      // A repeated Perform books again on purpose: it applies once per transaction, and it recovers a payment whose
+      // first Perform died between the claim and the booking.
       const reopen = () => transitionGatewayTx(tx.id, 2, { state: 1, performTime: null });
       const before = await findDeviceById(tx.deviceId);
       let payment: Awaited<ReturnType<typeof markPaymentPaid>>;
       try {
         payment = await markPaymentPaid({ transactionId: tx.id, deviceId: tx.deviceId, amount: tx.amount, provider: "PAYME" });
       } catch (e) {
-        await reopen(); // Payme retries Perform; the money was not booked
+        // Payme retries Perform; the money was not booked. A replay may already be booked, so it stays performed.
+        if (tx.state === 1) await reopen();
         throw e;
       }
-      if (payment.outcome === "DEVICE_NOT_FOUND") {
+      // Paid long ago and the phone was removed since: still performed.
+      if (payment.outcome === "DEVICE_NOT_FOUND" && tx.state === 2) return { result: txView(tx) };
+      if (payment.outcome === "DEVICE_NOT_FOUND" || payment.outcome === "EXCEEDS_DEBT") {
+        // Not booked (e.g. paid meanwhile through Click): open again, so Payme can cancel and give the money back.
         await reopen();
-        return err(-31050, "Qurilma topilmadi", "imei");
+        return payment.outcome === "EXCEEDS_DEBT" ? err(-31008) : err(-31050, "imei");
       }
-      if (before?.status === "LOCKED") await unlockAndPush(before, "payme-webhook");
+      if (payment.outcome === "APPLIED" && before?.status === "LOCKED") await unlockAndPush(before, "payme-webhook");
       return { result: txView(done) };
     }
 
     case "CancelTransaction": {
       const tx = await scopedTx(txId, scope);
-      if (!tx) return err(-31003, "Tranzaksiya topilmadi");
-      if (tx.state === 2) return err(-31007, "Bajarilgan to'lovni bekor qilib bo'lmaydi");
+      if (!tx) return err(-31003);
+      if (tx.state === 2) return err(-31007);
       if (tx.state < 0) return { result: txView(tx) };
       const cancelled = await transitionGatewayTx(tx.id, 1, {
         state: -1,
         reason: Number(params.reason) || null,
         cancelTime: new Date().toISOString(),
       });
-      if (!cancelled) return err(-31007, "Bajarilgan to'lovni bekor qilib bo'lmaydi"); // a Perform won the race
+      if (!cancelled) return err(-31007); // a Perform won the race
       return { result: txView(cancelled) };
     }
 
     case "CheckTransaction": {
       const tx = await scopedTx(txId, scope);
-      return tx ? { result: txView(tx) } : err(-31003, "Tranzaksiya topilmadi");
+      return tx ? { result: txView(tx) } : err(-31003);
     }
 
     case "GetStatement": {
@@ -165,7 +190,7 @@ async function handle(method: string, params: RpcParams, scope: Scope): Promise<
         result: {
           transactions: txs.map((t) => ({
             id: t.id.replace(/^PAYME:/, ""),
-            time: new Date(t.createTime).getTime(),
+            time: new Date(t.paymeTime ?? t.createTime).getTime(),
             amount: t.amount * 100,
             account: { imei: t.imei ?? "" },
             ...txView(t),
@@ -175,7 +200,7 @@ async function handle(method: string, params: RpcParams, scope: Scope): Promise<
     }
 
     default:
-      return err(-32601, "Metod topilmadi");
+      return err(-32601);
   }
 }
 
@@ -193,7 +218,7 @@ export async function handlePaymeWebhook(req: NextRequest, auth: { secret: strin
     const expected = secret ? `Basic ${Buffer.from(`Paycom:${secret}`).toString("base64")}` : null;
     const header = req.headers.get("authorization") ?? "";
     if (!demo && (!expected || !safeEqual(header, expected))) {
-      return NextResponse.json({ jsonrpc: "2.0", id, ...err(-32504, "Ruxsat yo'q") });
+      return NextResponse.json({ jsonrpc: "2.0", id, ...err(-32504) });
     }
 
     const method = typeof body.method === "string" ? body.method : "";
@@ -201,6 +226,6 @@ export async function handlePaymeWebhook(req: NextRequest, auth: { secret: strin
     return NextResponse.json({ jsonrpc: "2.0", id, ...out });
   } catch (e) {
     console.error("[webhooks/payme]", e);
-    return NextResponse.json({ jsonrpc: "2.0", id, ...err(-32400, "Server xatosi") });
+    return NextResponse.json({ jsonrpc: "2.0", id, ...err(-32400) });
   }
 }

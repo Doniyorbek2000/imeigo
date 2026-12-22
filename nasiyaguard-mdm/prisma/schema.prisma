@@ -139,6 +139,7 @@ model GatewayTransaction {
   amount      Int // UZS
   state       Int // 1 created, 2 performed, -1 cancelled, -2 cancelled after perform
   reason      Int?
+  paymeTime   DateTime? // Payme's own `time`, what GetStatement filters by
   createTime  DateTime  @default(now())
   performTime DateTime?
   cancelTime  DateTime?

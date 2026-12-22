@@ -121,17 +121,19 @@ export interface OwnerAccount {
   email: string | null;
   /** Only phone-owner accounts ("tel:…" login) get a second email login; stores and admins already log in by email. */
   isOwner: boolean;
+  /** Owners and stores can delete themselves in the app; an admin account cannot. */
+  canDelete: boolean;
 }
 
 export async function getOwnerAccount(userId: string): Promise<OwnerAccount | null> {
   const { data } = await withDb<OwnerAccount | null>(
     async () => {
-      const u = await prisma.user.findUnique({ where: { id: userId }, select: { email: true, phone: true, ownerEmail: true } });
-      return u ? { phone: u.phone, email: u.ownerEmail, isOwner: u.email.startsWith("tel:") } : null;
+      const u = await prisma.user.findUnique({ where: { id: userId }, select: { email: true, phone: true, ownerEmail: true, role: true } });
+      return u ? { phone: u.phone, email: u.ownerEmail, isOwner: u.email.startsWith("tel:"), canDelete: u.role !== "ADMIN" } : null;
     },
     (db) => {
       const u = db.users.find((x) => x.id === userId);
-      return { result: u ? { phone: u.phone, email: u.ownerEmail ?? null, isOwner: u.email.startsWith("tel:") } : null };
+      return { result: u ? { phone: u.phone, email: u.ownerEmail ?? null, isOwner: u.email.startsWith("tel:"), canDelete: u.role !== "ADMIN" } : null };
     }
   );
   return data;
@@ -229,15 +231,15 @@ export async function resetOwnerPassword(phone12: string, password: string) {
 }
 
 /**
- * Deletes a phone-owner account after re-checking its password (App Store / Play Store require in-app deletion).
- * Saved phones and SMS codes go with it; published theft reports stay public with the author unlinked
- * (ImeiRecord.submittedById is SET NULL), because buyers still rely on them.
+ * Deletes an owner or store account after re-checking its password (App Store / Play Store require in-app deletion).
+ * Saved phones, the store profile and SMS codes go with it; published records stay public with the author and store
+ * unlinked (SET NULL), because buyers still rely on them. An admin account is refused.
  */
-export async function deleteOwnerAccount(userId: string, password: string): Promise<"DELETED" | "WRONG_PASSWORD" | "NOT_OWNER"> {
-  const { data } = await withDb<"DELETED" | "WRONG_PASSWORD" | "NOT_OWNER">(
+export async function deleteOwnerAccount(userId: string, password: string): Promise<"DELETED" | "WRONG_PASSWORD" | "NOT_ALLOWED"> {
+  const { data } = await withDb<"DELETED" | "WRONG_PASSWORD" | "NOT_ALLOWED">(
     async () => {
       const user = await prisma.user.findUnique({ where: { id: userId } });
-      if (!user || !user.email.startsWith("tel:")) return "NOT_OWNER";
+      if (!user || user.role === "ADMIN") return "NOT_ALLOWED";
       if (!(await bcrypt.compare(password, user.passwordHash))) return "WRONG_PASSWORD";
       const phone12 = normalizeUzPhone(user.phone ?? "");
       await prisma.$transaction([
@@ -248,12 +250,18 @@ export async function deleteOwnerAccount(userId: string, password: string): Prom
     },
     (db) => {
       const user = db.users.find((u) => u.id === userId);
-      if (!user || !user.email.startsWith("tel:")) return { result: "NOT_OWNER" };
+      if (!user || user.role === "ADMIN") return { result: "NOT_ALLOWED" };
       if (!bcrypt.compareSync(password, user.passwordHash)) return { result: "WRONG_PASSWORD" };
       db.users = db.users.filter((u) => u.id !== userId);
       db.ownedPhones = (db.ownedPhones ?? []).filter((p) => p.userId !== userId);
       db.otps = (db.otps ?? []).filter((o) => o.phone !== normalizeUzPhone(user.phone ?? ""));
-      db.imeiRecords = db.imeiRecords.map((r) => (r.submittedById === userId ? { ...r, submittedById: null } : r));
+      const storeId = db.partnerStores.find((s) => s.userId === userId)?.id;
+      db.partnerStores = db.partnerStores.filter((s) => s.userId !== userId);
+      db.imeiRecords = db.imeiRecords.map((r) => ({
+        ...r,
+        submittedById: r.submittedById === userId ? null : r.submittedById,
+        partnerStoreId: storeId && r.partnerStoreId === storeId ? null : r.partnerStoreId,
+      }));
       return { result: "DELETED", dirty: true };
     }
   );

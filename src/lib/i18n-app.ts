@@ -97,6 +97,7 @@ export interface AppStrings {
     checking: string;
     received: string;
     notYet: string;
+    retry: string;
     history: string;
     empty: string;
     kinds: { TOPUP: string; CHARGE: string; REFUND: string; BONUS: string };
@@ -270,6 +271,7 @@ export const APP_STRINGS: Record<"uz" | "ru" | "en", AppStrings> = {
       adminNote: "Adminga yozing va hisobingizdagi telefon raqamini yuboring: to'lovdan so'ng admin hamyonni to'ldiradi.",
       checking: "To'lov tekshirilmoqda… Balans bir necha soniyada yangilanadi.",
       received: "To'lov qabul qilindi. Rahmat!",
+      retry: "Qayta urinish",
       notYet: "To'lov hali kelmadi. Pul yechilgan bo'lsa, bir necha daqiqadan so'ng sahifani yangilang yoki adminga yozing.",
       history: "Tarix",
       empty: "Hali amaliyot yo'q.",
@@ -461,6 +463,7 @@ export const APP_STRINGS: Record<"uz" | "ru" | "en", AppStrings> = {
       adminNote: "Напишите админу и отправьте номер телефона вашего аккаунта: после оплаты админ пополнит кошелёк.",
       checking: "Проверяем оплату… Баланс обновится через несколько секунд.",
       received: "Оплата получена. Спасибо!",
+      retry: "Повторить",
       notYet: "Оплата ещё не поступила. Если деньги списаны, обновите страницу через пару минут или напишите админу.",
       history: "История",
       empty: "Операций пока нет.",
@@ -652,6 +655,7 @@ export const APP_STRINGS: Record<"uz" | "ru" | "en", AppStrings> = {
       adminNote: "Write to the admin and send your account's phone number: after payment the admin tops up the wallet.",
       checking: "Checking the payment… The balance updates in a few seconds.",
       received: "Payment received. Thank you!",
+      retry: "Try again",
       notYet: "The payment has not arrived yet. If money was taken, refresh in a few minutes or write to the admin.",
       history: "History",
       empty: "No transactions yet.",

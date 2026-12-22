@@ -1110,7 +1110,7 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
       installTitle: "Ilovani telefonga o'rnating",
       installText: "Bosh ekrandan bir bosishda oching. Play Market kerak emas.",
       accDeleteTitle: "Akkauntni o'chirish",
-      accDeleteText: "Akkaunt, saqlangan telefonlar va kirish ma'lumotlari butunlay o'chiriladi. Buni ortga qaytarib bo'lmaydi. E'lon qilingan o'g'irlik xabarlari xaridorlarni ogohlantirish uchun muallifsiz saqlanib qoladi.",
+      accDeleteText: "Akkaunt, saqlangan telefonlar va kirish ma'lumotlari butunlay o'chiriladi. Buni ortga qaytarib bo'lmaydi. E'lon qilingan o'g'irlik xabarlari xaridorlarni ogohlantirish uchun muallifsiz saqlanib qoladi. Hisobdagi qoldiq mablag' ham o'chadi.",
       accDeleteStart: "Akkauntni o'chirish",
       accDeletePasswordLabel: "Tasdiqlash uchun parolingiz",
       accDeleteConfirm: "Butunlay o'chirish",
@@ -1820,7 +1820,7 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
       installTitle: "Установите приложение на телефон",
       installText: "Открывайте в одно касание с главного экрана. Play Market не нужен.",
       accDeleteTitle: "Удаление аккаунта",
-      accDeleteText: "Аккаунт, сохранённые телефоны и данные для входа будут удалены навсегда. Это нельзя отменить. Опубликованные сообщения о краже останутся без автора, чтобы предупреждать покупателей.",
+      accDeleteText: "Аккаунт, сохранённые телефоны и данные для входа будут удалены навсегда. Это нельзя отменить. Опубликованные сообщения о краже останутся без автора, чтобы предупреждать покупателей. Остаток на счёте тоже пропадёт.",
       accDeleteStart: "Удалить аккаунт",
       accDeletePasswordLabel: "Ваш пароль для подтверждения",
       accDeleteConfirm: "Удалить навсегда",
@@ -2530,7 +2530,7 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
       installTitle: "Install the app on your phone",
       installText: "Open it in one tap from your home screen. No Play Store needed.",
       accDeleteTitle: "Delete account",
-      accDeleteText: "Your account, saved phones and sign-in details are deleted for good. This cannot be undone. Published theft reports stay up without your name so buyers are still warned.",
+      accDeleteText: "Your account, saved phones and sign-in details are deleted for good. This cannot be undone. Published theft reports stay up without your name so buyers are still warned. Any money left on the account is lost too.",
       accDeleteStart: "Delete account",
       accDeletePasswordLabel: "Your password to confirm",
       accDeleteConfirm: "Delete for good",
@@ -2731,3 +2731,13 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
   ...BASE_DICTIONARIES,
   "uz-Cyrl": transliterateDeep(BASE_DICTIONARIES.uz),
 };
+
+/** The App Store build has no wallet (App Review 3.1.1), so "not enough money" must not send people to it. */
+export function withoutWalletPitch(t: Dictionary): Dictionary {
+  const firstSentence = (text: string) => `${text.split(". ")[0].replace(/\.$/, "")}.`;
+  return {
+    ...t,
+    partnerPage: { ...t.partnerPage, insufficientFunds: firstSentence(t.partnerPage.insufficientFunds) },
+    myPhones: { ...t.myPhones, errors: { ...t.myPhones.errors, INSUFFICIENT_FUNDS: firstSentence(t.myPhones.errors.INSUFFICIENT_FUNDS) } },
+  };
+}

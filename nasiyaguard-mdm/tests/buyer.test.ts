@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { NextRequest } from "next/server";
 import { normalizeImei } from "../src/lib/imei";
 import { buyerInstallments } from "../src/lib/buyer";
-import { enrollDevice, withDb, writeDemoDb } from "../src/lib/store";
+import { enrollDevice, findDeviceById, issueCommand, markPaymentPaid, transitionGatewayTx, withDb, writeDemoDb } from "../src/lib/store";
 import { setStoreGateway } from "../src/lib/store-gateway";
 import { POST as storePayme } from "../src/app/api/webhooks/payme/[storeId]/route";
 
@@ -76,4 +76,66 @@ test("a store's Payme endpoint takes its own key and only its own devices", asyn
   assert.equal((await check(own.imei, "wrong-key")).error.code, -32504, "another key is refused");
   assert.equal((await check(other.imei)).error.code, -31050, "another store's device is not payable here");
   assert.equal((await paymeCall("store-002", "store-key-001", "CheckPerformTransaction", { amount: 100, account: { imei: other.imei } })).error.code, -32504, "a store without keys refuses everything");
+});
+
+const gone = async () => {
+  throw new Error("tests expect the demo DB");
+};
+
+test("the debt paid meanwhile elsewhere: Payme is refused, stays cancellable and nothing is overpaid", async () => {
+  const key = "store-key-001";
+  await setStoreGateway("store-001", { paymeMerchantId: "b".repeat(24), paymeKey: key });
+  const device = await enrollWithPlan("store-001", "+998907770055");
+  const id = `over-${device.id}`;
+  await paymeCall("store-001", key, "CreateTransaction", { id, time: Date.now(), amount: 30_000_000, account: { imei: device.imei } });
+  await markPaymentPaid({ transactionId: `CLICK:${id}`, deviceId: device.id, amount: 300_000, provider: "CLICK" });
+
+  assert.equal((await paymeCall("store-001", key, "PerformTransaction", { id })).error.code, -31008);
+  assert.equal((await findDeviceById(device.id))?.paidAmount, 300_000);
+  assert.equal((await paymeCall("store-001", key, "CancelTransaction", { id, reason: 5 })).result.state, -1);
+});
+
+test("a Perform that died before booking is recovered by the next one, and unlocks once", async () => {
+  const key = "store-key-001";
+  const device = await enrollWithPlan("store-001", "+998907770066");
+  await issueCommand({ deviceId: device.id, command: "LOCK", issuedBy: "test" });
+  const id = `crash-${device.id}`;
+  await paymeCall("store-001", key, "CreateTransaction", { id, time: Date.now(), amount: 30_000_000, account: { imei: device.imei } });
+  await transitionGatewayTx(`PAYME:${id}`, 1, { state: 2, performTime: new Date().toISOString() });
+
+  for (let i = 0; i < 2; i++) assert.equal((await paymeCall("store-001", key, "PerformTransaction", { id })).result.state, 2);
+  assert.equal((await findDeviceById(device.id))?.paidAmount, 300_000);
+  const unlocks = await withDb(gone, (db) => db.commandLogs.filter((c) => c.deviceId === device.id && c.command === "UNLOCK").length);
+  assert.equal(unlocks, 1);
+});
+
+test("Create repeated after 12 hours cancels the transaction; the statement uses Payme's own time", async () => {
+  const key = "store-key-001";
+  const device = await enrollWithPlan("store-001", "+998907770077");
+  const id = `old-${device.id}`;
+  const time = Date.now() - 5 * 60_000;
+  const params = { id, time, amount: 30_000_000, account: { imei: device.imei } };
+  await paymeCall("store-001", key, "CreateTransaction", params);
+  const listed = (await paymeCall("store-001", key, "GetStatement", { from: time, to: time })).result.transactions;
+  assert.deepEqual(listed.map((t: { id: string; time: number }) => [t.id, t.time]), [[id, time]]);
+
+  await withDb(gone, (db) => {
+    db.gatewayTransactions = db.gatewayTransactions!.map((t) => (t.id === `PAYME:${id}` ? { ...t, createTime: new Date(Date.now() - 13 * 3_600_000).toISOString() } : t));
+    writeDemoDb(db);
+  });
+  assert.equal((await paymeCall("store-001", key, "CreateTransaction", params)).error.code, -31008);
+  const check = (await paymeCall("store-001", key, "CheckTransaction", { id })).result;
+  assert.deepEqual([check.state, check.reason], [-1, 4]);
+});
+
+test("a debt with no open entry still gets a link for all of it", async () => {
+  const phone = "+998907770088";
+  const device = await enrollDevice({ imei: randomImei(), serialNumber: "SN-NP", model: "No plan", platform: "ANDROID", customerName: "X", customerPhone: phone, totalDebt: 70_000, storeId: "store-001" });
+  assert.ok(device && device !== "NO_CREDITS");
+  await withDb(gone, (db) => {
+    db.paymentSchedules = db.paymentSchedules.filter((s) => s.deviceId !== device.id);
+    writeDemoDb(db);
+  });
+  const [mine] = await buyerInstallments(phone);
+  assert.match(Buffer.from(mine.pay.payme!.replace("https://checkout.paycom.uz/", ""), "base64").toString(), /;a=7000000;/);
 });

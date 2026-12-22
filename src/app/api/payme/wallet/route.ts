@@ -3,7 +3,7 @@ import { clientIp } from "@/lib/rate-limit";
 import { handlePaymeWallet, isPaymeAuthorized, isPaymeCallerAllowed, rpcError } from "@/lib/wallet-payme";
 
 /**
- * Payme Merchant API endpoint for wallet top-ups (set this URL in the IMEGO cashbox).
+ * Payme Merchant API endpoint for wallet top-ups (the shared cashbox reaches it through deploy/payme-switch).
  * Payme expects HTTP 200 with "result" or "error" for every call, errors included.
  */
 export async function POST(req: NextRequest) {
