@@ -2,7 +2,22 @@
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { ArrowDownLeft, ArrowUpRight, CheckCircle2, Clock, ExternalLink, Gift, Loader2, Lock, LogIn, Ticket, Wallet } from "lucide-react";
+import {
+  ArrowDownLeft,
+  ArrowUpRight,
+  CheckCircle2,
+  Clock,
+  CreditCard,
+  ExternalLink,
+  Gift,
+  History as HistoryIcon,
+  Loader2,
+  Lock,
+  LogIn,
+  Ticket,
+  Wallet,
+  type LucideIcon,
+} from "lucide-react";
 import { useApp } from "../AppProvider";
 import { ApplePayLogo, ClickLogo, PaymeLogo, TelegramMark } from "./PaymentLogos";
 import type { StoredWalletTxn, WalletView } from "@/lib/wallet";
@@ -18,6 +33,23 @@ const POLL_MS = 3_000;
 const POLL_TRIES = 10;
 // A provider credit this recent counts as the payment the user just came back from.
 const RECENT_MS = 30 * 60 * 1000;
+
+const CARD =
+  "rounded-[1.75rem] border border-white bg-white/90 p-4 shadow-[0_10px_30px_-12px_rgba(13,148,136,0.25)] dark:border-slate-800 dark:bg-slate-900/90";
+const HERO =
+  "relative overflow-hidden rounded-[1.75rem] bg-gradient-to-br from-teal-500 via-teal-700 to-teal-900 text-white shadow-[0_16px_36px_-14px_rgba(15,118,110,0.7)]";
+
+/** Card heading: coloured icon tile and title, as in the profile menu. */
+function SectionTitle({ icon: Icon, tone, children }: { icon: LucideIcon; tone: string; children: React.ReactNode }) {
+  return (
+    <h2 className="flex items-center gap-3 text-base font-bold text-slate-900 dark:text-white">
+      <span aria-hidden className={`flex h-10 w-10 items-center justify-center rounded-2xl text-white shadow-sm ${tone}`}>
+        <Icon className="h-5 w-5" />
+      </span>
+      {children}
+    </h2>
+  );
+}
 
 async function fetchWallet(): Promise<Data | null> {
   const res = await fetch("/api/wallet", { cache: "no-store" });
@@ -115,19 +147,24 @@ export function WalletScreen() {
   };
 
   return (
-    <div className="mx-auto max-w-md space-y-4 px-4 py-4 standalone:pt-[calc(env(safe-area-inset-top)+1rem)] sm:py-8">
-      <AppScreenHeader title={w.title} />
+    <div className="relative isolate mx-auto max-w-md space-y-4 px-4 pb-6 pt-4 standalone:pt-[calc(env(safe-area-inset-top)+1rem)] sm:py-8">
+      {/* Mint glow behind the heading, as on the other app screens. */}
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-x-0 -top-16 -z-10 h-80 bg-[radial-gradient(60%_55%_at_85%_10%,rgba(45,212,191,0.35),transparent_70%),radial-gradient(45%_40%_at_10%_30%,rgba(167,243,208,0.35),transparent_70%)] dark:opacity-40"
+      />
+      <AppScreenHeader title={w.title} backHref="/profile" />
 
       {data === undefined && (
-        <div role="status" aria-busy="true" className="flex h-40 items-center justify-center rounded-3xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
-          <Loader2 aria-hidden className="h-6 w-6 animate-spin text-blue-700" />
+        <div role="status" aria-busy="true" className={`flex h-40 items-center justify-center ${CARD}`}>
+          <Loader2 aria-hidden className="h-6 w-6 animate-spin text-teal-600" />
         </div>
       )}
 
       {data === null && (
-        <section className="rounded-3xl bg-gradient-to-br from-blue-700 to-blue-900 p-5 text-white">
-          <h2 className="text-lg font-bold">{t.app.profile.guestTitle}</h2>
-          <Link href="/login" className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-full bg-white px-5 text-sm font-bold text-blue-900 active:scale-95">
+        <section className={`${HERO} p-5`}>
+          <h2 className="relative text-lg font-bold">{t.app.profile.guestTitle}</h2>
+          <Link href="/login" className="relative mt-4 inline-flex min-h-11 items-center gap-2 rounded-full bg-white px-5 text-sm font-bold text-teal-900 active:scale-95">
             <LogIn aria-hidden className="h-4 w-4" />
             {t.app.profile.loginBtn}
           </Link>
@@ -138,26 +175,40 @@ export function WalletScreen() {
 
       {data && (
         <>
-          <section className="rounded-3xl bg-gradient-to-br from-blue-700 to-blue-900 p-5 text-white">
-            <p className="flex items-center gap-2 text-sm text-blue-100">
-              <Wallet aria-hidden className="h-4 w-4" /> {w.balance}
+          <section className={`${HERO} p-5`}>
+            <Wallet aria-hidden className="pointer-events-none absolute -bottom-6 -right-4 h-36 w-36 text-white/10" strokeWidth={1.4} />
+            <p className="relative flex items-center gap-2.5 text-sm font-medium text-teal-50">
+              <span aria-hidden className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/20">
+                <Wallet className="h-5 w-5" />
+              </span>
+              {w.balance}
             </p>
-            <p className="mt-1 text-3xl font-extrabold tabular-nums">{som(data.balance)} so'm</p>
-            <p className="mt-2 text-sm text-blue-100">{data.price > 0 ? w.priceLine.replace("{price}", som(data.price)) : w.freeLine}</p>
-            {data.price > 0 && <p className="mt-0.5 text-sm text-blue-100">{w.recordsLeft.replace("{n}", String(Math.floor(data.balance / data.price)))}</p>}
+            <p className="relative mt-3 font-display text-4xl font-black tabular-nums tracking-tight">
+              {som(data.balance)} <span className="text-2xl font-extrabold text-teal-100">so'm</span>
+            </p>
+            <div className="relative mt-4 flex flex-wrap gap-2 text-xs font-semibold">
+              <span className="rounded-full bg-white/15 px-3 py-1.5 text-white ring-1 ring-white/20">
+                {data.price > 0 ? w.priceLine.replace("{price}", som(data.price)) : w.freeLine}
+              </span>
+              {data.price > 0 && (
+                <span className="rounded-full bg-white/15 px-3 py-1.5 text-white ring-1 ring-white/20">
+                  {w.recordsLeft.replace("{n}", String(Math.floor(data.balance / data.price)))}
+                </span>
+              )}
+            </div>
             {!!data.promo?.percent && (
-              <p className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-amber-300 px-3 py-1 text-sm font-bold text-amber-950">
+              <p className="relative mt-3 inline-flex items-center gap-1.5 rounded-full bg-amber-300 px-3 py-1 text-sm font-bold text-amber-950">
                 <Gift aria-hidden className="h-4 w-4" />
                 {w.promo.banner.replace("{p}", String(data.promo.percent))}
               </p>
             )}
-            {!!data.promo?.codePercent && <p className="mt-2 text-sm font-semibold text-amber-200">{w.promo.codePending.replace("{p}", String(data.promo.codePercent))}</p>}
+            {!!data.promo?.codePercent && <p className="relative mt-2 text-sm font-semibold text-amber-200">{w.promo.codePending.replace("{p}", String(data.promo.codePercent))}</p>}
           </section>
 
           <PromoCodeForm labels={w.promo} onApplied={() => void load()} />
 
-            <section className="space-y-3 rounded-3xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
-              <h2 className="text-base font-bold text-slate-900 dark:text-white">{w.topupTitle}</h2>
+            <section className={`space-y-4 ${CARD}`}>
+              <SectionTitle icon={CreditCard} tone="bg-gradient-to-br from-teal-500 to-emerald-700">{w.topupTitle}</SectionTitle>
               {chosen ? (
                 <form onSubmit={pay} className="space-y-3">
                   <fieldset className="space-y-2">
@@ -185,19 +236,19 @@ export function WalletScreen() {
                     aria-describedby="wallet-limits"
                     value={amount ? som(amountNum) : ""}
                     onChange={(e) => setAmount(e.target.value.replace(/\D/g, "").slice(0, 8))}
-                    className="min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-base tabular-nums text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/30 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                    className="min-h-14 w-full rounded-2xl border-2 border-slate-100 bg-slate-50 px-4 font-display text-xl font-extrabold tabular-nums text-slate-900 focus:border-teal-400 focus:bg-white focus:outline-none focus:ring-4 focus:ring-teal-500/15 dark:border-slate-800 dark:bg-slate-950 dark:text-white"
                   />
                   <p id="wallet-limits" className="text-xs text-slate-600 dark:text-slate-400">
                     {w.limits}
                   </p>
-                  <div className="flex flex-wrap gap-2">
+                  <div className="grid grid-cols-4 gap-2">
                     {PRESETS.map((v) => (
                       <button
                         key={v}
                         type="button"
                         aria-pressed={amountNum === v}
                         onClick={() => setAmount(String(v))}
-                        className="min-h-9 rounded-full bg-slate-100 px-3 text-sm font-semibold text-slate-800 active:scale-95 aria-pressed:bg-blue-700 aria-pressed:text-white dark:bg-slate-800 dark:text-slate-100 dark:aria-pressed:bg-blue-600"
+                        className="min-h-11 rounded-xl border-2 border-slate-100 bg-slate-50 px-1 text-xs font-bold tabular-nums text-slate-800 transition-colors active:scale-95 aria-pressed:border-teal-400 aria-pressed:bg-teal-50 aria-pressed:text-teal-900 dark:border-slate-800 dark:bg-slate-800 dark:text-slate-100 dark:aria-pressed:border-teal-500/60 dark:aria-pressed:bg-teal-500/15 dark:aria-pressed:text-white"
                       >
                         {som(v)}
                       </button>
@@ -211,7 +262,7 @@ export function WalletScreen() {
                   <button
                     type="submit"
                     disabled={busy || amountNum < 1_000}
-                    className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-blue-700 text-sm font-bold text-white active:scale-[0.98] disabled:opacity-60"
+                    className="flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-teal-700 via-teal-600 to-emerald-500 text-base font-bold text-white shadow-[0_10px_24px_-12px_rgba(15,118,110,0.8)] transition-transform active:scale-[0.98] disabled:opacity-60"
                   >
                     {busy && <Loader2 aria-hidden className="h-4 w-4 animate-spin" />}
                     {w.payBtn.replace("{amount}", som(amountNum))}
@@ -251,9 +302,9 @@ function ProviderOption({
 }) {
   return (
     <label
-      className={`flex min-h-16 cursor-pointer items-center gap-3 rounded-2xl border px-3 py-2 transition-colors ${checked ? "border-blue-600 bg-blue-50 dark:border-blue-500 dark:bg-blue-500/10" : "border-slate-200 dark:border-slate-700"}`}
+      className={`flex min-h-16 cursor-pointer items-center gap-3 rounded-2xl border-2 px-3 py-2 transition-colors ${checked ? "border-teal-400 bg-gradient-to-br from-teal-50 to-emerald-50 dark:border-teal-500/60 dark:from-teal-500/15 dark:to-emerald-500/10" : "border-slate-100 bg-slate-50 dark:border-slate-800 dark:bg-slate-800/60"}`}
     >
-      <input type="radio" name="wallet-provider" value={provider} checked={checked} onChange={onSelect} className="h-4 w-4 shrink-0 accent-blue-700" />
+      <input type="radio" name="wallet-provider" value={provider} checked={checked} onChange={onSelect} className="h-4 w-4 shrink-0 accent-teal-600" />
       {provider === "payme" ? <PaymeLogo /> : <ClickLogo />}
       <span className="min-w-0 flex-1 text-xs text-slate-600 dark:text-slate-400">
         {hint}
@@ -296,9 +347,11 @@ function PromoCodeForm({ labels, onApplied }: { labels: PromoLabels; onApplied: 
   };
 
   return (
-    <form onSubmit={apply} className="space-y-2 rounded-3xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
-      <label htmlFor="promo-code" className="flex items-center gap-2 text-base font-bold text-slate-900 dark:text-white">
-        <Ticket aria-hidden className="h-4 w-4 text-amber-600" />
+    <form onSubmit={apply} className={`space-y-3 ${CARD}`}>
+      <label htmlFor="promo-code" className="flex items-center gap-3 text-base font-bold text-slate-900 dark:text-white">
+        <span aria-hidden className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-amber-400 to-orange-600 text-white shadow-sm">
+          <Ticket className="h-5 w-5" />
+        </span>
         {labels.codeTitle}
       </label>
       <div className="flex gap-2">
@@ -310,12 +363,12 @@ function PromoCodeForm({ labels, onApplied }: { labels: PromoLabels; onApplied: 
           autoComplete="off"
           autoCapitalize="characters"
           spellCheck={false}
-          className="min-h-11 min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-3 font-mono text-base uppercase text-slate-900 placeholder:font-sans placeholder:normal-case focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/30 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+          className="min-h-12 min-w-0 flex-1 rounded-2xl border-2 border-slate-100 bg-slate-50 px-3 font-mono text-base uppercase text-slate-900 placeholder:font-sans placeholder:normal-case focus:border-amber-400 focus:bg-white focus:outline-none focus:ring-4 focus:ring-amber-500/15 dark:border-slate-800 dark:bg-slate-950 dark:text-white"
         />
         <button
           type="submit"
           disabled={busy || code.length < 3}
-          className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl bg-amber-500 px-4 text-sm font-bold text-amber-950 active:scale-95 disabled:opacity-50"
+          className="flex min-h-12 shrink-0 items-center gap-1.5 rounded-2xl bg-gradient-to-br from-amber-400 to-orange-500 px-4 text-sm font-bold text-amber-950 shadow-sm transition-transform active:scale-95 disabled:opacity-50"
         >
           {busy && <Loader2 aria-hidden className="h-4 w-4 animate-spin" />}
           {labels.codeBtn}
@@ -338,7 +391,7 @@ function AdminTopup({ username, title, hint, note }: { username: string; title: 
         href={`https://t.me/${username}`}
         target="_blank"
         rel="noopener noreferrer"
-        className="flex min-h-16 items-center gap-3 rounded-2xl border border-slate-200 px-3 py-2 transition-colors hover:border-[#229ED9] active:scale-[0.99] dark:border-slate-700"
+        className="flex min-h-16 items-center gap-3 rounded-2xl border-2 border-slate-100 bg-slate-50 px-3 py-2 transition-colors hover:border-[#229ED9] active:scale-[0.99] dark:border-slate-800 dark:bg-slate-800/60"
       >
         <TelegramMark />
         <span className="min-w-0 flex-1">
@@ -372,8 +425,8 @@ function ReturnBanner({ state, text }: { state: Exclude<ReturnState, null>; text
 
 function History({ items, labels }: { items: StoredWalletTxn[]; labels: { history: string; empty: string; kinds: Record<StoredWalletTxn["kind"], string> } }) {
   return (
-    <section className="rounded-3xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
-      <h2 className="text-base font-bold text-slate-900 dark:text-white">{labels.history}</h2>
+    <section className={CARD}>
+      <SectionTitle icon={HistoryIcon} tone="bg-gradient-to-br from-sky-500 to-blue-600">{labels.history}</SectionTitle>
       {items.length === 0 ? (
         <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">{labels.empty}</p>
       ) : (
