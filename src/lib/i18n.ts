@@ -527,6 +527,7 @@ export interface Dictionary {
     /** The seller registers a phone to a customer by number and name; the customer's SMS code confirms it. */
     handover: {
       title: string;
+      steps: [string, string, string];
       text: string;
       imeiLabel: string;
       phoneLabel: string;
@@ -1186,6 +1187,7 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
       },
       handover: {
         title: "Xaridorga rasmiylashtirish",
+        steps: ["Ma'lumot", "SMS-kod", "Tayyor"],
         text: "Telefonni sotganda uni xaridor nomiga o'tkazing: IMEI, xaridorning raqami va ism-familiyasini kiriting. Xaridorga SMS-kod boradi, u kodni sizga aytadi. Telefon xaridorning IMEGO akkauntida ko'rinadi, sizda esa faqat yashirilgan ism va raqam qoladi.",
         imeiLabel: "Telefon IMEI raqami",
         phoneLabel: "Xaridorning telefon raqami",
@@ -1895,6 +1897,7 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
       },
       handover: {
         title: "Оформить на покупателя",
+        steps: ["Данные", "SMS-код", "Готово"],
         text: "При продаже переоформите телефон на покупателя: введите IMEI, номер и имя покупателя. Покупателю придёт SMS-код, он сообщит его вам. Телефон появится в его аккаунте IMEGO, а у вас останутся только скрытые имя и номер.",
         imeiLabel: "IMEI телефона",
         phoneLabel: "Номер покупателя",
@@ -2604,6 +2607,7 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
       },
       handover: {
         title: "Register to a buyer",
+        steps: ["Details", "SMS code", "Done"],
         text: "When you sell a phone, put it in the buyer's name: enter the IMEI and the buyer's number and full name. The buyer gets an SMS code and tells it to you. The phone shows in their IMEGO account; you keep only the masked name and number.",
         imeiLabel: "Phone IMEI",
         phoneLabel: "Buyer's phone number",
