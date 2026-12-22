@@ -11,7 +11,7 @@ export default function Home() {
   return (
     <main className="flex min-h-screen flex-col items-center justify-center px-4 py-12">
       <div className="w-full max-w-3xl space-y-8">
-        <div className="overflow-hidden rounded-3xl bg-navy p-8 text-white sm:p-10">
+        <div className="overflow-hidden rounded-[1.75rem] bg-gradient-to-br from-teal-500 via-teal-700 to-teal-900 p-8 text-white sm:p-10">
           <div className="mb-6 inline-flex items-center gap-3">
             <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-accent">
               <ShieldCheck aria-hidden className="h-7 w-7" />

@@ -29,7 +29,7 @@ export function TelegramLinkButton() {
         type="button"
         onClick={connect}
         disabled={isBusy}
-        className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-line bg-surface px-4 text-sm font-semibold text-ink transition-colors hover:bg-surface-2 disabled:opacity-60"
+        className="btn-secondary"
       >
         {isBusy ? <Loader2 aria-hidden className="h-4 w-4 animate-spin" /> : <Send aria-hidden className="h-4 w-4" />}
         Telegram bot

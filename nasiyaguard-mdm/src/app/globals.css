@@ -107,6 +107,8 @@
   --color-bad-ink: #690005;
   --color-neutral-soft: #ebefee;
   --color-neutral-ink: #262b2a;
+  /* Teal-kit card edge: white on the mint canvas, a line in dark. */
+  --color-card-edge: #ffffff;
 
   /* Kit radii: 12px controls (xl), 16px cards (2xl), 20px hero cards (3xl). */
   --radius-3xl: 1.25rem;
@@ -140,6 +142,7 @@
     --color-bad-ink: #ffb4ab;
     --color-neutral-soft: #262b2a;
     --color-neutral-ink: #bdc9c8;
+    --color-card-edge: #262b2a;
   }
 }
 
@@ -150,7 +153,12 @@
 
   body {
     min-height: 100vh;
-    background: var(--color-canvas);
+    /* Mint glow at the top of every screen, same as the main IMEGO app. */
+    background:
+      radial-gradient(60% 420px at 85% 0%, rgb(45 212 191 / 0.22), transparent 70%),
+      radial-gradient(45% 360px at 10% 8%, rgb(167 243 208 / 0.28), transparent 70%),
+      var(--color-canvas);
+    background-repeat: no-repeat;
     color: var(--color-ink);
     -webkit-font-smoothing: antialiased;
   }
@@ -167,7 +175,7 @@
   }
 
   ::selection {
-    background: rgb(36 107 253 / 0.25);
+    background: rgb(13 148 136 / 0.25);
   }
 
   input,
@@ -202,9 +210,9 @@
     gap: 0.375rem;
     min-height: 2.75rem;
     padding: 0.5rem 1rem;
-    border-radius: 0.75rem;
+    border-radius: 1rem;
     font-size: 0.875rem;
-    font-weight: 600;
+    font-weight: 700;
     line-height: 1.125rem;
     letter-spacing: 0.01em;
     cursor: pointer;
@@ -220,21 +228,22 @@
     cursor: wait;
   }
 
+  /* Teal-kit CTA: teal to emerald gradient with a soft teal shadow. */
   .btn-primary {
-    background: var(--color-accent);
+    background: linear-gradient(to right, #0f766e, #0d9488, #10b981);
     color: #fff;
+    box-shadow: 0 10px 24px -12px rgb(15 118 110 / 0.8);
   }
   .btn-primary:hover {
-    background: var(--color-accent-hover);
+    filter: brightness(1.06);
   }
 
   .btn-secondary {
-    background: var(--color-surface);
-    color: var(--color-ink);
-    border: 1px solid var(--color-line-strong);
+    background: var(--color-accent-soft);
+    color: var(--color-accent-ink);
   }
   .btn-secondary:hover {
-    background: var(--color-surface-2);
+    background: color-mix(in srgb, var(--color-accent-soft), var(--color-accent) 12%);
   }
 
   .btn-ghost {
@@ -288,17 +297,18 @@
 
   .card {
     background: var(--color-surface);
-    border: 1px solid var(--color-line);
-    border-radius: 1rem;
+    border: 1px solid var(--color-card-edge);
+    border-radius: 1.75rem;
     padding: 1.5rem;
+    box-shadow: 0 10px 30px -12px rgb(13 148 136 / 0.25);
   }
 
   .input-field {
     width: 100%;
     min-height: 2.75rem;
     padding: 0.625rem 0.875rem;
-    border: 1px solid var(--color-line-strong);
-    border-radius: 0.75rem;
+    border: 1px solid var(--color-line);
+    border-radius: 1rem;
     background: var(--color-surface);
     color: var(--color-ink);
     font-size: 0.875rem;
@@ -311,7 +321,7 @@
   .input-field:focus {
     outline: none;
     border-color: var(--color-accent);
-    box-shadow: 0 0 0 3px rgb(36 107 253 / 0.25);
+    box-shadow: 0 0 0 4px rgb(13 148 136 / 0.15);
   }
 
   .badge-active,

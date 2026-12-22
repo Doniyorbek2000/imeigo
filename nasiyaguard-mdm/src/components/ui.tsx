@@ -70,9 +70,9 @@ export function Modal({ title, icon: Icon, onClose, children, size = "max-w-lg" 
         className={`card w-full ${size} max-h-[90vh] space-y-5 overflow-y-auto rounded-3xl shadow-2xl`}
       >
         <div className="flex items-center justify-between gap-3">
-          <h2 id={titleId} className="flex items-center gap-3 text-lg font-bold text-ink">
+          <h2 id={titleId} className="flex items-center gap-3 font-display text-lg font-extrabold text-ink">
             {Icon && (
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent-ink">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-teal-500 to-emerald-700 text-white shadow-sm">
                 <Icon aria-hidden className="h-5 w-5" />
               </span>
             )}
@@ -88,22 +88,22 @@ export function Modal({ title, icon: Icon, onClose, children, size = "max-w-lg" 
   );
 }
 
-/** Brand mark from the kit sidebar: blue tile with the shield, product name, small caption. */
+/** Brand mark from the kit sidebar: frosted tile with the shield, product name, small caption. */
 export function BrandMark({ caption }: { caption: string }) {
   return (
     <div className="flex min-w-0 items-center gap-3">
-      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-accent text-white">
+      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-white/15 text-white ring-1 ring-white/25">
         <ShieldCheck aria-hidden className="h-5 w-5" />
       </span>
       <span className="min-w-0">
-        <span className="block truncate font-display text-lg font-semibold leading-6 text-white">NasiyaGuard MDM</span>
+        <span className="block truncate font-display text-base font-extrabold leading-6 text-white">NasiyaGuard MDM</span>
         <span className="block truncate text-xs text-white/80">{caption}</span>
       </span>
     </div>
   );
 }
 
-/** Compact navy top bar; the panels show it below lg, where the sidebar is hidden. */
+/** Compact teal top bar; the panels show it below lg, where the sidebar is hidden. */
 export function AppHeader({ subtitle, email, onLogout, className = "" }: {
   subtitle: string;
   email: string;
@@ -111,7 +111,7 @@ export function AppHeader({ subtitle, email, onLogout, className = "" }: {
   className?: string;
 }) {
   return (
-    <header className={`flex flex-wrap items-center justify-between gap-x-6 gap-y-2 bg-navy px-4 py-3 text-white sm:px-6 ${className}`}>
+    <header className={`flex flex-wrap items-center justify-between gap-x-6 gap-y-2 rounded-b-[1.75rem] bg-gradient-to-br from-teal-500 via-teal-700 to-teal-900 px-4 pb-4 pt-[calc(env(safe-area-inset-top)+0.75rem)] text-white shadow-[0_10px_30px_-12px_rgba(13,148,136,0.45)] sm:px-6 ${className}`}>
       <BrandMark caption={subtitle} />
       <div className="flex min-w-0 items-center gap-2">
         <span className="hidden truncate text-sm text-white/80 sm:inline">{email}</span>
@@ -224,10 +224,10 @@ export function AuthCardFrame({ icon: Icon, title, subtitle, children, size = "m
     <div className="flex min-h-screen items-center justify-center px-4 py-10">
       <div className={`card w-full ${size} space-y-6 rounded-3xl p-6 shadow-xl sm:p-8`}>
         <div className="text-center">
-          <span className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-accent text-white">
+          <span className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-teal-500 to-emerald-700 text-white shadow-[0_10px_24px_-12px_rgba(15,118,110,0.8)]">
             <Icon aria-hidden className="h-6 w-6" />
           </span>
-          <h1 className="text-2xl font-bold tracking-tight text-ink">{title}</h1>
+          <h1 className="font-display text-2xl font-extrabold tracking-tight text-ink">{title}</h1>
           <p className="mt-1 text-sm text-muted">{subtitle}</p>
         </div>
         {children}
