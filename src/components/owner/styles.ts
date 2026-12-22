@@ -11,6 +11,7 @@ export const TONE = {
   amber: "bg-gradient-to-br from-amber-400 to-orange-600",
   rose: "bg-gradient-to-br from-rose-500 to-red-700",
   slate: "bg-gradient-to-br from-slate-400 to-slate-600",
+  indigo: "bg-gradient-to-br from-indigo-500 to-slate-700",
 };
 
 /** Main call to action: the teal gradient used across the app. */

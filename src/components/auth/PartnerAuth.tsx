@@ -17,6 +17,7 @@ import {
 import { useApp } from "@/components/AppProvider";
 import { ownerRequest, type OwnerErrorKey } from "@/components/owner/api";
 import { AuthError, AuthField, PasswordField, SubmitButton, authErrorMessage } from "./AuthFields";
+import { ScreenGlow } from "@/components/app/ScreenGlow";
 
 type Mode = "login" | "register";
 type Props = { onAuthenticated: () => Promise<void> };
@@ -117,16 +118,17 @@ export function PartnerAuth({ onAuthenticated }: Props) {
   const isLogin = mode === "login";
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-10 lg:py-14 standalone:p-0">
-      {/* Kit screen 34: flat white sheet with hairline border; edge-to-edge in the app shell. */}
-      <div className="grid overflow-hidden rounded-3xl border border-slate-200 bg-white lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] dark:border-slate-800 dark:bg-slate-900 standalone:rounded-none standalone:border-0">
+    <div className="relative isolate mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-10 lg:py-14 standalone:pt-[calc(env(safe-area-inset-top)+1rem)]">
+      <ScreenGlow />
+      {/* Teal-kit sheet: brand panel in the hero gradient, the form on a white card. */}
+      <div className="grid overflow-hidden rounded-[1.75rem] border border-white bg-white/90 shadow-[0_10px_30px_-12px_rgba(13,148,136,0.25)] lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] dark:border-slate-800 dark:bg-slate-900/90">
         <BrandPanel title={a.panelTitle} text={a.panelText} benefits={a.benefits} mdmHint={p.mdmHint} />
 
         <div className="relative p-4 sm:p-8 lg:p-10">
           <Tabs mode={mode} onChange={switchMode} loginLabel={p.loginTab} registerLabel={p.registerTab} />
 
           <div key={mode} id={`auth-panel-${mode}`} role="tabpanel" aria-labelledby={`auth-tab-${mode}`} className="animate-fade-up">
-            <h1 className="mt-6 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl dark:text-white">
+            <h1 className="mt-6 font-display text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl dark:text-white">
               {isLogin ? a.loginTitle : a.registerTitle}
             </h1>
             <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
@@ -205,7 +207,7 @@ export function PartnerAuth({ onAuthenticated }: Props) {
                   </div>
                   {awaitingCode && (
                     <>
-                      <p role="status" className="flex gap-2 rounded-xl bg-blue-50 px-4 py-3 text-sm leading-5 text-blue-900 dark:bg-blue-500/10 dark:text-blue-100">
+                      <p role="status" className="flex gap-2 rounded-2xl bg-blue-50 px-4 py-3 text-sm leading-5 text-blue-900 dark:bg-blue-500/10 dark:text-blue-100">
                         <MessageSquare aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-blue-600 dark:text-blue-400" />
                         {m.codeSent.replace("{phone}", codeSentTo ?? "")}
                       </p>
@@ -235,7 +237,7 @@ export function PartnerAuth({ onAuthenticated }: Props) {
                   )}
                 </fieldset>
 
-                <p className="flex gap-2 rounded-xl border border-dashed border-blue-300 bg-blue-50 p-4 text-xs leading-relaxed text-blue-900 dark:border-blue-500/40 dark:bg-blue-500/10 dark:text-blue-200">
+                <p className="flex gap-2 rounded-2xl border border-teal-200 bg-gradient-to-br from-teal-50 to-emerald-50/60 p-4 text-xs leading-relaxed text-teal-950 dark:border-teal-500/30 dark:from-teal-500/10 dark:to-emerald-500/5 dark:text-teal-100">
                   <ShieldCheck aria-hidden className="mt-0.5 h-4 w-4 shrink-0" />
                   {a.reviewNote}
                 </p>
@@ -268,10 +270,10 @@ function Tabs({ mode, onChange, loginLabel, registerLabel }: TabsProps) {
     document.getElementById(`auth-tab-${next}`)?.focus();
   };
   return (
-    <div role="tablist" aria-orientation="horizontal" onKeyDown={onKey} className="relative grid grid-cols-2 rounded-xl bg-slate-100 p-1 dark:bg-slate-950">
+    <div role="tablist" aria-orientation="horizontal" onKeyDown={onKey} className="relative grid grid-cols-2 rounded-2xl bg-slate-100 p-1 dark:bg-slate-950">
       <span
         aria-hidden
-        className={`absolute inset-y-1 left-1 w-[calc(50%-0.25rem)] rounded-lg border border-slate-200 bg-white transition-transform duration-200 ease-out dark:border-slate-700 dark:bg-slate-800 ${
+        className={`absolute inset-y-1 left-1 w-[calc(50%-0.25rem)] rounded-[0.9rem] bg-white shadow-sm transition-transform duration-200 ease-out dark:border-slate-700 dark:bg-slate-800 ${
           mode === "register" ? "translate-x-full" : "translate-x-0"
         }`}
       />
@@ -285,8 +287,8 @@ function Tabs({ mode, onChange, loginLabel, registerLabel }: TabsProps) {
           aria-controls={`auth-panel-${id}`}
           tabIndex={mode === id ? 0 : -1}
           onClick={() => onChange(id)}
-          className={`relative z-10 min-h-11 rounded-lg text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-blue-600 ${
-            mode === id ? "text-blue-700 dark:text-white" : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200"
+          className={`relative z-10 min-h-11 rounded-[0.9rem] text-sm font-bold transition-colors focus-visible:outline-2 focus-visible:outline-teal-600 ${
+            mode === id ? "text-teal-800 dark:text-white" : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200"
           }`}
         >
           {label}
@@ -300,7 +302,7 @@ function SwitchLine({ text, action, onClick }: { text: string; action: string; o
   return (
     <p className="text-center text-sm text-slate-600 dark:text-slate-400">
       {text}{" "}
-      <button type="button" onClick={onClick} className="inline-flex min-h-11 items-center font-bold text-blue-700 underline-offset-4 hover:underline dark:text-blue-400">
+      <button type="button" onClick={onClick} className="inline-flex min-h-11 items-center font-bold text-teal-700 underline-offset-4 hover:underline dark:text-teal-300">
         {action}
       </button>
     </p>
@@ -309,25 +311,26 @@ function SwitchLine({ text, action, onClick }: { text: string; action: string; o
 
 type BrandProps = { title: string; text: string; benefits: string[]; mdmHint: string };
 
-/** Left (top on mobile) panel: the "why", on the kit's deep-navy retailer surface. */
+/** Left (top on mobile) panel: the "why", on the app's teal hero gradient. */
 function BrandPanel({ title, text, benefits, mdmHint }: BrandProps) {
   return (
-    <aside className="bg-slate-950 p-4 text-white sm:p-8 lg:p-10 dark:border-b dark:border-slate-800 lg:dark:border-r lg:dark:border-b-0">
+    <aside className="relative overflow-hidden bg-gradient-to-br from-teal-500 via-teal-700 to-teal-900 p-4 text-white sm:p-8 lg:p-10">
+      <div aria-hidden className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-white/10" />
       <div className="flex items-center gap-3 lg:block">
-        <div aria-hidden className="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-blue-600 lg:h-16 lg:w-16 lg:rounded-2xl">
+        <div aria-hidden className="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white/15 ring-1 ring-white/25 lg:h-16 lg:w-16">
           <Store className="h-6 w-6 lg:h-8 lg:w-8" />
-          <ShieldCheck className="absolute -bottom-1.5 -right-1.5 h-6 w-6 rounded-full bg-emerald-600 p-1 text-white ring-2 ring-slate-950 lg:h-7 lg:w-7" />
+          <ShieldCheck className="absolute -bottom-1.5 -right-1.5 h-6 w-6 rounded-full bg-emerald-600 p-1 text-white ring-2 ring-teal-700 lg:h-7 lg:w-7" />
         </div>
         <div className="lg:mt-8">
-          <h2 className="text-base font-semibold leading-snug sm:text-xl lg:text-3xl lg:font-bold">{title}</h2>
-          <p className="mt-2 hidden text-sm leading-relaxed text-slate-300 sm:block lg:text-base">{text}</p>
+          <h2 className="font-display text-base font-extrabold leading-snug sm:text-xl lg:text-3xl">{title}</h2>
+          <p className="mt-2 hidden text-sm leading-relaxed text-teal-50/90 sm:block lg:text-base">{text}</p>
         </div>
       </div>
 
       <ul className="mt-8 hidden space-y-3 lg:block">
         {benefits.map((b, i) => (
-          <li key={b} className="flex animate-fade-up items-start gap-3 text-sm text-slate-200" style={{ animationDelay: `${150 + i * 90}ms` }}>
-            <BadgeCheck aria-hidden className="mt-0.5 h-5 w-5 shrink-0 text-emerald-400" />
+          <li key={b} className="flex animate-fade-up items-start gap-3 text-sm text-teal-50" style={{ animationDelay: `${150 + i * 90}ms` }}>
+            <BadgeCheck aria-hidden className="mt-0.5 h-5 w-5 shrink-0 text-emerald-200" />
             {b}
           </li>
         ))}
@@ -336,7 +339,7 @@ function BrandPanel({ title, text, benefits, mdmHint }: BrandProps) {
       {/* MDM is a separate Next app mounted at /mdm, so a plain anchor (not next/link). */}
       <a
         href="/mdm/dashboard"
-        className="mt-4 inline-flex min-h-11 items-center gap-1.5 rounded-full bg-white/10 px-4 text-xs font-semibold text-white transition-colors duration-150 hover:bg-white/20 focus-visible:outline-white sm:text-sm lg:mt-8"
+        className="relative mt-4 inline-flex min-h-11 items-center gap-1.5 rounded-full bg-white/15 px-4 text-xs font-semibold text-white ring-1 ring-white/25 transition-colors duration-150 hover:bg-white/25 focus-visible:outline-white sm:text-sm lg:mt-8"
       >
         {mdmHint}
         <ArrowRight aria-hidden className="h-4 w-4" />

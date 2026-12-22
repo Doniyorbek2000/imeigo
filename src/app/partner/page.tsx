@@ -20,6 +20,8 @@ import {
   ArrowRight,
   Wallet,
   ShieldAlert,
+  ChevronRight,
+  ListChecks,
 } from "lucide-react";
 import Link from "next/link";
 import { useApp } from "@/components/AppProvider";
@@ -29,6 +31,9 @@ import { AuthField } from "@/components/auth/AuthFields";
 import { StatusBadge } from "@/components/StatusBadge";
 import { BarcodeScanButton } from "@/components/BarcodeScanButton";
 import { HandoverPanel } from "@/components/owner/HandoverPanel";
+import { CARD as SURFACE, CTA, TILE, TONE } from "@/components/owner/styles";
+import { ScreenGlow } from "@/components/app/ScreenGlow";
+import { ShieldBadge } from "@/components/app/ShieldBadge";
 import { validateImeiLuhn } from "@/lib/luhn";
 import type { SeedImeiStatus } from "@/lib/seed-data";
 import type { StoreAlert } from "@/lib/partner-alerts";
@@ -64,14 +69,14 @@ type Notice = { tone: "ok" | "error"; text: string };
 const ADDABLE_STATUSES: SeedImeiStatus[] = ["INSTALLMENT", "CLEAN", "STOLEN"];
 
 const CONTROL =
-  "w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-900 outline-none transition " +
-  "hover:border-slate-400 focus:border-blue-500 focus:ring-4 focus:ring-blue-500/15 dark:border-slate-700 dark:bg-slate-950 " +
-  "dark:text-white dark:hover:border-slate-600 dark:focus:border-blue-400";
+  "w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 outline-none transition " +
+  "hover:border-slate-300 focus:border-teal-500 focus:ring-4 focus:ring-teal-500/15 dark:border-slate-700 dark:bg-slate-950 " +
+  "dark:text-white dark:hover:border-slate-600 dark:focus:border-teal-400";
 
-// Kit card: white surface, hairline border, 16px radius.
-const CARD = "rounded-2xl border border-slate-200 bg-white p-4 sm:p-6 dark:border-slate-800 dark:bg-slate-900";
-const ICON_TILE = "flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600 dark:bg-blue-500/15 dark:text-blue-400";
-const SECTION_TITLE = "flex items-center gap-2.5 text-base font-semibold text-slate-900 dark:text-white";
+// Teal-kit surface (same as the profile and my-phones cards) with room inside.
+const CARD = `${SURFACE} p-4 sm:p-6`;
+const ICON_TILE = `${TILE} h-10 w-10`;
+const SECTION_TITLE = "flex items-center gap-3 font-display text-base font-extrabold text-slate-900 dark:text-white";
 
 export default function PartnerDashboardPage() {
   const { t } = useApp();
@@ -252,13 +257,13 @@ export default function PartnerDashboardPage() {
   if (loading) {
     return (
       <div role="status" aria-busy="true" aria-label={p.title} className="mx-auto max-w-6xl animate-pulse space-y-4 px-4 py-8 standalone:py-4 sm:space-y-6 sm:px-6">
-        <div className="h-20 rounded-3xl bg-slate-200 dark:bg-slate-800" />
+        <div className="h-28 rounded-[1.75rem] bg-slate-200 dark:bg-slate-800" />
         <div className="grid grid-cols-2 gap-2 sm:gap-4 md:grid-cols-4">
           {[0, 1, 2, 3].map((i) => (
-            <div key={i} className="h-24 rounded-2xl bg-slate-200 dark:bg-slate-800" />
+            <div key={i} className="h-24 rounded-[1.5rem] bg-slate-200 dark:bg-slate-800" />
           ))}
         </div>
-        <div className="h-64 rounded-2xl bg-slate-200 dark:bg-slate-800" />
+        <div className="h-64 rounded-[1.75rem] bg-slate-200 dark:bg-slate-800" />
       </div>
     );
   }
@@ -270,34 +275,36 @@ export default function PartnerDashboardPage() {
   const activeCount = records.filter((r) => r.status === "INSTALLMENT").length;
   const paidOffCount = records.filter((r) => r.status === "PAID_OFF").length;
   const stats = [
-    { label: p.statsTotal, value: records.length, tone: "text-blue-600 dark:text-blue-400", icon: Smartphone },
-    { label: p.statsActive, value: activeCount, tone: "text-amber-700 dark:text-amber-400", icon: Clock },
-    { label: p.statsPaidOff, value: paidOffCount, tone: "text-emerald-700 dark:text-emerald-400", icon: CheckCircle2 },
-    { label: p.statsChecks, value: totalChecks, tone: "text-blue-600 dark:text-blue-400", icon: Eye },
+    { label: p.statsTotal, value: records.length, tone: "bg-teal-100 text-teal-700 dark:bg-teal-500/20 dark:text-teal-300", icon: Smartphone },
+    { label: p.statsActive, value: activeCount, tone: "bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300", icon: Clock },
+    { label: p.statsPaidOff, value: paidOffCount, tone: "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300", icon: CheckCircle2 },
+    { label: p.statsChecks, value: totalChecks, tone: "bg-sky-100 text-sky-700 dark:bg-sky-500/20 dark:text-sky-300", icon: Eye },
   ];
   const StoreStateIcon = store.verified ? BadgeCheck : Clock;
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-8 standalone:pt-0 standalone:pb-6 sm:px-6">
-      {/* Retailer header: deep-navy bar (kit screen 9); full-bleed in the app shell. */}
-      <header className="flex flex-wrap items-center justify-between gap-3 rounded-3xl bg-slate-950 px-4 py-5 text-white sm:px-6 dark:border dark:border-slate-800 dark:bg-slate-900 standalone:-mx-4 standalone:rounded-none standalone:sm:-mx-6 standalone:dark:border-x-0 standalone:dark:border-t-0">
-        <div className="flex min-w-0 items-center gap-3">
-          <span aria-hidden className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-blue-600 text-white">
-            <Store className="h-5 w-5" />
+    <div className="relative isolate mx-auto max-w-6xl px-4 py-8 standalone:pt-[calc(env(safe-area-inset-top)+1rem)] standalone:pb-6 sm:px-6">
+      <ScreenGlow />
+      {/* Retailer header: the app's teal hero band, with the store's name and state. */}
+      <header className="relative flex flex-wrap items-center justify-between gap-3 overflow-hidden rounded-[1.75rem] bg-gradient-to-br from-teal-500 via-teal-700 to-teal-900 px-4 py-5 text-white shadow-[0_18px_40px_-18px_rgba(15,118,110,0.7)] sm:px-6 sm:py-6">
+        <div aria-hidden className="pointer-events-none absolute -right-12 -top-16 h-48 w-48 rounded-full bg-white/10" />
+        <ShieldBadge className="pointer-events-none absolute -bottom-6 right-40 hidden h-28 w-28 opacity-30 md:block" />
+        <div className="relative flex min-w-0 items-center gap-3">
+          <span aria-hidden className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white/15 text-white ring-1 ring-white/25">
+            <Store className="h-6 w-6" />
           </span>
           <div className="min-w-0">
             <div className="flex items-center gap-1.5">
-              <h1 className="truncate text-base font-semibold sm:text-xl">{store.storeName}</h1>
+              <h1 className="truncate font-display text-lg font-extrabold sm:text-2xl">{store.storeName}</h1>
               <StoreStateIcon
                 aria-hidden
-                className={`h-4 w-4 shrink-0 sm:h-5 sm:w-5 ${store.verified ? "text-emerald-400" : "text-amber-300"}`}
+                className={`h-4 w-4 shrink-0 sm:h-5 sm:w-5 ${store.verified ? "text-emerald-300" : "text-amber-300"}`}
               />
             </div>
-            <p className="mt-0.5 text-xs text-slate-300">
-              <span className={`font-semibold ${store.verified ? "text-emerald-300" : "text-amber-200"}`}>
+            <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-teal-50/90">
+              <span className={`rounded-full px-2 py-0.5 font-semibold ring-1 ${store.verified ? "bg-emerald-400/20 text-emerald-100 ring-emerald-300/40" : "bg-amber-400/20 text-amber-100 ring-amber-300/40"}`}>
                 {store.verified ? p.verifiedBadge : p.pendingBadge}
               </span>
-              {" · "}
               {[store.city, store.phone, store.address].filter(Boolean).join(" · ")}
             </p>
           </div>
@@ -306,7 +313,7 @@ export default function PartnerDashboardPage() {
         <button
           type="button"
           onClick={handleLogout}
-          className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-white/10 px-4 text-xs font-semibold text-white transition-colors hover:bg-white/20 focus-visible:outline-white"
+          className="relative inline-flex min-h-11 items-center gap-1.5 rounded-full bg-white/15 px-4 text-xs font-semibold text-white ring-1 ring-white/25 transition-colors hover:bg-white/25 focus-visible:outline-white"
         >
           <LogOut aria-hidden className="h-4 w-4" />
           {p.logoutBtn}
@@ -316,15 +323,14 @@ export default function PartnerDashboardPage() {
       {/* KPI tiles */}
       <dl className="mt-4 grid grid-cols-2 gap-2 sm:mt-6 sm:gap-4 md:grid-cols-4">
         {stats.map(({ label, value, tone, icon: Icon }) => (
-          <div
-            key={label}
-            className="flex flex-col gap-1 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900"
-          >
-            <dt className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-400">
-              <Icon aria-hidden className={`h-4 w-4 shrink-0 ${tone}`} />
-              {label}
-            </dt>
-            <dd className="font-display text-xl font-bold tabular-nums text-slate-900 sm:text-2xl dark:text-white">{value}</dd>
+          <div key={label} className={`flex items-center gap-3 p-3 sm:p-4 ${SURFACE}`}>
+            <span aria-hidden className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full sm:h-11 sm:w-11 ${tone}`}>
+              <Icon className="h-5 w-5" />
+            </span>
+            <div className="flex min-w-0 flex-col-reverse">
+              <dt className="text-xs leading-tight text-slate-600 dark:text-slate-400">{label}</dt>
+              <dd className="font-display text-xl font-extrabold leading-tight tabular-nums text-slate-900 sm:text-2xl dark:text-white">{value}</dd>
+            </div>
           </div>
         ))}
       </dl>
@@ -332,20 +338,20 @@ export default function PartnerDashboardPage() {
       {/* One store account: installment sales (NasiyaGuard MDM, a separate app under /mdm) open from here without a second login. */}
       <section
         aria-labelledby="mdm-card-title"
-        className="mt-4 flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 sm:mt-6 sm:flex-row sm:items-center sm:justify-between sm:p-5 dark:border-slate-800 dark:bg-slate-900"
+        className={`mt-4 flex flex-col gap-3 p-4 sm:mt-6 sm:flex-row sm:items-center sm:justify-between sm:p-5 ${SURFACE}`}
       >
         <div className="flex items-start gap-3">
-          <span aria-hidden className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300">
+          <span aria-hidden className={`${TILE} ${TONE.indigo}`}>
             <LockKeyhole className="h-5 w-5" />
           </span>
           <div>
-            <h2 id="mdm-card-title" className="text-base font-semibold text-slate-900 dark:text-white">{p.mdmCardTitle}</h2>
+            <h2 id="mdm-card-title" className="font-display text-base font-extrabold text-slate-900 dark:text-white">{p.mdmCardTitle}</h2>
             <p className="mt-0.5 text-sm leading-relaxed text-slate-600 dark:text-slate-400">{p.mdmCardText}</p>
           </div>
         </div>
         <a
           href="/api/auth/mdm-sso"
-          className="inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-blue-700"
+          className={`inline-flex min-h-12 shrink-0 items-center justify-center gap-1.5 rounded-2xl px-5 text-sm font-bold transition-transform active:scale-[0.98] ${CTA}`}
         >
           {p.mdmCardBtn}
           <ArrowRight aria-hidden className="h-4 w-4" />
@@ -355,20 +361,20 @@ export default function PartnerDashboardPage() {
       {/* Used phones the store bought from people: owned and passed on with the same transfer flow as owners (/my-phones). */}
       <section
         aria-labelledby="bought-card-title"
-        className="mt-4 flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 sm:mt-6 sm:flex-row sm:items-center sm:justify-between sm:p-5 dark:border-slate-800 dark:bg-slate-900"
+        className={`mt-4 flex flex-col gap-3 p-4 sm:mt-6 sm:flex-row sm:items-center sm:justify-between sm:p-5 ${SURFACE}`}
       >
         <div className="flex items-start gap-3">
-          <span aria-hidden className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300">
+          <span aria-hidden className={`${TILE} ${TONE.blue}`}>
             <Smartphone className="h-5 w-5" />
           </span>
           <div>
-            <h2 id="bought-card-title" className="text-base font-semibold text-slate-900 dark:text-white">{t.myPhones.transfer.storeLink}</h2>
+            <h2 id="bought-card-title" className="font-display text-base font-extrabold text-slate-900 dark:text-white">{t.myPhones.transfer.storeLink}</h2>
             <p className="mt-0.5 text-sm leading-relaxed text-slate-600 dark:text-slate-400">{t.myPhones.transfer.storeLinkText}</p>
           </div>
         </div>
         <Link
           href="/my-phones"
-          className="inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-slate-300 px-4 text-sm font-semibold text-slate-800 transition-colors hover:bg-slate-100 dark:border-slate-700 dark:text-slate-100 dark:hover:bg-slate-800"
+          className="inline-flex min-h-12 shrink-0 items-center justify-center gap-1.5 rounded-2xl bg-teal-50 px-5 text-sm font-bold text-teal-900 transition-colors hover:bg-teal-100 dark:bg-teal-500/15 dark:text-teal-100 dark:hover:bg-teal-500/25"
         >
           {t.myPhones.transfer.storeLink}
           <ArrowRight aria-hidden className="h-4 w-4" />
@@ -384,27 +390,30 @@ export default function PartnerDashboardPage() {
           {
             href: "/wallet",
             icon: Wallet,
+            tone: TONE.amber,
             title: p.walletCardTitle.replace("{balance}", walletBalance === null ? "…" : walletBalance.toLocaleString("ru-RU")),
             text: p.walletCardText,
             show: true,
           },
-          { href: "/lost?store=1", icon: ShieldAlert, title: p.lostCardTitle, text: p.lostCardText, show: store.verified },
+          { href: "/lost?store=1", icon: ShieldAlert, tone: TONE.rose, title: p.lostCardTitle, text: p.lostCardText, show: store.verified },
         ]
           .filter((c) => c.show)
-          .map(({ href, icon: Icon, title, text }) => (
+          .map(({ href, icon: Icon, tone, title, text }) => (
             <Link
               key={href}
               href={href}
-              className={`flex items-start gap-3 rounded-2xl border border-slate-200 bg-white p-4 transition-colors hover:border-blue-300 sm:p-5 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-blue-500/50 ${href === "/wallet" ? "native-ios:hidden" : ""}`}
+              className={`flex items-center gap-3 p-4 transition-colors hover:bg-teal-50/60 sm:p-5 dark:hover:bg-teal-500/10 ${SURFACE} ${href === "/wallet" ? "native-ios:hidden" : ""}`}
             >
-              <span aria-hidden className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300">
+              <span aria-hidden className={`${TILE} ${tone}`}>
                 <Icon className="h-5 w-5" />
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block text-base font-semibold tabular-nums text-slate-900 dark:text-white">{title}</span>
+                <span className="block font-display text-base font-extrabold tabular-nums text-slate-900 dark:text-white">{title}</span>
                 <span className="mt-0.5 block text-sm leading-relaxed text-slate-600 dark:text-slate-400">{text}</span>
               </span>
-              <ArrowRight aria-hidden className="mt-1 h-4 w-4 shrink-0 text-slate-400" />
+              <span aria-hidden className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-teal-50 text-teal-700 dark:bg-teal-500/15 dark:text-teal-300">
+                <ChevronRight className="h-4 w-4" />
+              </span>
             </Link>
           ))}
       </div>
@@ -412,7 +421,7 @@ export default function PartnerDashboardPage() {
       {notice && (
         <div
           role={notice.tone === "error" ? "alert" : "status"}
-          className={`mt-4 flex animate-fade-in items-start gap-2 rounded-xl border px-4 py-3 text-sm font-semibold ${
+          className={`mt-4 flex animate-fade-in items-start gap-2 rounded-2xl border px-4 py-3 text-sm font-semibold ${
             notice.tone === "error"
               ? "border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300"
               : "border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300"
@@ -432,7 +441,7 @@ export default function PartnerDashboardPage() {
         <form onSubmit={handleAddSingle} aria-labelledby="add-single-title" className={CARD}>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 id="add-single-title" className={SECTION_TITLE}>
-              <span aria-hidden className={ICON_TILE}>
+              <span aria-hidden className={`${ICON_TILE} ${TONE.teal}`}>
                 <Plus className="h-5 w-5" />
               </span>
               {p.addSingleTitle}
@@ -514,7 +523,7 @@ export default function PartnerDashboardPage() {
             type="submit"
             disabled={savingForm === "single"}
             aria-busy={savingForm === "single"}
-            className="mt-6 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-6 text-sm font-semibold text-white transition duration-150 hover:bg-blue-700 active:scale-[0.99] disabled:cursor-wait disabled:opacity-80"
+            className={`mt-6 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl px-6 text-sm font-bold transition duration-150 active:scale-[0.99] disabled:cursor-wait disabled:opacity-80 ${CTA}`}
           >
             {savingForm === "single" ? <Loader2 aria-hidden className="h-4 w-4 animate-spin" /> : <Plus aria-hidden className="h-4 w-4" />}
             {p.addBtn}
@@ -523,7 +532,7 @@ export default function PartnerDashboardPage() {
 
         <form onSubmit={handleAddBulk} aria-labelledby="add-bulk-title" className={`flex flex-col ${CARD}`}>
           <h2 id="add-bulk-title" className={SECTION_TITLE}>
-            <span aria-hidden className={ICON_TILE}>
+            <span aria-hidden className={`${ICON_TILE} ${TONE.blue}`}>
               <Layers className="h-5 w-5" />
             </span>
             {p.bulkTitle}
@@ -547,7 +556,7 @@ export default function PartnerDashboardPage() {
             type="submit"
             disabled={savingForm === "bulk"}
             aria-busy={savingForm === "bulk"}
-            className="mt-6 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-6 text-sm font-semibold text-slate-900 transition duration-150 hover:border-blue-400 hover:bg-blue-50 active:scale-[0.99] disabled:cursor-wait disabled:opacity-80 dark:border-slate-700 dark:bg-slate-950 dark:text-white dark:hover:border-blue-400 dark:hover:bg-blue-500/10 [&_svg]:text-blue-600 dark:[&_svg]:text-blue-400"
+            className="mt-6 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-teal-50 px-6 text-sm font-bold text-teal-900 transition duration-150 hover:bg-teal-100 active:scale-[0.99] disabled:cursor-wait disabled:opacity-80 dark:bg-teal-500/15 dark:text-teal-100 dark:hover:bg-teal-500/25"
           >
             {savingForm === "bulk" ? <Loader2 aria-hidden className="h-4 w-4 animate-spin" /> : <Layers aria-hidden className="h-4 w-4" />}
             {p.bulkBtn}
@@ -561,20 +570,21 @@ export default function PartnerDashboardPage() {
       {/* Records list (kit "So'nggi savdolar" card): title row, hairline-divided rows, status pill. */}
       <section aria-labelledby="records-title" className={`mt-4 sm:mt-6 ${CARD}`}>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 id="records-title" className="text-base font-semibold text-slate-900 dark:text-white">
+          <h2 id="records-title" className={SECTION_TITLE}>
+            <span aria-hidden className={`${ICON_TILE} ${TONE.amber}`}>
+              <ListChecks className="h-5 w-5" />
+            </span>
             {p.recordsTitle}
           </h2>
           {records.length > 0 && (
-            <span className="text-xs font-semibold tabular-nums text-blue-700 dark:text-blue-400">
+            <span className="rounded-full bg-teal-50 px-3 py-1 text-xs font-bold tabular-nums text-teal-800 dark:bg-teal-500/15 dark:text-teal-200">
               {p.statsTotal}: {records.length}
             </span>
           )}
         </div>
         {records.length === 0 ? (
-          <div className="mt-4 flex flex-col items-center gap-3 rounded-2xl border border-dashed border-slate-300 bg-slate-50 px-6 py-10 text-center dark:border-slate-700 dark:bg-slate-950">
-            <span aria-hidden className={ICON_TILE}>
-              <Smartphone className="h-5 w-5" />
-            </span>
+          <div className="mt-4 flex flex-col items-center gap-3 rounded-[1.5rem] bg-gradient-to-br from-teal-50 to-emerald-50/60 px-6 py-10 text-center dark:from-teal-500/10 dark:to-emerald-500/5">
+            <ShieldBadge className="h-20 w-20 drop-shadow-[0_8px_14px_rgba(15,118,110,0.35)]" />
             <p className="max-w-sm text-sm text-slate-600 dark:text-slate-400">{p.recordsEmpty}</p>
           </div>
         ) : (
@@ -617,7 +627,7 @@ export default function PartnerDashboardPage() {
                               type="button"
                               disabled={isBusy}
                               onClick={() => void handleMarkPaidOff(rec.id)}
-                              className="inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-xl bg-blue-600 px-4 text-xs font-semibold text-white transition-colors duration-150 hover:bg-blue-700 disabled:cursor-wait"
+                              className={`inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-2xl px-4 text-xs font-bold transition-transform duration-150 active:scale-[0.98] disabled:cursor-wait ${CTA}`}
                             >
                               <CheckCircle2 aria-hidden className="h-4 w-4" />
                               {p.markPaidOff}
@@ -634,7 +644,7 @@ export default function PartnerDashboardPage() {
                             onClick={() => handleDelete(rec.id)}
                             aria-label={`${p.deleteRecord} ${rec.imei}`}
                             title={p.deleteRecord}
-                            className="inline-flex h-11 w-11 items-center justify-center rounded-xl text-slate-500 transition-colors duration-150 hover:bg-rose-50 hover:text-rose-600 disabled:cursor-wait dark:text-slate-400 dark:hover:bg-rose-500/10 dark:hover:text-rose-400"
+                            className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-slate-100 text-slate-500 transition-colors duration-150 dark:bg-slate-800 hover:bg-rose-50 hover:text-rose-600 disabled:cursor-wait dark:text-slate-400 dark:hover:bg-rose-500/10 dark:hover:text-rose-400"
                           >
                             <Trash2 className="h-4 w-4" aria-hidden />
                           </button>
