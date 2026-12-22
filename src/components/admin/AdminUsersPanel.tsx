@@ -10,7 +10,7 @@ const ROLE_UZ: Record<AdminUserRow["role"], string> = { USER: "Telefon egasi", P
 const ROLE_TONE: Record<AdminUserRow["role"], "slate" | "emerald" | "amber"> = { USER: "slate", PARTNER: "emerald", ADMIN: "amber" };
 
 const INPUT =
-  "min-h-11 rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900 outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/15 dark:border-slate-700 dark:bg-slate-950 dark:text-white";
+  "min-h-11 rounded-2xl border border-slate-300 bg-white px-3 text-sm text-slate-900 outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/15 dark:border-slate-700 dark:bg-slate-950 dark:text-white";
 
 function formatDate(iso: string): string {
   return new Date(iso).toLocaleString("ru-RU", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });

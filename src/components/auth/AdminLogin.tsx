@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowRight, Lock, Mail, Send, ShieldAlert } from "lucide-react";
 import { useApp } from "@/components/AppProvider";
 import { AuthError, AuthField, PasswordField, SubmitButton, authErrorMessage } from "./AuthFields";
+import { ScreenGlow } from "@/components/app/ScreenGlow";
 
 type Props = { onAuthenticated: () => Promise<void> };
 
@@ -74,15 +75,17 @@ export function AdminLogin({ onAuthenticated }: Props) {
   };
 
   return (
-    <div className="flex min-h-[70vh] items-center justify-center px-4 py-10">
-      {/* Kit 11 admin header bar on top of a flat hairline card. */}
-      <div className="w-full max-w-md animate-fade-up overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-xl dark:border-slate-800 dark:bg-slate-900 dark:shadow-none">
-        <div className="flex items-center gap-3 bg-blue-950 px-6 py-5 text-white sm:px-8 dark:border-b dark:border-slate-800 dark:bg-slate-950">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-blue-600 text-white">
+    <div className="relative isolate flex min-h-[70vh] items-center justify-center px-4 py-10">
+      <ScreenGlow />
+      {/* Teal-kit card with the gradient hero band on top. */}
+      <div className="w-full max-w-md animate-fade-up overflow-hidden rounded-[1.75rem] border border-white bg-white/90 shadow-[0_10px_30px_-12px_rgba(13,148,136,0.25)] dark:border-slate-800 dark:bg-slate-900/90 dark:shadow-none">
+        <div className="relative flex items-center gap-3 overflow-hidden bg-gradient-to-br from-teal-500 via-teal-700 to-teal-900 px-6 py-6 text-white sm:px-8">
+          <span aria-hidden className="pointer-events-none absolute -right-10 -top-14 h-40 w-40 rounded-full bg-white/10" />
+          <div className="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white/15 text-white ring-1 ring-white/25">
             <ShieldAlert aria-hidden className="h-5 w-5" />
           </div>
-          <div className="min-w-0">
-            <h1 className="text-xl font-bold tracking-tight text-white">{a.adminTitle}</h1>
+          <div className="relative min-w-0">
+            <h1 className="font-display text-xl font-extrabold tracking-tight text-white">{a.adminTitle}</h1>
             <p className="text-xs text-white/80">{a.adminSubtitle}</p>
           </div>
         </div>
@@ -92,7 +95,7 @@ export function AdminLogin({ onAuthenticated }: Props) {
             <button
               type="button"
               onClick={() => setForm({ email: "admin@imeicheck.uz", password: "Admin123!" })}
-              className="flex min-h-11 w-full items-center rounded-xl border border-dashed border-slate-300 px-3 text-left font-mono text-[11px] text-slate-600 hover:border-blue-400 dark:border-slate-700 dark:text-slate-400"
+              className="flex min-h-11 w-full items-center rounded-2xl border border-dashed border-slate-300 px-3 text-left font-mono text-[11px] text-slate-600 hover:border-teal-400 dark:border-slate-700 dark:text-slate-400"
             >
               admin@imeicheck.uz / Admin123!
             </button>
@@ -118,7 +121,7 @@ export function AdminLogin({ onAuthenticated }: Props) {
             hideLabel={a.hidePassword}
           />
           {isWaitingTelegram && (
-            <p role="status" className="flex items-start gap-2 rounded-xl bg-blue-50 p-3 text-sm text-blue-900 dark:bg-blue-950 dark:text-blue-100">
+            <p role="status" className="flex items-start gap-2 rounded-2xl bg-teal-50 p-3 text-sm text-teal-900 dark:bg-teal-500/15 dark:text-teal-100">
               <Send aria-hidden className="mt-0.5 h-4 w-4 shrink-0" />
               {a.adminApprovalWait}
             </p>

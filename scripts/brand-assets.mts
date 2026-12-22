@@ -1,12 +1,12 @@
 /**
- * Regenerates every raster/static copy of the IMEGO mark from src/lib/brand-mark.ts:
- * favicon SVG, Android launcher + splash PNGs, iOS app icon + splash, Play Store icon and feature graphic.
+ * Regenerates every native/store copy of the IMEGO logo from public/brand/imego-logo.png (made by
+ * scripts/logo-assets.mts): Android launcher + splash PNGs, iOS app icon + splash, Play Store icon and feature graphic.
  * Run: npx tsx scripts/brand-assets.mts   (add --preview <file.png> to only render a review sheet)
  */
 import { readdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import sharp from "sharp";
-import { BRAND_BLUE, BRAND_MARK_SVG, BRAND_NAVY } from "../src/lib/brand-mark.ts";
+import { BRAND_BLUE, BRAND_LOGO_SRC, BRAND_NAVY } from "../src/lib/brand-mark.ts";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 const RES = path.join(ROOT, "mobile/android/app/src/main/res");
@@ -14,8 +14,11 @@ const STORE = path.join(ROOT, "mobile/store-assets");
 const IOS_ASSETS = path.join(ROOT, "mobile/ios/App/App/Assets.xcassets");
 const DENSITIES: Record<string, number> = { mdpi: 1, hdpi: 1.5, xhdpi: 2, xxhdpi: 3, xxxhdpi: 4 };
 
-const markPng = (px: number) =>
-  sharp(Buffer.from(BRAND_MARK_SVG.replace("<svg ", `<svg width="${px}" height="${px}" `))).png().toBuffer();
+const LOGO = path.join(ROOT, "public", BRAND_LOGO_SRC);
+// The logo is drawn for a light ground (glow and shadow), so launcher tiles are white; splash screens stay navy.
+const ICON_BG = "#FFFFFF";
+
+const markPng = (px: number) => sharp(LOGO).resize(px, px).png().toBuffer();
 
 /** Mark centred on a square; shape = full square, rounded tile or circle. */
 async function tile(size: number, markRatio: number, shape: "square" | "rounded" | "circle" | "none") {
@@ -24,8 +27,8 @@ async function tile(size: number, markRatio: number, shape: "square" | "rounded"
     shape === "none"
       ? `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}"/>`
       : shape === "circle"
-        ? `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}"><circle cx="${size / 2}" cy="${size / 2}" r="${size / 2}" fill="${BRAND_NAVY}"/></svg>`
-        : `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}"><rect width="${size}" height="${size}" rx="${shape === "rounded" ? size * 0.22 : 0}" fill="${BRAND_NAVY}"/></svg>`;
+        ? `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}"><circle cx="${size / 2}" cy="${size / 2}" r="${size / 2}" fill="${ICON_BG}"/></svg>`
+        : `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}"><rect width="${size}" height="${size}" rx="${shape === "rounded" ? size * 0.22 : 0}" fill="${ICON_BG}"/></svg>`;
   const offset = Math.round((size - markPx) / 2);
   return sharp(Buffer.from(bg)).composite([{ input: await markPng(markPx), left: offset, top: offset }]).png().toBuffer();
 }
@@ -68,7 +71,6 @@ async function main() {
   const i = process.argv.indexOf("--preview");
   if (i > 0) return preview(process.argv[i + 1]);
 
-  await writeFile(path.join(ROOT, "src/app/icon.svg"), BRAND_MARK_SVG);
   for (const [density, k] of Object.entries(DENSITIES)) {
     const dir = path.join(RES, `mipmap-${density}`);
     await writeFile(path.join(dir, "ic_launcher.png"), await tile(Math.round(48 * k), 0.74, "rounded"));
@@ -83,9 +85,9 @@ async function main() {
       if (e.code !== "ENOENT" && !String(e.message).includes("missing")) throw e;
     });
   }
-  await writeFile(path.join(RES, "values/ic_launcher_background.xml"), `<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="ic_launcher_background">${BRAND_NAVY.toUpperCase()}</color>\n</resources>\n`);
+  await writeFile(path.join(RES, "values/ic_launcher_background.xml"), `<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="ic_launcher_background">${ICON_BG}</color>\n</resources>\n`);
   // iOS: App Store rejects icons with an alpha channel, so the 1024 icon is flattened; iOS rounds the corners itself.
-  const iosIcon = await sharp(await tile(1024, 0.74, "square")).flatten({ background: BRAND_NAVY }).removeAlpha().png().toBuffer();
+  const iosIcon = await sharp(await tile(1024, 0.74, "square")).flatten({ background: ICON_BG }).removeAlpha().png().toBuffer();
   await writeFile(path.join(IOS_ASSETS, "AppIcon.appiconset/AppIcon-512@2x.png"), iosIcon);
   for (const name of ["splash-2732x2732.png", "splash-2732x2732-1.png", "splash-2732x2732-2.png"]) {
     await splash(path.join(IOS_ASSETS, "Splash.imageset", name));

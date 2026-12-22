@@ -81,7 +81,7 @@ export function homeJsonLd(locale: UrlLocale): object {
         ...org,
         name: SITE_NAME,
         url: SITE_URL,
-        logo: `${SITE_URL}/icon.svg`,
+        logo: `${SITE_URL}/brand/imego-logo.png`,
         legalName: "TGROUP LLC",
         taxID: "312963267",
         duns: "319879785",

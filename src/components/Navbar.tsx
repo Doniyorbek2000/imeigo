@@ -22,7 +22,7 @@ import {
 } from "lucide-react";
 import { useApp } from "./AppProvider";
 import { LOCALE_OPTIONS } from "@/lib/i18n";
-import { BRAND_MARK_DATA_URI } from "@/lib/brand-mark";
+import { BRAND_LOGO_SMALL_SRC } from "@/lib/brand-mark";
 import { PLAY_STORE_URL } from "@/lib/seo";
 import { LOCALIZED_PAGES, URL_LOCALES, urlLocale } from "@/lib/site-paths";
 
@@ -99,7 +99,7 @@ export function Navbar() {
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3 standalone:py-2 sm:px-6">
         <Link href="/" aria-label={t.brandName} className="flex min-w-0 items-center gap-2">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={BRAND_MARK_DATA_URI} alt="" width={40} height={40} className="h-10 w-10 shrink-0 standalone:h-9 standalone:w-9" />
+          <img src={BRAND_LOGO_SMALL_SRC} alt="" width={40} height={40} className="h-10 w-10 shrink-0 object-contain standalone:h-9 standalone:w-9" />
           <div className="min-w-0">
             {/* Wordmark as in the logo: IME in ink, GO in brand blue. */}
             {appTitle && <div className="hidden truncate text-lg font-bold text-slate-950 standalone:block dark:text-white">{appTitle}</div>}

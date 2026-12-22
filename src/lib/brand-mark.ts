@@ -29,3 +29,10 @@ export const BRAND_MARK_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="
 </svg>`;
 
 export const BRAND_MARK_DATA_URI = `data:image/svg+xml,${encodeURIComponent(BRAND_MARK_SVG)}`;
+
+/**
+ * Designer logo (3D shield, phone, check, orbit) since 2026-12-22, made from logo.png by scripts/logo-assets.mts.
+ * The SVG mark above still feeds the native launcher/splash assets until they are regenerated from it.
+ */
+export const BRAND_LOGO_SRC = "/brand/imego-logo.png";
+export const BRAND_LOGO_SMALL_SRC = "/brand/imego-logo-128.png";

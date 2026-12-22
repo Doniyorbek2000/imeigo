@@ -109,7 +109,7 @@ export function AdminPaymentsPanel() {
                 type="button"
                 aria-pressed={filter === f.key}
                 onClick={() => setFilter(f.key)}
-                className="min-h-9 rounded-full bg-slate-100 px-3 text-xs font-semibold text-slate-800 aria-pressed:bg-blue-600 aria-pressed:text-white dark:bg-slate-800 dark:text-slate-100"
+                className="min-h-9 rounded-full bg-slate-100 px-3 text-xs font-semibold text-slate-800 aria-pressed:bg-teal-700 aria-pressed:text-white dark:bg-slate-800 dark:text-slate-100"
               >
                 {f.label}
               </button>

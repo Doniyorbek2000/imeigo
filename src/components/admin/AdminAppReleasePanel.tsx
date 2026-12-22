@@ -8,7 +8,7 @@ import { ADMIN_ITEM, AdminChip, AdminSection, BTN_NEUTRAL_SOFT } from "./AdminUi
 const STORE: Record<AppPlatform, string> = { android: "Android · Play Market", ios: "iPhone · App Store" };
 
 const INPUT =
-  "min-h-11 w-28 rounded-xl border border-slate-300 bg-white px-3 font-mono text-sm text-slate-900 outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/15 dark:border-slate-700 dark:bg-slate-950 dark:text-white";
+  "min-h-11 w-28 rounded-2xl border border-slate-300 bg-white px-3 font-mono text-sm text-slate-900 outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/15 dark:border-slate-700 dark:bg-slate-950 dark:text-white";
 
 /** After a store release the admin enters its version here; apps older than it ask their users to update. */
 export function AdminAppReleasePanel() {

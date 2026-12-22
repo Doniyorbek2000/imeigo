@@ -1,5 +1,5 @@
 import { ImageResponse } from "next/og";
-import { BRAND_MARK_DATA_URI } from "./brand-mark";
+import { BRAND_LOGO_DATA_URI } from "./brand-logo-data";
 import type { UrlLocale } from "./site-paths";
 
 export const SHARE_IMAGE_SIZE = { width: 1200, height: 630 };
@@ -32,7 +32,7 @@ export function shareImage(locale: UrlLocale) {
       <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", justifyContent: "space-between", padding: 72, background: "#003736", color: "#fff" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 20 }}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={BRAND_MARK_DATA_URI} width={84} height={84} alt="" />
+          <img src={BRAND_LOGO_DATA_URI} width={96} height={96} alt="" />
           <div style={{ display: "flex", fontSize: 40, fontWeight: 800, letterSpacing: 1 }}>
             IME<span style={{ color: "#7ad6d3" }}>GO</span>
           </div>

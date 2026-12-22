@@ -73,7 +73,7 @@ export function DisputesPanel({ onRecordChanged }: Props) {
       id="disputes-title"
       title={a.disputesTitle}
       icon={MessageSquareWarning}
-      iconClassName="text-amber-600 dark:text-amber-400"
+      tone="amber"
       chip={<AdminChip tone={disputes.length > 0 ? "rose" : "slate"}>{disputes.length}</AdminChip>}
     >
       {error && <p role="alert" className="text-xs font-semibold text-rose-700 dark:text-rose-400">{error}</p>}

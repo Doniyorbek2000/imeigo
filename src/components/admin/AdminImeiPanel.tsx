@@ -80,7 +80,7 @@ export function AdminImeiPanel() {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="15 xonali IMEI"
-          className="min-h-11 flex-1 rounded-xl border border-slate-200 bg-white px-3 font-mono text-sm tabular-nums text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/30 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+          className="min-h-11 flex-1 rounded-2xl border border-slate-200 bg-white px-3 font-mono text-sm tabular-nums text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/30 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
         />
         <button type="submit" disabled={busy || query.trim().length < 15} className={BTN_PRIMARY}>
           <Search aria-hidden className="h-3.5 w-3.5" /> Topish
