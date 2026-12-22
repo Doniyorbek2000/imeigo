@@ -19,7 +19,7 @@ The switch holds no keys: each project checks Payme's `Authorization` header its
 1. **IMEGO server**, `.env` (the same merchant id and key UZARO uses), then restart IMEGO:
    `PAYME_WALLET_MERCHANT_ID`, `PAYME_WALLET_KEY`, and `PAYME_ALLOWED_IPS="185.234.113.0/28,<UZARO server IP>"`.
    IMEGO must answer first: until its key is set, a joined `GetStatement` returns an error.
-2. **UZARO server** (installed 2026-12-22, not in Caddy yet). `sado-api` trusts proxies of `nurbozor_default` through
+2. **UZARO server** (live since 2026-12-22). `sado-api` trusts proxies of `nurbozor_default` through
    `FORWARDED_ALLOW_IPS`, and refuses any `Host` but its public name, so the switch passes the original `Host` on.
 
    ```sh
