@@ -36,6 +36,28 @@ async function setup(uzaro: (rpc: Rpc) => unknown, imego: (rpc: Rpc) => unknown)
   return { u, i, call, close: () => [u, i, front].forEach((s) => s.close()) };
 }
 
+test("UZARO sees the public host name, which it checks; IMEGO sees its own", async (t) => {
+  const hosts: Record<string, string | undefined> = {};
+  const echo = (name: string) =>
+    http.createServer((req, res) => {
+      hosts[name] = req.headers.host;
+      req.resume().on("end", () => res.end('{"result":{}}'));
+    });
+  const servers = [echo("uzaro"), echo("imego")];
+  const [uzaro, imego] = await Promise.all(servers.map(listen));
+  const front = createSwitch({ uzaro, imego });
+  t.after(() => [...servers, front].forEach((s) => (s.close(), s.closeAllConnections())));
+  const { port } = new URL(await listen(front));
+  for (const order_id of ["x", "imego-u1"]) {
+    await new Promise((resolve, reject) => {
+      const req = http.request({ port, host: "127.0.0.1", method: "POST", headers: { host: "uzaromessenger.uz" } }, (res) => res.resume().on("end", resolve));
+      req.on("error", reject).end(JSON.stringify({ method: "CheckPerformTransaction", params: { account: { order_id } } }));
+    });
+  }
+  assert.equal(hosts.uzaro, "uzaromessenger.uz");
+  assert.equal(hosts.imego, new URL(imego).host);
+});
+
 const from = (name: string) => () => ({ result: { from: name } });
 const notFound = () => ({ error: { code: -31003 } });
 

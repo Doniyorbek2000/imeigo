@@ -8,6 +8,7 @@
  * It holds no keys: each project checks Payme's Authorization header itself. IMEGO being down never affects a UZARO payment.
  */
 import http from "node:http";
+import https from "node:https";
 import { pathToFileURL } from "node:url";
 
 const IMEGO_PREFIX = "imego-";
@@ -36,16 +37,30 @@ const systemError = (id) => ({
   }),
 });
 
-async function send(url, body, headers) {
-  const res = await fetch(url, { method: "POST", body, headers, redirect: "error", signal: AbortSignal.timeout(TIMEOUT_MS) });
-  const text = await res.text();
-  return { status: res.status, type: res.headers.get("content-type") ?? "application/json", body: text, json: parse(text) };
+/** Plain http(s) and not fetch: fetch cannot set Host, and UZARO refuses any Host but its public name. */
+function send(url, body, headers) {
+  return new Promise((resolve, reject) => {
+    const client = url.startsWith("https:") ? https : http;
+    const options = { method: "POST", headers: { ...headers, "content-length": Buffer.byteLength(body) }, signal: AbortSignal.timeout(TIMEOUT_MS) };
+    const req = client.request(url, options, async (res) => {
+      try {
+        const chunks = [];
+        for await (const chunk of res) chunks.push(chunk);
+        const text = Buffer.concat(chunks).toString("utf8");
+        resolve({ status: res.statusCode, type: res.headers["content-type"] ?? "application/json", body: text, json: parse(text) });
+      } catch (err) {
+        reject(err);
+      }
+    });
+    req.on("error", reject);
+    req.end(body);
+  });
 }
 
 const isRpc = (answer) => answer.status === 200 && Boolean(answer.json) && ("result" in answer.json || "error" in answer.json);
 
-/** Answers one Payme call. `urls` = { uzaro, imego }. */
-export async function route(raw, headers, urls) {
+/** Answers one Payme call. `urls` = { uzaro, imego }; `host` is the public name the call came to. */
+export async function route(raw, headers, urls, host) {
   const rpc = parse(raw);
   const id = rpc?.id;
   const askImego = async () => {
@@ -63,7 +78,7 @@ export async function route(raw, headers, urls) {
 
   let uzaro;
   try {
-    uzaro = await send(urls.uzaro, raw, headers);
+    uzaro = await send(urls.uzaro, raw, host ? { ...headers, host } : headers);
   } catch (err) {
     console.error("[payme-switch] UZARO unreachable:", err?.message);
     return systemError(id);
@@ -99,7 +114,7 @@ export function createSwitch(urls) {
         chunks.push(chunk);
       }
       const headers = Object.fromEntries(FORWARDED.filter((h) => req.headers[h]).map((h) => [h, req.headers[h]]));
-      reply(await route(Buffer.concat(chunks).toString("utf8"), headers, urls));
+      reply(await route(Buffer.concat(chunks).toString("utf8"), headers, urls, req.headers.host));
     } catch (err) {
       console.error("[payme-switch]", err);
       if (!res.headersSent) reply(systemError(null));
