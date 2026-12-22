@@ -407,6 +407,8 @@ export interface Dictionary {
   myPhones: {
     navLink: string;
     title: string;
+    subtitle: string;
+    stats: { total: string; saved: string; reported: string };
     intro: string;
     authTitle: string;
     authIntro: string;
@@ -1066,6 +1068,8 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
     myPhones: {
       navLink: "Mening telefonlarim",
       title: "Mening telefonlarim",
+      subtitle: "Telefonlaringizni saqlang va himoya qiling",
+      stats: { total: "Barchasi", saved: "Saqlangan", reported: "Xabar berilgan" },
       intro: "Telefoningiz hali qo'lingizda ekan, IMEI raqamlarini saqlab qo'ying. O'g'irlansa yoki yo'qolsa, bitta tugma bilan xabar berasiz — IMEI'ni eslab qolish shart emas.",
       authTitle: "Kirish yoki ro'yxatdan o'tish",
       authIntro: "Telefon raqamingiz va parol bilan. Raqamingiz faqat admin ko'radi, xaridorlarga ko'rinmaydi.",
@@ -1773,6 +1777,8 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
     myPhones: {
       navLink: "Мои телефоны",
       title: "Мои телефоны",
+      subtitle: "Сохраните и защитите свои телефоны",
+      stats: { total: "Все", saved: "Сохранены", reported: "Заявлены" },
       intro: "Пока телефон у вас в руках, сохраните его IMEI. Если его украдут или он потеряется, сообщите одной кнопкой — помнить IMEI не нужно.",
       authTitle: "Вход или регистрация",
       authIntro: "По номеру телефона и паролю. Номер видит только администратор, покупателям он не показывается.",
@@ -2480,6 +2486,8 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
     myPhones: {
       navLink: "My phones",
       title: "My phones",
+      subtitle: "Save and protect your phones",
+      stats: { total: "All", saved: "Saved", reported: "Reported" },
       intro: "While your phone is still in your hands, save its IMEIs. If it is stolen or lost, report it with one tap — no need to remember the IMEI.",
       authTitle: "Sign in or sign up",
       authIntro: "With your phone number and a password. Only the admin sees your number; buyers never do.",

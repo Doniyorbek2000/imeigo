@@ -23,6 +23,7 @@ import { ApplePayLogo, ClickLogo, PaymeLogo, TelegramMark } from "./PaymentLogos
 import type { StoredWalletTxn, WalletView } from "@/lib/wallet";
 import type { TopupProvider, TopupProviders } from "@/lib/wallet-checkout";
 import { AppScreenHeader } from "./AppScreenHeader";
+import { ScreenGlow } from "./ScreenGlow";
 
 type Data = WalletView & { providers: TopupProviders; promo?: { percent: number; codePercent: number } };
 type ReturnState = "checking" | "received" | "notYet" | null;
@@ -149,10 +150,7 @@ export function WalletScreen() {
   return (
     <div className="relative isolate mx-auto max-w-md space-y-4 px-4 pb-6 pt-4 standalone:pt-[calc(env(safe-area-inset-top)+1rem)] sm:py-8">
       {/* Mint glow behind the heading, as on the other app screens. */}
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-x-0 -top-16 -z-10 h-80 bg-[radial-gradient(60%_55%_at_85%_10%,rgba(45,212,191,0.35),transparent_70%),radial-gradient(45%_40%_at_10%_30%,rgba(167,243,208,0.35),transparent_70%)] dark:opacity-40"
-      />
+      <ScreenGlow />
       <AppScreenHeader title={w.title} backHref="/profile" />
 
       {data === undefined && (

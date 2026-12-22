@@ -28,7 +28,7 @@ import { BRAND_MARK_DATA_URI } from "@/lib/brand-mark";
 const CABINET_BY_ROLE: Record<string, string> = { USER: "/my-phones", PARTNER: "/partner", ADMIN: "/admin" };
 
 // App screens that draw their own top bar (kit: back button + title), so the brand bar steps aside.
-const OWN_HEADER_PATHS = ["/history", "/profile", "/settings", "/notifications"];
+const OWN_HEADER_PATHS = ["/history", "/profile", "/settings", "/notifications", "/wallet", "/my-phones"];
 
 export function Navbar() {
   const pathname = usePathname();
@@ -39,7 +39,7 @@ export function Navbar() {
   const [cabinetHref, setCabinetHref] = useState<string | null>(null);
   const hasOwnHeader = OWN_HEADER_PATHS.some((p) => pathname.startsWith(p));
   // Installed app: the bar names the current screen, as in the kit; home shows the wordmark.
-  const appTitles: Record<string, string> = { "/check": t.app.tabs.check, "/my-phones": t.myPhones.navLink, "/report": t.report.navLink };
+  const appTitles: Record<string, string> = { "/check": t.app.tabs.check, "/report": t.report.navLink };
   const appTitle = appTitles[pathname];
 
   // Public nav: buyers check, installment stores go to their cabinet. Admin is reached via /admin directly.
@@ -272,21 +272,29 @@ export function Navbar() {
 export function Footer() {
   const { t } = useApp();
   return (
-    <footer className="mt-16 standalone:hidden border-t border-slate-200 bg-white/70 py-8 text-xs text-slate-500 dark:border-slate-800 dark:bg-slate-950/70 dark:text-slate-400">
-      <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-        <p>{t.footer.legal}</p>
-        <Link href="/imei-tekshirish" className="inline-flex min-h-11 items-center hover:underline sm:min-h-0">
-          {t.howToModal.title}
-        </Link>
-        <Link href="/install" className="inline-flex min-h-11 items-center font-semibold text-blue-700 hover:underline sm:min-h-0 dark:text-blue-300">
-          {t.install.pageTitle}
-        </Link>
-        <Link href="/privacy" className="inline-flex min-h-11 items-center hover:underline sm:min-h-0">
-          {t.footer.privacy}
-        </Link>
-        <p className="font-medium text-slate-600 dark:text-slate-300">
-          {t.footer.uzimeiNote}
-        </p>
+    <footer className="mt-16 standalone:hidden border-t border-teal-100 bg-gradient-to-b from-white/80 to-teal-50/60 py-8 text-xs text-slate-500 dark:border-slate-800 dark:from-slate-950/70 dark:to-slate-950 dark:text-slate-400">
+      {/* Two rows: brand and links on top, the legal notes under a rule, so nothing gets squeezed into a narrow column. */}
+      <div className="mx-auto max-w-6xl px-4 sm:px-6">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <p aria-hidden className="font-display text-base font-extrabold tracking-wide text-slate-900 dark:text-white">
+            IME<span className="text-teal-600 dark:text-teal-400">GO</span>
+          </p>
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-1 text-sm">
+            <Link href="/imei-tekshirish" className="inline-flex min-h-11 items-center hover:text-teal-700 hover:underline sm:min-h-0 dark:hover:text-teal-300">
+              {t.howToModal.title}
+            </Link>
+            <Link href="/install" className="inline-flex min-h-11 items-center font-semibold text-teal-700 hover:underline sm:min-h-0 dark:text-teal-300">
+              {t.install.pageTitle}
+            </Link>
+            <Link href="/privacy" className="inline-flex min-h-11 items-center hover:text-teal-700 hover:underline sm:min-h-0 dark:hover:text-teal-300">
+              {t.footer.privacy}
+            </Link>
+          </div>
+        </div>
+        <div className="mt-5 flex flex-col gap-2 border-t border-teal-100/80 pt-5 leading-5 md:flex-row md:items-start md:justify-between md:gap-10 dark:border-slate-800">
+          <p className="max-w-2xl">{t.footer.legal}</p>
+          <p className="font-medium text-slate-600 md:max-w-sm md:text-right dark:text-slate-300">{t.footer.uzimeiNote}</p>
+        </div>
       </div>
     </footer>
   );

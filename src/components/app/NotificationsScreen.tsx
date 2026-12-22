@@ -8,6 +8,7 @@ import { TELEGRAM_BOT_URL } from "@/lib/app-links";
 import type { StoredFoundReport } from "@/lib/found";
 import type { OwnedPhoneView } from "@/lib/owner";
 import { AppScreenHeader } from "./AppScreenHeader";
+import { ScreenGlow } from "./ScreenGlow";
 
 type State = "loading" | "guest" | { phones: OwnedPhoneView[]; found: StoredFoundReport[] };
 type ReportState = "PENDING" | "PUBLISHED" | "REJECTED";
@@ -65,10 +66,7 @@ export function NotificationsScreen() {
   return (
     <div className="relative isolate mx-auto max-w-md space-y-4 px-4 pb-6 pt-4 standalone:pt-[calc(env(safe-area-inset-top)+1rem)] sm:py-8">
       {/* Mint glow behind the heading, as on the other app screens. */}
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-x-0 -top-16 -z-10 h-80 bg-[radial-gradient(60%_55%_at_85%_10%,rgba(45,212,191,0.35),transparent_70%),radial-gradient(45%_40%_at_10%_30%,rgba(167,243,208,0.35),transparent_70%)] dark:opacity-40"
-      />
+      <ScreenGlow />
       <AppScreenHeader title={n.title} backHref="/" />
 
       {state === "loading" ? (

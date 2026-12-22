@@ -5,6 +5,7 @@ import { useApp } from "../AppProvider";
 import { LOCALE_OPTIONS } from "@/lib/i18n";
 import { TELEGRAM_BOT_URL } from "@/lib/app-links";
 import { AppScreenHeader } from "./AppScreenHeader";
+import { ScreenGlow } from "./ScreenGlow";
 
 const CARD =
   "rounded-[1.75rem] border border-white bg-white/90 p-4 shadow-[0_10px_30px_-12px_rgba(13,148,136,0.25)] dark:border-slate-800 dark:bg-slate-900/90";
@@ -45,10 +46,7 @@ export function SettingsScreen() {
   return (
     <div className="relative isolate mx-auto max-w-md space-y-4 px-4 pb-6 pt-4 standalone:pt-[calc(env(safe-area-inset-top)+1rem)] sm:py-8">
       {/* Mint glow behind the heading, as on the other app screens. */}
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-x-0 -top-16 -z-10 h-80 bg-[radial-gradient(60%_55%_at_85%_10%,rgba(45,212,191,0.35),transparent_70%),radial-gradient(45%_40%_at_10%_30%,rgba(167,243,208,0.35),transparent_70%)] dark:opacity-40"
-      />
+      <ScreenGlow />
       <AppScreenHeader title={s.title} backHref="/profile" />
 
       <section aria-labelledby="set-lang" className={CARD}>

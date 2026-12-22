@@ -7,6 +7,7 @@ import { useApp } from "@/components/AppProvider";
 import { AuthError, AuthField, SubmitButton } from "@/components/auth/AuthFields";
 import { BarcodeScanButton } from "@/components/BarcodeScanButton";
 import { ownerRequest } from "./api";
+import { CARD, TILE, TONE } from "./styles";
 import { TransferPanel } from "./TransferPanel";
 
 const EMPTY = { imei: "", imei2: "", serialNumber: "", label: "", holderName: "", holderPhone: "", backupPhone: "" };
@@ -60,11 +61,11 @@ export function AddPhoneForm({ onAdded, forOther = false }: { onAdded: () => Pro
     <section
       id={forOther ? "add-other" : undefined}
       aria-labelledby={forOther ? "add-other-title" : "add-phone-title"}
-      className="scroll-mt-24 rounded-2xl border border-slate-200 bg-white p-4 sm:p-6 dark:border-slate-800 dark:bg-slate-900"
+      className={`scroll-mt-24 p-4 sm:p-6 ${CARD}`}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id={forOther ? "add-other-title" : "add-phone-title"} className="flex items-center gap-3 text-lg font-semibold leading-6 text-slate-900 dark:text-slate-100">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300">
+        <h2 id={forOther ? "add-other-title" : "add-phone-title"} className="flex items-center gap-3 font-display text-lg font-extrabold leading-6 text-slate-900 dark:text-white">
+          <span aria-hidden className={`${TILE} ${forOther ? TONE.blue : TONE.teal}`}>
             {forOther ? <Users aria-hidden className="h-5 w-5" /> : <Plus aria-hidden className="h-5 w-5" />}
           </span>
           {forOther ? m.addOtherTitle : m.addTitle}
@@ -167,7 +168,7 @@ export function AddPhoneForm({ onAdded, forOther = false }: { onAdded: () => Pro
             <p className="text-sm text-slate-700 dark:text-slate-300">
               {m.priceNote.replace("{price}", wallet.price.toLocaleString("ru-RU")).replace("{balance}", wallet.balance.toLocaleString("ru-RU"))}{" "}
               {wallet.balance < wallet.price && (
-                <Link href="/wallet" className="native-ios:hidden font-semibold text-blue-700 underline underline-offset-4 dark:text-blue-300">
+                <Link href="/wallet" className="native-ios:hidden font-semibold text-teal-700 underline underline-offset-4 dark:text-teal-300">
                   {m.topupLink}
                 </Link>
               )}

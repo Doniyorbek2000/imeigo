@@ -158,12 +158,12 @@ function useDevicePhoto(tac: string, recognized: boolean): DevicePhoto | null {
 function PhonePicture({ photo }: { photo: DevicePhoto | null }) {
   const [isBroken, setIsBroken] = useState(false);
   const box =
-    "flex w-20 shrink-0 items-center justify-center self-stretch overflow-hidden rounded-[1.25rem] bg-gradient-to-br from-teal-50 to-white shadow-inner max-[359px]:hidden dark:from-slate-800 dark:to-slate-900";
+    "flex w-20 shrink-0 items-center justify-center self-stretch sm:w-32 overflow-hidden rounded-[1.25rem] bg-gradient-to-br from-teal-50 to-white shadow-inner max-[359px]:hidden dark:from-slate-800 dark:to-slate-900";
   if (photo && !isBroken) {
     return (
       <span aria-hidden="true" className={`${box} bg-white p-1.5 dark:bg-white`}>
         {/* eslint-disable-next-line @next/next/no-img-element -- remote Wikimedia thumbnail, already sized */}
-        <img src={photo.url} alt="" referrerPolicy="no-referrer" onError={() => setIsBroken(true)} className="max-h-36 w-full object-contain" />
+        <img src={photo.url} alt="" referrerPolicy="no-referrer" onError={() => setIsBroken(true)} className="max-h-36 w-full object-contain sm:max-h-44" />
       </span>
     );
   }

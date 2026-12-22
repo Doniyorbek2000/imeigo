@@ -7,6 +7,7 @@ import { useApp } from "@/components/AppProvider";
 import { AuthError, AuthField, SubmitButton } from "@/components/auth/AuthFields";
 import { BarcodeScanButton } from "@/components/BarcodeScanButton";
 import type { OwnerErrorKey } from "./api";
+import { CARD, TILE, TONE } from "./styles";
 
 const EMPTY = { imei: "", phone: "", name: "" };
 const MONO = "[&_input]:font-mono [&_input]:font-semibold [&_input]:tracking-[0.5px] [&_input]:tabular-nums";
@@ -141,17 +142,17 @@ export function HandoverPanel({ onDone, isStore = false }: { onDone?: () => Prom
   };
 
   const modeBtn = (active: boolean) =>
-    `inline-flex min-h-11 items-center justify-center rounded-xl px-3 text-sm font-semibold transition-colors ${
+    `inline-flex min-h-11 items-center justify-center rounded-2xl px-3 text-sm font-bold transition-colors ${
       active
-        ? "bg-blue-600 text-white"
-        : "bg-slate-100 text-slate-900 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700"
+        ? "bg-teal-700 text-white shadow-sm"
+        : "bg-teal-50 text-teal-900 hover:bg-teal-100 dark:bg-teal-500/15 dark:text-teal-100 dark:hover:bg-teal-500/25"
     }`;
 
   return (
-    <section aria-labelledby="handover-title" className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-6 dark:border-slate-800 dark:bg-slate-900">
+    <section aria-labelledby="handover-title" className={`p-4 sm:p-6 ${CARD}`}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="handover-title" className="flex items-center gap-3 text-lg font-semibold leading-6 text-slate-900 dark:text-slate-100">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300">
+        <h2 id="handover-title" className="flex items-center gap-3 font-display text-lg font-extrabold leading-6 text-slate-900 dark:text-white">
+          <span aria-hidden className={`${TILE} ${TONE.teal}`}>
             <Handshake aria-hidden className="h-5 w-5" />
           </span>
           {h.title}
@@ -233,7 +234,7 @@ export function HandoverPanel({ onDone, isStore = false }: { onDone?: () => Prom
           <button
             type="submit"
             disabled={isBusy}
-            className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-900 transition-colors hover:bg-slate-100 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800"
+            className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-2xl border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-900 transition-colors hover:bg-slate-100 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800"
           >
             <Send aria-hidden className="h-4 w-4" />
             {masked ? m.resendCode : h.sendBtn}
@@ -279,7 +280,7 @@ export function HandoverPanel({ onDone, isStore = false }: { onDone?: () => Prom
       <h3 className="mt-5 text-sm font-semibold text-slate-900 dark:text-slate-100">{h.historyTitle}</h3>
       {history && history.length === 0 && <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">{h.historyEmpty}</p>}
       {history && history.length > 0 && (
-        <ul className="mt-2 divide-y divide-slate-200 rounded-xl border border-slate-200 dark:divide-slate-800 dark:border-slate-800">
+        <ul className="mt-2 divide-y divide-slate-200 rounded-2xl border border-slate-200 dark:divide-slate-800 dark:border-slate-800">
           {history.map((x) => (
             <li key={x.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-3 py-2 text-sm">
               <span className="min-w-0 font-medium text-slate-900 dark:text-slate-100">

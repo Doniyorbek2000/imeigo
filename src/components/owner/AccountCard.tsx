@@ -6,11 +6,12 @@ import { useApp } from "@/components/AppProvider";
 import { AuthError, AuthField, PasswordField } from "@/components/auth/AuthFields";
 import type { OwnerAccount } from "@/lib/owner";
 import { ownerRequest } from "./api";
+import { CARD, CTA } from "./styles";
 
 const BUTTON =
-  "inline-flex min-h-11 items-center justify-center rounded-xl px-4 text-sm font-semibold transition duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:opacity-60";
-const PRIMARY = "bg-blue-600 text-white hover:bg-blue-700 dark:bg-blue-400 dark:text-slate-950 dark:hover:bg-blue-300";
-const SECONDARY = "bg-slate-100 text-slate-900 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700";
+  "inline-flex min-h-11 items-center justify-center rounded-2xl px-5 text-sm font-bold transition duration-150 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600 disabled:opacity-60";
+const PRIMARY = CTA;
+const SECONDARY = "bg-teal-50 text-teal-900 hover:bg-teal-100 dark:bg-teal-500/15 dark:text-teal-100 dark:hover:bg-teal-500/25";
 
 /** The owner's phone and optional email login, with add / change / remove for the email, and account deletion. */
 export function AccountCard({ onNotice, onDeleted }: { onNotice: (message: string) => void; onDeleted: () => void }) {
@@ -46,30 +47,30 @@ export function AccountCard({ onNotice, onDeleted }: { onNotice: (message: strin
   };
 
   return (
-    <section className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 dark:border-slate-800 dark:bg-slate-900">
+    <section className={`flex flex-col gap-3 p-4 sm:p-5 ${CARD}`}>
       <div className="flex items-center gap-3">
-        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-blue-950 text-white dark:bg-blue-200 dark:text-slate-950">
+        <span aria-hidden className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-teal-500 to-emerald-700 text-white ring-4 ring-teal-100 dark:ring-teal-500/20">
           <UserRound aria-hidden className="h-6 w-6" />
         </span>
-        <h2 className="min-w-0 text-lg font-semibold leading-6 text-slate-900 dark:text-slate-100">{m.accountTitle}</h2>
+        <h2 className="min-w-0 font-display text-lg font-extrabold leading-6 text-slate-900 dark:text-white">{m.accountTitle}</h2>
       </div>
-      <dl className="text-sm">
-        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 border-b border-slate-200 py-2.5 dark:border-slate-800">
+      <dl className="rounded-2xl bg-slate-50 px-4 text-sm dark:bg-slate-800/60">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 border-b border-slate-200/80 py-2.5 dark:border-slate-700">
           <dt className="flex items-center gap-2 text-slate-900 dark:text-slate-100">
-            <Phone aria-hidden className="h-4 w-4 text-slate-500 dark:text-slate-400" />
+            <Phone aria-hidden className="h-4 w-4 text-teal-600 dark:text-teal-400" />
             {m.accountPhone}
           </dt>
           <dd className="font-mono font-semibold tabular-nums text-slate-900 dark:text-slate-100">{account.phone}</dd>
         </div>
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 py-2.5">
           <dt className="flex items-center gap-2 text-slate-900 dark:text-slate-100">
-            <Mail aria-hidden className="h-4 w-4 text-slate-500 dark:text-slate-400" />
+            <Mail aria-hidden className="h-4 w-4 text-teal-600 dark:text-teal-400" />
             {m.accountEmail}
           </dt>
           <dd
             className={
               account.email
-                ? "break-all text-xs font-semibold text-blue-800 dark:text-blue-300"
+                ? "break-all text-xs font-semibold text-teal-800 dark:text-teal-300"
                 : "text-xs font-semibold text-slate-600 dark:text-slate-400"
             }
           >
@@ -168,7 +169,7 @@ function DeleteAccount({ onDeleted }: { onDeleted: () => void }) {
         <button
           type="button"
           onClick={() => setIsOpen(true)}
-          className="flex min-h-11 w-full items-center justify-between gap-2 rounded-xl text-sm font-semibold text-rose-700 hover:text-rose-800 focus-visible:outline-2 focus-visible:outline-blue-600 dark:text-rose-400 dark:hover:text-rose-300"
+          className="flex min-h-11 w-full items-center justify-between gap-2 rounded-xl text-sm font-semibold text-rose-700 hover:text-rose-800 focus-visible:outline-2 focus-visible:outline-teal-600 dark:text-rose-400 dark:hover:text-rose-300"
         >
           {m.accDeleteStart}
           <Trash2 aria-hidden className="h-[18px] w-[18px]" />
@@ -179,14 +180,14 @@ function DeleteAccount({ onDeleted }: { onDeleted: () => void }) {
 
   return (
     <form
-      className="flex flex-col gap-3 rounded-2xl border border-rose-200 bg-rose-50 p-4 dark:border-rose-500/30 dark:bg-rose-500/10"
+      className="flex flex-col gap-3 rounded-[1.5rem] border border-rose-200 bg-rose-50/80 p-4 dark:border-rose-500/30 dark:bg-rose-500/10"
       onSubmit={(e) => {
         e.preventDefault();
         void submit();
       }}
     >
       <div className="flex items-center gap-3">
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-rose-100 text-rose-900 dark:bg-rose-500/20 dark:text-rose-300">
+        <span aria-hidden className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-rose-500 to-red-700 text-white shadow-sm">
           <Trash2 aria-hidden className="h-5 w-5" />
         </span>
         <h3 className="text-base font-bold text-rose-900 dark:text-rose-200">{m.accDeleteTitle}</h3>

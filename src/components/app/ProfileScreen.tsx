@@ -29,6 +29,7 @@ import { useRecentChecks } from "../RecentChecks";
 import { displayLogin, TELEGRAM_BOT_URL } from "@/lib/app-links";
 import type { OwnedPhoneView } from "@/lib/owner";
 import { ShieldBadge } from "./ShieldBadge";
+import { ScreenGlow } from "./ScreenGlow";
 
 type Session = { name: string; email: string; role: "USER" | "PARTNER" | "ADMIN" } | null;
 /** tone: the coloured tile behind the menu icon. */
@@ -141,10 +142,7 @@ export function ProfileScreen() {
   return (
     <div className="relative isolate mx-auto max-w-md space-y-4 px-4 pb-6 pt-2 standalone:pt-[calc(env(safe-area-inset-top)+0.5rem)] sm:py-8">
       {/* Mint glow behind the heading, as in the kit. */}
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-x-0 -top-16 -z-10 h-80 bg-[radial-gradient(60%_55%_at_85%_10%,rgba(45,212,191,0.35),transparent_70%),radial-gradient(45%_40%_at_10%_30%,rgba(167,243,208,0.35),transparent_70%)] dark:opacity-40"
-      />
+      <ScreenGlow />
 
       <header className="pb-1 pt-2 text-center">
         <h1 className="font-display text-[1.7rem] font-extrabold leading-tight text-slate-900 dark:text-white">{p.title}</h1>

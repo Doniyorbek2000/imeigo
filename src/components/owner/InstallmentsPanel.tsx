@@ -5,6 +5,7 @@ import { CalendarClock, ChevronDown, Lock, Phone, Wallet } from "lucide-react";
 import { useApp } from "@/components/AppProvider";
 import { ClickLogo, PaymeLogo } from "@/components/app/PaymentLogos";
 import type { BuyerInstallment } from "@/lib/telegram/mdm-client";
+import { CARD, TILE, TONE } from "./styles";
 
 const som = (n: number) => `${n.toLocaleString("ru-RU").replace(/,/g, " ")} so'm`;
 const day = (iso: string) => new Date(iso).toLocaleDateString("ru-RU", { timeZone: "Asia/Tashkent" });
@@ -28,8 +29,10 @@ export function InstallmentsPanel() {
   if (items.length === 0) return null;
   return (
     <section aria-labelledby="installments-title" className="space-y-3">
-      <h2 id="installments-title" className="flex items-center gap-2 font-display text-lg font-bold text-slate-900 dark:text-slate-100">
-        <Wallet aria-hidden className="h-5 w-5 text-blue-700 dark:text-blue-300" />
+      <h2 id="installments-title" className="flex items-center gap-3 font-display text-lg font-extrabold text-slate-900 dark:text-white">
+        <span aria-hidden className={`${TILE} ${TONE.amber}`}>
+          <Wallet className="h-5 w-5" />
+        </span>
         {m.title}
       </h2>
       <ul className="space-y-3">
@@ -49,10 +52,10 @@ function InstallmentCard({ it }: { it: BuyerInstallment }) {
   const percent = it.totalDebt > 0 ? Math.round((it.paidAmount / it.totalDebt) * 100) : 100;
 
   return (
-    <li className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 dark:border-slate-800 dark:bg-slate-900">
+    <li className={`flex flex-col gap-3 p-4 sm:p-5 ${CARD}`}>
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <h3 className="truncate text-base font-semibold text-slate-900 dark:text-slate-100">{it.model}</h3>
+          <h3 className="truncate font-display text-base font-extrabold text-slate-900 dark:text-white">{it.model}</h3>
           <p className="truncate text-xs text-slate-600 dark:text-slate-400">
             {m.store}: {it.storeName}
           </p>
@@ -77,7 +80,7 @@ function InstallmentCard({ it }: { it: BuyerInstallment }) {
           aria-label={`${m.paid}: ${percent}%`}
           className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800"
         >
-          <div className="h-full rounded-full bg-emerald-500" style={{ width: `${percent}%` }} />
+          <div className="h-full rounded-full bg-gradient-to-r from-teal-600 to-emerald-400" style={{ width: `${percent}%` }} />
         </div>
       </div>
 
@@ -115,7 +118,7 @@ function InstallmentCard({ it }: { it: BuyerInstallment }) {
           <p className="text-xs text-slate-600 dark:text-slate-400">
             {m.noOnline}{" "}
             {it.storePhone && (
-              <a href={`tel:${it.storePhone.replace(/[^\d+]/g, "")}`} className="inline-flex items-center gap-1 font-semibold text-blue-700 underline-offset-4 hover:underline dark:text-blue-300">
+              <a href={`tel:${it.storePhone.replace(/[^\d+]/g, "")}`} className="inline-flex items-center gap-1 font-semibold text-teal-700 underline-offset-4 hover:underline dark:text-teal-300">
                 <Phone aria-hidden className="h-3.5 w-3.5" />
                 {it.storePhone}
               </a>
@@ -155,7 +158,7 @@ function PayLink({ href, label, logo }: { href: string; label: string; logo: Rea
     <a
       href={href}
       aria-label={label}
-      className="flex min-h-12 items-center justify-center rounded-xl border border-slate-200 bg-white px-3 transition hover:border-blue-400 hover:shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 dark:border-slate-700"
+      className="flex min-h-12 items-center justify-center rounded-2xl border border-slate-200 bg-white px-3 transition hover:border-teal-400 hover:shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600 dark:border-slate-700"
     >
       {logo}
     </a>
