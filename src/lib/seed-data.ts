@@ -1,5 +1,4 @@
 import { buildValidImei } from "./luhn";
-import { decodeTac } from "./tac-db";
 
 export type SeedUserRole = "USER" | "PARTNER" | "ADMIN";
 export type SeedImeiStatus =
@@ -126,23 +125,24 @@ export const SEED_PARTNER_STORES: SeedPartnerStore[] = [
 function makeRecord(
   id: string,
   first14: string,
+  brand: string,
+  model: string,
   opts: Omit<SeedImeiRecord, "id" | "imei" | "tac" | "brand" | "model">
 ): SeedImeiRecord {
   const imei = buildValidImei(first14);
-  const info = decodeTac(imei);
   return {
     id,
     imei,
-    tac: info.tac,
-    brand: info.brand,
-    model: info.model,
+    tac: imei.slice(0, 8),
+    brand,
+    model,
     ...opts,
   };
 }
 
 export const SEED_IMEI_RECORDS: SeedImeiRecord[] = [
   // 1-3: Active Installment / Nasiya records (Yellow warning)
-  makeRecord("rec_1", "35891244019283", {
+  makeRecord("rec_1", "35994443019283", "Apple", "iPhone 15 Pro Max", {
     status: "INSTALLMENT",
     moderationStatus: "APPROVED",
     sourceType: "PARTNER",
@@ -157,7 +157,7 @@ export const SEED_IMEI_RECORDS: SeedImeiRecord[] = [
     partnerStoreId: "partner_store_1",
     submittedById: "user_partner_1",
   }),
-  makeRecord("rec_2", "35267890112233", {
+  makeRecord("rec_2", "35996772112233", "Samsung", "Galaxy S24 Ultra", {
     status: "INSTALLMENT",
     moderationStatus: "APPROVED",
     sourceType: "PARTNER",
@@ -172,7 +172,7 @@ export const SEED_IMEI_RECORDS: SeedImeiRecord[] = [
     partnerStoreId: "partner_store_2",
     submittedById: "user_partner_2",
   }),
-  makeRecord("rec_3", "86420106554433", {
+  makeRecord("rec_3", "86843707554433", "Redmi", "Note 13 Pro 5G", {
     status: "INSTALLMENT",
     moderationStatus: "APPROVED",
     sourceType: "COMMUNITY",
@@ -187,7 +187,7 @@ export const SEED_IMEI_RECORDS: SeedImeiRecord[] = [
     partnerStoreId: null,
     submittedById: null,
   }),
-  makeRecord("rec_4", "35847120445566", {
+  makeRecord("rec_4", "35984745445566", "Samsung", "Galaxy A55 5G", {
     status: "INSTALLMENT",
     moderationStatus: "APPROVED",
     sourceType: "PARTNER",
@@ -204,7 +204,7 @@ export const SEED_IMEI_RECORDS: SeedImeiRecord[] = [
   }),
 
   // 5-8: Red flagged records (Stolen, Lost, MDM Locked)
-  makeRecord("rec_5", "35614582998877", {
+  makeRecord("rec_5", "35988934998877", "Apple", "iPhone 15 Pro", {
     status: "STOLEN",
     moderationStatus: "APPROVED",
     sourceType: "COMMUNITY",
@@ -219,7 +219,7 @@ export const SEED_IMEI_RECORDS: SeedImeiRecord[] = [
     partnerStoreId: null,
     submittedById: null,
   }),
-  makeRecord("rec_6", "35482911776655", {
+  makeRecord("rec_6", "35970237776655", "Apple", "iPhone 14 Pro Max", {
     status: "MDM_LOCKED",
     moderationStatus: "APPROVED",
     sourceType: "PARTNER",
@@ -234,7 +234,7 @@ export const SEED_IMEI_RECORDS: SeedImeiRecord[] = [
     partnerStoreId: "partner_store_2",
     submittedById: "user_partner_2",
   }),
-  makeRecord("rec_7", "86314507123456", {
+  makeRecord("rec_7", "86906107123456", "Honor", "X9B 5G", {
     status: "LOST",
     moderationStatus: "APPROVED",
     sourceType: "COMMUNITY",
@@ -249,7 +249,7 @@ export const SEED_IMEI_RECORDS: SeedImeiRecord[] = [
     partnerStoreId: null,
     submittedById: null,
   }),
-  makeRecord("rec_8", "35510294881122", {
+  makeRecord("rec_8", "35987327881122", "Samsung", "Galaxy S23 Ultra", {
     status: "MDM_LOCKED",
     moderationStatus: "APPROVED",
     sourceType: "COMMUNITY",
@@ -266,7 +266,7 @@ export const SEED_IMEI_RECORDS: SeedImeiRecord[] = [
   }),
 
   // 9-10: Paid Off (Clean history — customer finished paying!)
-  makeRecord("rec_9", "35940155223344", {
+  makeRecord("rec_9", "35991993223344", "Apple", "iPhone 16 Pro", {
     status: "PAID_OFF",
     moderationStatus: "APPROVED",
     sourceType: "PARTNER",
@@ -281,7 +281,7 @@ export const SEED_IMEI_RECORDS: SeedImeiRecord[] = [
     partnerStoreId: "partner_store_1",
     submittedById: "user_partner_1",
   }),
-  makeRecord("rec_10", "86192307334455", {
+  makeRecord("rec_10", "99002122334455", "Xiaomi", "14", {
     status: "CLEAN",
     moderationStatus: "APPROVED",
     sourceType: "PARTNER",
@@ -297,7 +297,7 @@ export const SEED_IMEI_RECORDS: SeedImeiRecord[] = [
   }),
 
   // 11-12: Pending moderation records (for Admin panel testing!)
-  makeRecord("rec_11", "35391210667788", {
+  makeRecord("rec_11", "35966360667788", "Apple", "iPhone 13 Pro", {
     status: "INSTALLMENT",
     moderationStatus: "PENDING",
     sourceType: "COMMUNITY",
@@ -312,7 +312,7 @@ export const SEED_IMEI_RECORDS: SeedImeiRecord[] = [
     partnerStoreId: null,
     submittedById: null,
   }),
-  makeRecord("rec_12", "86554106990011", {
+  makeRecord("rec_12", "86898307990011", "Xiaomi", "POCO X6 Pro 5G", {
     status: "STOLEN",
     moderationStatus: "PENDING",
     sourceType: "COMMUNITY",
@@ -331,6 +331,6 @@ export const SEED_IMEI_RECORDS: SeedImeiRecord[] = [
 
 // Additional guaranteed clean test IMEIs (not present in SEED_IMEI_RECORDS)
 export const SAMPLE_CLEAN_TEST_IMEIS = [
-  buildValidImei("35720109123456"), // iPhone 12 (Clean)
-  buildValidImei("86789205987654"), // Redmi Note 13 (Clean)
+  buildValidImei("35982413123456"), // iPhone 12 (Clean)
+  buildValidImei("35463810987654"), // Galaxy A30 (Clean)
 ];

@@ -97,7 +97,7 @@ export function PartnerAlerts({ alerts, telegramLinked, telegramAvailable }: Pro
             <li key={a.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3">
               <div className="min-w-0">
                 <p className="text-sm font-semibold text-slate-900 dark:text-white">
-                  {a.model ?? "-"}
+                  {a.model || "-"}
                   {a.contractNumber ? (
                     <span className="font-normal text-slate-600 dark:text-slate-400"> · {a.contractNumber}</span>
                   ) : null}

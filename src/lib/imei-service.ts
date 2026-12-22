@@ -1,5 +1,6 @@
 import { validateImeiLuhn, LuhnValidationResult, parseOptionalSerial } from "./luhn";
-import { decodeTac, TacDeviceInfo } from "./tac-db";
+import type { TacDeviceInfo } from "./device-name";
+import { decodeTac } from "./tac-db";
 import {
   findActiveApprovedRecordsByImei,
   findApprovedImeiBySerial,

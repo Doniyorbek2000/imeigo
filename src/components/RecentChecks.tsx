@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { ChevronRight } from "lucide-react";
 import { useApp } from "./AppProvider";
 import type { ImeiLookupResponse, RiskVerdict } from "@/lib/imei-service";
-import { deviceName } from "@/lib/tac-db";
+import { deviceName } from "@/lib/device-name";
 
 const STORAGE_KEY = "imego_recent_checks";
 const MAX_ITEMS = 50; // the app History tab lists them all; the website card shows the first few

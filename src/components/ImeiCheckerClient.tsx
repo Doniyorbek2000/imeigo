@@ -23,7 +23,7 @@ import { isStandalone } from "./install/useInstallPrompt";
 import { ImeiResultView } from "./ImeiResultView";
 import { verdictCopy } from "./VerdictCard";
 import { parseOptionalSerial, validateImeiLuhn } from "@/lib/luhn";
-import { deviceName } from "@/lib/tac-db";
+import { deviceName } from "@/lib/device-name";
 import type { ImeiLookupResponse, RiskVerdict } from "@/lib/imei-service";
 import { SAMPLE_CLEAN_TEST_IMEIS, SEED_IMEI_RECORDS } from "@/lib/seed-data";
 

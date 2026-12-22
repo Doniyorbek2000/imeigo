@@ -5,7 +5,7 @@ import { DICTIONARIES } from "../i18n";
 import { lookupImei, lookupSerial, type ImeiLookupResponse, type RiskVerdict } from "../imei-service";
 import { extractImeis, extractImeisFromText } from "../imei-text";
 import { allow } from "../rate-limit";
-import { deviceName } from "../tac-db";
+import { deviceName } from "../device-name";
 import { chatIdOf, downloadTelegramFile, ERROR_TEXT, screen, SCREEN_HOME, tapped, when } from "./bot-kit";
 
 /** The public part of the bot: an IMEI, a serial number or a photo of the barcode in, the same verdict as the site out. */

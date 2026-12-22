@@ -5,7 +5,9 @@ import {
   computeImeiCheckDigit,
   validateImeiLuhn,
 } from "../src/lib/luhn";
+import { deviceName } from "../src/lib/device-name";
 import { decodeTac } from "../src/lib/tac-db";
+import { tidyDevice } from "../src/lib/tac-names";
 import {
   SAMPLE_CLEAN_TEST_IMEIS,
   SEED_IMEI_RECORDS,
@@ -37,19 +39,38 @@ test("Luhn validator strips spaces and dashes and rejects wrong lengths", () => 
   assert.equal(validateImeiLuhn("35891244019283A").isValid, false);
 });
 
-test("TAC decoder identifies Uzbekistan popular phone models", () => {
-  const iphone = decodeTac("358912440192830");
-  assert.equal(iphone.brand, "Apple");
-  assert.equal(iphone.model, "iPhone 15 Pro Max");
-  assert.equal(iphone.recognized, true);
+test("TAC decoder names real phones from the model database", () => {
+  const names = (tac: string) => deviceName(decodeTac(tac));
+  assert.equal(names("862244065102759"), "Xiaomi Note 12 Pro 4G");
+  assert.equal(names("35463810"), "Samsung Galaxy A30");
+  assert.equal(names("35891244"), "Tecno Spark 10 Pro");
+  assert.equal(names("86782908"), "OnePlus 15");
+  // First and last lines of the file, and a TAC with leading zeros.
+  assert.equal(decodeTac("99002176").recognized, true);
+  assert.equal(names("01174300"), "Apple iPhone 3G");
+});
 
-  const samsung = decodeTac("352678901122330");
-  assert.equal(samsung.brand, "Samsung");
-  assert.equal(samsung.model, "Galaxy S24 Ultra");
+test("Unknown or broken TAC gives no name instead of a guess", () => {
+  for (const raw of ["35614582998877", "3546", "", "abc"]) {
+    const device = decodeTac(raw);
+    assert.deepEqual([device.brand, device.model, device.recognized], ["", "", false], raw);
+  }
+});
 
-  const xiaomi = decodeTac("864201065544330");
-  assert.equal(xiaomi.brand, "Xiaomi");
-  assert.equal(xiaomi.model, "Redmi Note 13 Pro 5G");
+test("TAC source names are tidied, and rows that name no device are dropped", () => {
+  assert.deepEqual(tidyDevice("SAMSUNG", "SAMSUNG GALAXY A30S, Samsung SM-A307FN/DS2019"), { brand: "Samsung", model: "Galaxy A30S" });
+  assert.deepEqual(tidyDevice("ZTE", "ZTE, ZTE BLADE X10 II"), { brand: "ZTE", model: "Blade X10 II" });
+  assert.deepEqual(tidyDevice("OPPO", "OPPO CPH2737, Oppo CPH2737, Oppo Reno 14 5G, 2025"), { brand: "OPPO", model: "Reno 14 5G" });
+  assert.deepEqual(tidyDevice("OPPO", "OPPO CPH3037"), { brand: "OPPO", model: "CPH3037" });
+  assert.deepEqual(tidyDevice("ZTE", "ZTE"), { brand: "ZTE", model: "" });
+  assert.equal(tidyDevice("GOOGLE", "GOOGLE, N/A, GOOGLE THIS IS A TEST IMEI TO BE USED"), null);
+  assert.equal(tidyDevice("X", "X <a href=x>"), null);
+});
+
+test("Demo records carry the same names as the model database", () => {
+  for (const r of SEED_IMEI_RECORDS) {
+    assert.deepEqual([r.brand, r.model], [decodeTac(r.imei).brand, decodeTac(r.imei).model], r.id);
+  }
 });
 
 test("All seeded IMEIs have valid Luhn checksums and cover all statuses", () => {
