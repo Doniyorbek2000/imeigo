@@ -282,11 +282,14 @@ export function LoginForm({ demoAccounts, onLoggedIn }: {
     <>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label htmlFor={emailId} className="field-label">Email</label>
+            <label htmlFor={emailId} className="field-label">Login yoki email</label>
+            {/* type="text": the super admin login is a bare number, which type="email" would block. */}
             <input
               id={emailId}
-              type="email"
+              type="text"
               autoComplete="username"
+              autoCapitalize="none"
+              spellCheck={false}
               className="input-field"
               value={form.email}
               onChange={(e) => setForm((p) => ({ ...p, email: e.target.value }))}
