@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
-import { AlertCircle, CheckCircle2, Loader2, LogOut, ShieldCheck, X, type LucideIcon } from "lucide-react";
+import { AlertCircle, CheckCircle2, Loader2, LogOut, X, type LucideIcon } from "lucide-react";
 import { BASE_PATH } from "@/lib/base-path";
 
 export type SessionUser = { userId: string; email: string; role: string; storeId: string | null };
@@ -88,12 +88,13 @@ export function Modal({ title, icon: Icon, onClose, children, size = "max-w-lg" 
   );
 }
 
-/** Brand mark from the kit sidebar: frosted tile with the shield, product name, small caption. */
+/** Brand mark from the kit sidebar: white tile with the IMEGO logo, product name, small caption. */
 export function BrandMark({ caption }: { caption: string }) {
   return (
     <div className="flex min-w-0 items-center gap-3">
-      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-white/15 text-white ring-1 ring-white/25">
-        <ShieldCheck aria-hidden className="h-5 w-5" />
+      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white p-1 shadow-sm">
+        {/* eslint-disable-next-line @next/next/no-img-element -- static brand PNG under the /mdm base path */}
+        <img src={`${BASE_PATH}/brand/imego-logo-128.png`} alt="" width={36} height={36} className="h-9 w-9 object-contain" />
       </span>
       <span className="min-w-0">
         <span className="block truncate font-display text-base font-extrabold leading-6 text-white">NasiyaGuard MDM</span>
