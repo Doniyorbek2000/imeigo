@@ -24,6 +24,8 @@ export async function GET(req: NextRequest) {
       serverUrl,
       storeId: device.storeId,
       enrollmentCode: device.enrollmentCode,
+      apkUrl: process.env.ANDROID_AGENT_APK_URL || undefined,
+      apkChecksum: process.env.ANDROID_AGENT_SIGNATURE_CHECKSUM || undefined,
     });
     return NextResponse.json({
       enrollmentCode: device.enrollmentCode,

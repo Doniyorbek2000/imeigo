@@ -36,6 +36,7 @@ class QrScanActivity : AppCompatActivity() {
         const val EXTRA_ENROLLMENT_CODE = "enrollment_code"
         const val EXTRA_SERVER_URL      = "server_url"
         const val EXTRA_STORE_ID        = "store_id"
+        private const val REQUEST_QR = 101
     }
 
     private val requestCamera =
@@ -114,7 +115,9 @@ class QrScanActivity : AppCompatActivity() {
         }
 
         try {
-            val json = org.json.JSONObject(trimmed)
+            // The dashboard QR is the Android setup JSON: our values sit in its extras bundle.
+            val root = org.json.JSONObject(trimmed)
+            val json = root.optJSONObject("android.app.extra.PROVISIONING_ADMIN_EXTRAS_BUNDLE") ?: root
             val result = Intent().apply {
                 putExtra(EXTRA_ENROLLMENT_CODE, json.optString("enrollment_code"))
                 putExtra(EXTRA_SERVER_URL,       json.optString("server_url"))
@@ -126,9 +129,5 @@ class QrScanActivity : AppCompatActivity() {
             setResult(RESULT_CANCELED)
         }
         finish()
-    }
-
-    companion object {
-        private const val REQUEST_QR = 101
     }
 }

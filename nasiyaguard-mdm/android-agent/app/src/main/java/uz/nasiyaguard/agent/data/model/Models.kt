@@ -36,7 +36,7 @@ data class EnrollResponse(
     @SerializedName("deviceId")       val deviceId: String?,
     @SerializedName("status")         val status: String?,        // DeviceStatus as string
     @SerializedName("lockMessage")    val lockMessage: String?,
-    @SerializedName("error")          val error: String?          // "NOT_FOUND" | "IMEI_MISMATCH"
+    @SerializedName("storePhone")     val storePhone: String?     // for the "call the store" button
 )
 
 // ─── Heartbeat / Status ───────────────────────────────────────────────────────

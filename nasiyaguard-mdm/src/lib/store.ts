@@ -8,7 +8,9 @@ import * as net from "net";
 import * as fs from "fs";
 import * as path from "path";
 import * as crypto from "crypto";
+import type { Prisma } from "@prisma/client";
 import bcrypt from "bcryptjs";
+import { splitPayment } from "./payment-split";
 import { prisma } from "./prisma";
 import { syncToImeiRegistry } from "./registry-sync";
 import type { NewStoreInput } from "./new-store";
@@ -478,7 +480,9 @@ export async function bindAgentToDevice(data: {
 }): Promise<StoredDevice | "NOT_FOUND" | "IMEI_MISMATCH"> {
   const device = await findDeviceByEnrollmentCode(data.enrollmentCode);
   if (!device) return "NOT_FOUND";
-  if (device.imei !== data.imei) return "IMEI_MISMATCH";
+  // iOS never tells an app the IMEI, so the iPhone agent sends "": there the secret code alone is the proof.
+  const imeiHidden = device.platform === "IOS" && data.imei === "";
+  if (device.imei !== data.imei && !imeiHidden) return "IMEI_MISMATCH";
   return withDb(
     async () =>
       toStoredDevice(
@@ -649,14 +653,19 @@ export async function markCommandExecuted(commandId: string, deviceId: string): 
 
 // ─── Payment operations ───────────────────────────────────────────────────────
 
+/** Payments of one device run one after another, so each sees the installments the last one left open. */
+async function lockDevice(tx: Prisma.TransactionClient, deviceId: string): Promise<void> {
+  await tx.$executeRaw`SELECT 1 FROM "Device" WHERE "id" = ${deviceId} FOR UPDATE`;
+}
+
 export type PaymentResult = {
   outcome: "APPLIED" | "DUPLICATE" | "DEVICE_NOT_FOUND";
   device: StoredDevice | null;
 };
 
 /**
- * Records a gateway payment exactly once per transactionId: marks the earliest open
- * schedule as paid (or records an unscheduled payment) and flips the device to
+ * Records a gateway payment exactly once per transactionId: spreads it over the open
+ * installments (see splitPayment; the rest is an unscheduled payment) and flips the device to
  * PAID_OFF when the debt is fully covered.
  */
 export async function markPaymentPaid(data: {
@@ -668,6 +677,7 @@ export async function markPaymentPaid(data: {
   const result = await withDb<PaymentResult>(
     async () =>
       prisma.$transaction(async (tx) => {
+        await lockDevice(tx, data.deviceId);
         const device = await tx.device.findUnique({ where: { id: data.deviceId } });
         if (!device) return { outcome: "DEVICE_NOT_FOUND", device: null };
         const dup = await tx.paymentSchedule.findUnique({
@@ -675,30 +685,32 @@ export async function markPaymentPaid(data: {
         });
         if (dup) return { outcome: "DUPLICATE", device: toStoredDevice(device) };
 
-        const paid = {
-          status: "PAID" as const,
-          paidAt: new Date(),
-          provider: data.provider,
-          transactionId: data.transactionId,
-        };
         const open = { in: ["PENDING", "OVERDUE"] as ("PENDING" | "OVERDUE")[] };
-        const schedule = await tx.paymentSchedule.findFirst({
+        const schedules = await tx.paymentSchedule.findMany({
           where: { deviceId: device.id, status: open },
           orderBy: { dueDate: "asc" },
         });
-        const extraRow = (dueDate: Date) =>
-          tx.paymentSchedule.create({ data: { deviceId: device.id, dueDate, amount: data.amount, ...paid } });
-        if (schedule && data.amount < schedule.amount) {
-          // Partial payment: the installment keeps the rest due, the paid part is its own row.
-          await tx.paymentSchedule.update({ where: { id: schedule.id }, data: { amount: { decrement: data.amount } } });
-          await extraRow(schedule.dueDate);
-        } else if (schedule) {
-          // Conditional: if a manual "paid" raced us, book this payment as its own row instead.
-          const { count } = await tx.paymentSchedule.updateMany({ where: { id: schedule.id, status: open }, data: paid });
-          if (count !== 1) await extraRow(new Date());
-        } else {
-          await extraRow(new Date());
+        const paid = { status: "PAID" as const, paidAt: new Date(), provider: data.provider };
+        // The unique transactionId goes on the first row this payment books: that is what makes it apply once.
+        let transactionId: string | null = data.transactionId;
+        const takeId = () => {
+          const id = transactionId;
+          transactionId = null;
+          return id;
+        };
+        const addPaidRow = (dueDate: Date, amount: number) =>
+          tx.paymentSchedule.create({ data: { deviceId: device.id, dueDate, amount, ...paid, transactionId: takeId() } });
+
+        const { covered, partial, extra } = splitPayment(schedules, data.amount);
+        for (const id of covered) {
+          await tx.paymentSchedule.update({ where: { id }, data: { ...paid, transactionId: takeId() } });
         }
+        if (partial) {
+          // The installment keeps the rest due, the paid part is its own row.
+          const row = await tx.paymentSchedule.update({ where: { id: partial.id }, data: { amount: { decrement: partial.amount } } });
+          await addPaidRow(row.dueDate, partial.amount);
+        }
+        if (extra > 0) await addPaidRow(new Date(), extra);
         // Atomic increment: two payments landing together must both count.
         let updated = await tx.device.update({
           where: { id: device.id },
@@ -715,31 +727,31 @@ export async function markPaymentPaid(data: {
       if (db.paymentSchedules.some((s) => s.transactionId === data.transactionId)) {
         return { outcome: "DUPLICATE", device: db.devices[di] };
       }
-      const paid = {
-        status: "PAID" as const,
-        paidAt: new Date().toISOString(),
-        provider: data.provider,
-        transactionId: data.transactionId,
+      const paid = { status: "PAID" as const, paidAt: new Date().toISOString(), provider: data.provider };
+      let transactionId: string | null = data.transactionId;
+      const takeId = () => {
+        const id = transactionId;
+        transactionId = null;
+        return id;
       };
       const open = db.paymentSchedules
         .filter((s) => s.deviceId === data.deviceId && s.status !== "PAID")
-        .sort((a, b) => a.dueDate.localeCompare(b.dueDate))[0];
-      if (open && data.amount < open.amount) {
-        const si = db.paymentSchedules.findIndex((s) => s.id === open.id);
-        db.paymentSchedules[si] = { ...open, amount: open.amount - data.amount };
-        db.paymentSchedules.push({ id: nanoid(), deviceId: data.deviceId, dueDate: open.dueDate, amount: data.amount, ...paid });
-      } else if (open) {
-        const si = db.paymentSchedules.findIndex((s) => s.id === open.id);
-        db.paymentSchedules[si] = { ...open, ...paid };
-      } else {
-        db.paymentSchedules.push({
-          id: nanoid(),
-          deviceId: data.deviceId,
-          dueDate: paid.paidAt,
-          amount: data.amount,
-          ...paid,
-        });
+        .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+      const addPaidRow = (dueDate: string, amount: number) =>
+        db.paymentSchedules.push({ id: nanoid(), deviceId: data.deviceId, dueDate, amount, ...paid, transactionId: takeId() });
+
+      const { covered, partial, extra } = splitPayment(open, data.amount);
+      for (const id of covered) {
+        const si = db.paymentSchedules.findIndex((s) => s.id === id);
+        db.paymentSchedules[si] = { ...db.paymentSchedules[si], ...paid, transactionId: takeId() };
       }
+      if (partial) {
+        const si = db.paymentSchedules.findIndex((s) => s.id === partial.id);
+        const row = db.paymentSchedules[si];
+        db.paymentSchedules[si] = { ...row, amount: row.amount - partial.amount };
+        addPaidRow(row.dueDate, partial.amount);
+      }
+      if (extra > 0) addPaidRow(paid.paidAt, extra);
       const device = db.devices[di];
       const paidAmount = device.paidAmount + data.amount;
       db.devices[di] = {
@@ -794,6 +806,7 @@ export async function setScheduleStatusManually(data: {
   const result = await withDb<ManualScheduleResult>(
     async () =>
       prisma.$transaction(async (tx) => {
+        await lockDevice(tx, data.deviceId);
         const existing = await tx.paymentSchedule.findUnique({ where: { id: data.scheduleId } });
         const device = await tx.device.findUnique({ where: { id: data.deviceId } });
         if (!existing || !device || existing.deviceId !== device.id) return { outcome: "NOT_FOUND" as const };
@@ -906,6 +919,7 @@ export async function getGatewayTx(id: string): Promise<StoredGatewayTx | null> 
   );
 }
 
+/** Creates the transaction; one already there is returned untouched, so a late duplicate Create can't reopen a paid one. */
 export async function saveGatewayTx(tx: StoredGatewayTx): Promise<StoredGatewayTx> {
   const row = {
     ...tx,
@@ -916,10 +930,12 @@ export async function saveGatewayTx(tx: StoredGatewayTx): Promise<StoredGatewayT
   return withDb(
     async () =>
       toStoredGatewayTx(
-        await prisma.gatewayTransaction.upsert({ where: { id: tx.id }, create: row, update: row })
+        await prisma.gatewayTransaction.upsert({ where: { id: tx.id }, create: row, update: {} })
       ),
     (db) => {
-      const list = (db.gatewayTransactions ?? []).filter((t) => t.id !== tx.id);
+      const list = db.gatewayTransactions ?? [];
+      const saved = list.find((t) => t.id === tx.id);
+      if (saved) return saved;
       db.gatewayTransactions = [...list, tx];
       writeDemoDb(db);
       return tx;

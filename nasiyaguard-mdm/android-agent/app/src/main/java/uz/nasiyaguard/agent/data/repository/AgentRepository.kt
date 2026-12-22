@@ -34,22 +34,22 @@ class AgentRepository(private val dataStore: AgentDataStore) {
                 fcmToken       = fcmToken
             )
         )
-        val body = response.body()
-            ?: throw IllegalStateException("Empty response body (HTTP ${response.code()})")
-
-        when {
-            body.ok == true && body.deviceId != null -> {
-                // Persist device ID and initial status
-                dataStore.saveEnrollmentResult(
-                    deviceId = body.deviceId,
-                    status   = body.status ?: DeviceStatus.ACTIVE.name
-                )
-                body
-            }
-            body.error == "NOT_FOUND"    -> throw EnrollException.NotFound()
-            body.error == "IMEI_MISMATCH" -> throw EnrollException.ImeiMismatch()
-            else -> throw EnrollException.Unknown(body.error ?: "Unknown error")
+        // Retrofit leaves body() null on an error, so the HTTP code tells which one it is.
+        when (response.code()) {
+            404 -> throw EnrollException.NotFound()
+            409 -> throw EnrollException.ImeiMismatch()
         }
+        val body = response.body()
+        val deviceId = body?.deviceId
+            ?: throw EnrollException.Unknown("HTTP ${response.code()}")
+
+        // Persist device ID and initial status
+        dataStore.saveEnrollmentResult(
+            deviceId = deviceId,
+            status   = body.status ?: DeviceStatus.ACTIVE.name
+        )
+        body.storePhone?.let { dataStore.saveStorePhone(it) }
+        body
     }.also { result ->
         result.onFailure { Log.e(TAG, "enroll failed: ${it.message}", it) }
     }

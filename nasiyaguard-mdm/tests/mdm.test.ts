@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { normalizeImei } from "../src/lib/imei";
+import { prisma } from "../src/lib/prisma";
 import { toRegistryStatus } from "../src/lib/registry-sync";
 import {
   authenticateMdmUser,
@@ -270,4 +271,56 @@ test("a store whose verification was withdrawn can unlock but not lock", async (
   assert.ok(device && device !== "NO_CREDITS");
   assert.equal(await issueCommand({ deviceId: device.id, command: "LOCK", issuedBy: "test" }), null);
   assert.ok(await issueCommand({ deviceId: device.id, command: "UNLOCK", issuedBy: "test" }));
+});
+
+test("one payment covering several installments marks them all and splits the last", async () => {
+  const device = await newDevice(900_000);
+  assert.ok(device && device !== "NO_CREDITS");
+  const plan = ["2027-01-01", "2027-02-01", "2027-03-01"].map((day, i) => ({
+    id: `multi-${i}-${device.id}`, deviceId: device.id, dueDate: `${day}T00:00:00.000Z`, amount: 300_000,
+    status: "PENDING" as const, paidAt: null, provider: null, transactionId: null,
+  }));
+  await withDb(
+    async () => void (await prisma.paymentSchedule.createMany({ data: plan })),
+    (db) => {
+      db.paymentSchedules.push(...plan);
+      writeDemoDb(db);
+    }
+  );
+  const pay = { deviceId: device.id, amount: 500_000, provider: "PAYME" as const, transactionId: `PAYME:multi-${device.id}` };
+
+  assert.equal((await markPaymentPaid(pay)).outcome, "APPLIED");
+  assert.equal((await markPaymentPaid(pay)).outcome, "DUPLICATE");
+
+  const rows = await withDb<{ id: string; amount: number; status: string }[]>(
+    () => prisma.paymentSchedule.findMany({ where: { deviceId: device.id } }),
+    (db) => db.paymentSchedules.filter((r) => r.deviceId === device.id)
+  );
+  const row = (i: number) => rows.find((r) => r.id === plan[i].id);
+  assert.equal(row(0)?.status, "PAID");
+  assert.deepEqual([row(1)?.status, row(1)?.amount], ["PENDING", 100_000]);
+  assert.deepEqual([row(2)?.status, row(2)?.amount], ["PENDING", 300_000]);
+  const paid = rows.filter((r) => r.status === "PAID").reduce((sum, r) => sum + r.amount, 0);
+  assert.equal(paid, pay.amount);
+  assert.equal((await findDeviceById(device.id))?.paidAmount, pay.amount);
+});
+
+test("the iPhone agent enrolls without an IMEI, an Android one can't", async () => {
+  const { POST } = await import("../src/app/api/device/enroll/route");
+  const { NextRequest } = await import("next/server");
+  const call = async (platform: "IOS" | "ANDROID") => {
+    const device = await enrollDevice({
+      imei: randomImei(), serialNumber: "SN-AGENT", model: "Test Phone", platform,
+      customerName: "Test", customerPhone: "+998900000000", totalDebt: 100_000, storeId: "store-001",
+    });
+    assert.ok(device && device !== "NO_CREDITS");
+    const res = await POST(new NextRequest("http://x/api/device/enroll", {
+      method: "POST", body: JSON.stringify({ enrollmentCode: device.enrollmentCode, imei: "" }),
+    }));
+    return { device, status: res.status, body: await res.json() };
+  };
+  const ios = await call("IOS");
+  assert.equal(ios.status, 200);
+  assert.equal(ios.body.deviceId, ios.device.id);
+  assert.equal((await call("ANDROID")).status, 409);
 });

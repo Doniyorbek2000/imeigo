@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { bindAgentToDevice } from "@/lib/store";
+import { bindAgentToDevice, getStoreById } from "@/lib/store";
 
 /**
  * Called by the agent on the phone right after provisioning.
@@ -33,7 +33,11 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({
       ok: true,
-      device: { id: result.id, status: result.status, lockMessage: result.lockMessage },
+      // Flat: both agents read these at the top level.
+      deviceId: result.id,
+      status: result.status,
+      lockMessage: result.lockMessage,
+      storePhone: (await getStoreById(result.storeId))?.phone ?? null,
     });
   } catch (err) {
     console.error("[device/enroll]", err);

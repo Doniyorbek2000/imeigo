@@ -20,20 +20,23 @@ final class AgentRepository {
     ) async throws {
         guard !enrollmentCode.isEmpty else { throw AgentError.notEnrolled }
 
-        let response = try await api.enroll(
-            EnrollRequest(
-                enrollmentCode: enrollmentCode,
-                imei:           DeviceInfo.imei,
-                fcmToken:       fcmToken
+        let response: EnrollResponse
+        do {
+            response = try await api.enroll(
+                EnrollRequest(
+                    enrollmentCode: enrollmentCode,
+                    imei:           DeviceInfo.imei,
+                    fcmToken:       fcmToken
+                )
             )
-        )
+        } catch AgentError.httpError(404, _) {
+            throw AgentError.enrollNotFound
+        } catch AgentError.httpError(409, _) {
+            throw AgentError.enrollImeiMismatch
+        }
 
         guard response.ok, let deviceId = response.deviceId else {
-            switch response.error {
-            case "NOT_FOUND":    throw AgentError.enrollNotFound
-            case "IMEI_MISMATCH": throw AgentError.enrollImeiMismatch
-            default: throw AgentError.serverError(response.error ?? "Unknown")
-            }
+            throw AgentError.serverError("Unknown")
         }
 
         await MainActor.run {
@@ -41,8 +44,8 @@ final class AgentRepository {
                 deviceId: deviceId,
                 status:   response.status ?? DeviceStatus.active.rawValue
             )
-            if let msg = response.lockMessage {
-                store.saveStorePhone(msg) // server may embed store phone in lockMessage
+            if let phone = response.storePhone {
+                store.saveStorePhone(phone)
             }
         }
     }

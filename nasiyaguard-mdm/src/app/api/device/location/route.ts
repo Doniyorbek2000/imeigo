@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { updateDeviceHeartbeat } from "@/lib/store";
+import { getPendingCommands, markCommandExecuted, updateDeviceHeartbeat } from "@/lib/store";
 
 const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : undefined);
 
@@ -24,6 +24,12 @@ export async function POST(req: NextRequest) {
     });
     if (!device) {
       return NextResponse.json({ error: "Device not found" }, { status: 404 });
+    }
+
+    // Agents do not acknowledge GET_LOCATION: the coordinates are the answer.
+    if (body.latitude != null && body.longitude != null) {
+      const asked = (await getPendingCommands(device.id)).filter((c) => c.command === "GET_LOCATION");
+      for (const c of asked) await markCommandExecuted(c.id, device.id);
     }
 
     return NextResponse.json({ ok: true });

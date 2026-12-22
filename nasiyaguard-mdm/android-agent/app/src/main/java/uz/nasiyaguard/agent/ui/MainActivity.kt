@@ -29,6 +29,21 @@ class MainActivity : AppCompatActivity() {
     }
 
     // ── Device admin request launcher ─────────────────────────────────────────
+    private val scanQr =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            val code = result.data?.getStringExtra(QrScanActivity.EXTRA_ENROLLMENT_CODE)
+            if (result.resultCode != RESULT_OK || code.isNullOrBlank()) return@registerForActivityResult
+            binding.etEnrollmentCode.setText(code)
+            val serverUrl = result.data?.getStringExtra(QrScanActivity.EXTRA_SERVER_URL)
+            if (!serverUrl.isNullOrBlank()) {
+                viewModel.saveProvisioningData(
+                    enrollmentCode = code,
+                    serverUrl      = serverUrl,
+                    storeId        = result.data?.getStringExtra(QrScanActivity.EXTRA_STORE_ID) ?: ""
+                )
+            }
+        }
+
     private val requestDeviceAdmin =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
             if (result.resultCode == RESULT_OK) {
@@ -102,7 +117,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         binding.btnScanQr.setOnClickListener {
-            startActivity(Intent(this, QrScanActivity::class.java))
+            scanQr.launch(Intent(this, QrScanActivity::class.java))
         }
     }
 

@@ -18,7 +18,7 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { findDeviceByEnrollmentCode, findDeviceByImei } from "@/lib/store";
-import { withDb } from "@/lib/store";
+import { withDb, writeDemoDb } from "@/lib/store";
 import { prisma } from "@/lib/prisma";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -142,6 +142,7 @@ async function handleTokenUpdate(body: CheckInBody): Promise<NextResponse> {
           fcmToken: body.Token!,
           lastSeen: new Date().toISOString(),
         };
+        writeDemoDb(db);
       }
     }
   );
@@ -167,7 +168,10 @@ async function handleCheckOut(body: CheckInBody): Promise<NextResponse> {
         },
         (db) => {
           const idx = db.devices.findIndex((d) => d.id === device.id);
-          if (idx !== -1) db.devices[idx] = { ...db.devices[idx], fcmToken: null };
+          if (idx !== -1) {
+            db.devices[idx] = { ...db.devices[idx], fcmToken: null };
+            writeDemoDb(db);
+          }
         }
       );
       console.info("[mdm/ios/checkin] Device checked out:", device.id);

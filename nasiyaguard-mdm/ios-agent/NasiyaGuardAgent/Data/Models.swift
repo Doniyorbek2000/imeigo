@@ -40,7 +40,7 @@ struct EnrollResponse: Decodable {
     let deviceId: String?
     let status: String?
     let lockMessage: String?
-    let error: String?
+    let storePhone: String?
 }
 
 // ─── Heartbeat ────────────────────────────────────────────────────────────────
@@ -87,6 +87,7 @@ enum AgentError: LocalizedError {
     case enrollNotFound
     case enrollImeiMismatch
     case serverError(String)
+    case httpError(Int, String)
     case networkError(Error)
     case decodingError(Error)
 
@@ -96,6 +97,7 @@ enum AgentError: LocalizedError {
         case .enrollNotFound:       return "Ro'yxatdan o'tkazish kodi topilmadi"
         case .enrollImeiMismatch:   return "IMEI mos kelmadi. Bu qurilma uchun kod emas."
         case .serverError(let m):   return "Server xatosi: \(m)"
+        case .httpError(let c, let b): return "Server xatosi: HTTP \(c): \(b)"
         case .networkError(let e):  return "Tarmoq xatosi: \(e.localizedDescription)"
         case .decodingError(let e): return "Ma'lumot xatosi: \(e.localizedDescription)"
         }

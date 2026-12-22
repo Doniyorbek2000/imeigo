@@ -21,6 +21,7 @@ const DEVICE_ADMIN_COMPONENT =
   "uz.nasiyaguard.agent/.receiver.MyDeviceAdminReceiver";
 const DEFAULT_APK_URL =
   "https://releases.nasiyaguard.uz/agent/nasiyaguard-agent-latest.apk";
+// Placeholder: Android refuses to install the agent until ANDROID_AGENT_SIGNATURE_CHECKSUM is set.
 const DEFAULT_APK_CHECKSUM =
   "sha256:0000000000000000000000000000000000000000000000000000000000000000";
 

@@ -29,16 +29,18 @@ final class ApiClient {
         latitude: Double?,
         longitude: Double?
     ) async throws -> DeviceStatusResponse {
-        var components = URLComponents()
-        components.path        = appendPath("api/device/status")
-        components.queryItems  = [
+        var components = URLComponents(
+            url: baseURL.appendingPathComponent("api/device/status"),
+            resolvingAgainstBaseURL: true
+        )
+        components?.queryItems = [
             URLQueryItem(name: "code",    value: code),
             URLQueryItem(name: "battery", value: String(battery)),
         ]
-        if let lat = latitude  { components.queryItems?.append(URLQueryItem(name: "lat", value: String(lat))) }
-        if let lon = longitude { components.queryItems?.append(URLQueryItem(name: "lon", value: String(lon))) }
+        if let lat = latitude  { components?.queryItems?.append(URLQueryItem(name: "lat", value: String(lat))) }
+        if let lon = longitude { components?.queryItems?.append(URLQueryItem(name: "lon", value: String(lon))) }
 
-        guard let url = components.url(relativeTo: baseURL) else {
+        guard let url = components?.url else {
             throw AgentError.serverError("Could not build status URL")
         }
         return try await get(url: url)
@@ -97,7 +99,7 @@ final class ApiClient {
         if let http = response as? HTTPURLResponse,
            !(200...299).contains(http.statusCode) {
             let body = String(data: data, encoding: .utf8) ?? "<empty>"
-            throw AgentError.serverError("HTTP \(http.statusCode): \(body)")
+            throw AgentError.httpError(http.statusCode, body)
         }
 
         do {
@@ -114,11 +116,5 @@ final class ApiClient {
             ?? "https://nasiyaguard.uz/mdm"
         let normalised = raw.hasSuffix("/") ? raw : raw + "/"
         return URL(string: normalised) ?? URL(string: "https://nasiyaguard.uz/mdm/")!
-    }
-
-    private func appendPath(_ path: String) -> String {
-        let base = AgentStore.shared.serverUrl ?? "https://nasiyaguard.uz/mdm"
-        let normalised = base.hasSuffix("/") ? base : base + "/"
-        return normalised + path
     }
 }

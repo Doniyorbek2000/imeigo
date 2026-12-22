@@ -18,6 +18,9 @@ export async function GET(req: NextRequest) {
   }
 }
 
+/** Far above any phone price, and inside the DB's 32-bit Int. */
+const MAX_DEBT = 1_000_000_000;
+
 function str(v: unknown): string {
   return typeof v === "string" ? v.trim() : "";
 }
@@ -71,8 +74,8 @@ export async function POST(req: NextRequest) {
     }
 
     const totalDebt = Number(body.totalDebt);
-    if (!Number.isInteger(totalDebt) || totalDebt <= 0) {
-      return NextResponse.json({ error: "totalDebt musbat butun son bo'lishi kerak" }, { status: 400 });
+    if (!Number.isInteger(totalDebt) || totalDebt <= 0 || totalDebt > MAX_DEBT) {
+      return NextResponse.json({ error: "Qarz summasi 1 dan 1 000 000 000 so'mgacha butun son bo'lishi kerak" }, { status: 400 });
     }
 
     const device = await enrollDevice({

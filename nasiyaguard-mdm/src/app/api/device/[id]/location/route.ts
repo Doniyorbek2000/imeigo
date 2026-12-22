@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { findDeviceByEnrollmentCode, withDb, writeDemoDb } from "@/lib/store";
-import { prisma } from "@/lib/prisma";
+import { findDeviceByEnrollmentCode, updateDeviceHeartbeat } from "@/lib/store";
 
 // Next 15: dynamic route params arrive as a Promise.
 type Params = { params: Promise<{ id: string }> };
@@ -31,30 +30,8 @@ export async function POST(req: NextRequest, { params }: Params) {
       return NextResponse.json({ error: "Qurilma topilmadi" }, { status: 404 });
     }
 
-    await withDb(
-      async () => {
-        await prisma.device.update({
-          where: { id: device.id },
-          data: {
-            latitude: body.latitude,
-            longitude: body.longitude,
-            lastSeen: new Date(),
-          },
-        });
-      },
-      (db) => {
-        const idx = db.devices.findIndex((d) => d.id === device.id);
-        if (idx !== -1) {
-          db.devices[idx] = {
-            ...db.devices[idx],
-            latitude: body.latitude!,
-            longitude: body.longitude!,
-            lastSeen: new Date().toISOString(),
-          };
-          writeDemoDb(db);
-        }
-      }
-    );
+    // Same path as the heartbeat: it drops impossible coordinates.
+    await updateDeviceHeartbeat({ enrollmentCode: body.code, latitude: body.latitude, longitude: body.longitude });
 
     return NextResponse.json({ ok: true });
   } catch (err) {

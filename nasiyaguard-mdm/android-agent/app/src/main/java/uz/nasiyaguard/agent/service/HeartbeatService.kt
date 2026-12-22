@@ -5,10 +5,12 @@ import android.app.admin.DevicePolicyManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ServiceInfo
 import android.location.Location
 import android.os.*
 import android.util.Log
 import androidx.core.app.NotificationCompat
+import androidx.core.app.ServiceCompat
 import com.google.android.gms.location.*
 import kotlinx.coroutines.*
 import uz.nasiyaguard.agent.R
@@ -136,7 +138,15 @@ class HeartbeatService : Service() {
 
     private fun startForegroundWithNotification() {
         val notification = buildForegroundNotification()
-        startForeground(NOTIF_ID_FOREGROUND, notification)
+        // Android 14 kills the app if it claims the location type without the location permission.
+        val hasLocation = checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION) ==
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+        val type = when {
+            Build.VERSION.SDK_INT < Build.VERSION_CODES.Q -> 0
+            hasLocation -> ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC or ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION
+            else -> ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
+        }
+        ServiceCompat.startForeground(this, NOTIF_ID_FOREGROUND, notification, type)
     }
 
     private fun buildForegroundNotification(): Notification {

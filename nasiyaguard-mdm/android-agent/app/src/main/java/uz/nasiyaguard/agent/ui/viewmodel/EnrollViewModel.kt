@@ -7,6 +7,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
+import uz.nasiyaguard.agent.BuildConfig
 import uz.nasiyaguard.agent.data.local.AgentDataStore
 import uz.nasiyaguard.agent.data.model.DeviceStatus
 import uz.nasiyaguard.agent.data.network.ApiClient
@@ -77,7 +78,7 @@ class EnrollViewModel(context: Context) : ViewModel() {
             // Persist the enrollment code if entered manually
             dataStore.saveProvisioningData(
                 enrollmentCode = enrollmentCode,
-                serverUrl      = serverUrl ?: ApiClient.service.toString(), // fallback default
+                serverUrl      = serverUrl ?: BuildConfig.DEFAULT_SERVER_URL,
                 storeId        = ""
             )
 
