@@ -16,7 +16,7 @@ const UPLOAD_ERRORS: Record<string, string> = {
 };
 
 const INPUT =
-  "min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900 outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/15 dark:border-slate-700 dark:bg-slate-950 dark:text-white";
+  "min-h-11 w-full rounded-2xl border border-slate-300 bg-white px-3 text-sm text-slate-900 outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/15 dark:border-slate-700 dark:bg-slate-950 dark:text-white";
 
 /** Home-screen ads: upload (image + optional title and link), show/hide, reorder, delete. */
 export function AdminBannersPanel() {
@@ -101,7 +101,7 @@ export function AdminBannersPanel() {
         bo'lmasa, standart banner chiqadi.
       </p>
 
-      <form onSubmit={upload} className="grid gap-2 rounded-xl border border-dashed border-slate-300 p-3 sm:grid-cols-2 dark:border-slate-700">
+      <form onSubmit={upload} className="grid gap-2 rounded-2xl border border-dashed border-slate-300 p-3 sm:grid-cols-2 dark:border-slate-700">
         <label className="sm:col-span-2">
           <span className="mb-1 block text-xs font-semibold text-slate-900 dark:text-slate-200">Rasm *</span>
           <input

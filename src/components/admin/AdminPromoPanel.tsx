@@ -50,7 +50,7 @@ export function AdminPromoPanel() {
   };
 
   return (
-    <AdminSection id="admin-promo" title="Aksiya: to'ldirishga bonus" icon={Gift} iconClassName="text-amber-600 dark:text-amber-400">
+    <AdminSection id="admin-promo" title="Aksiya: to'ldirishga bonus" icon={Gift} tone="amber">
       <p className="text-sm text-slate-600 dark:text-slate-400">
         Payme yoki Click orqali hamyon to&apos;ldirilganda, to&apos;langan summaning shu foizi qo&apos;shib beriladi. Masalan, 50% da
         10 000 so&apos;m to&apos;lasa, hamyonga 15 000 so&apos;m tushadi. 0% aksiyani o&apos;chiradi.
@@ -78,7 +78,7 @@ export function AdminPromoPanel() {
                       aria-pressed={percent === q}
                       onClick={() => setDraft((d) => ({ ...d, [a.key]: q }))}
                       className={`min-h-11 rounded-full px-4 text-sm font-semibold transition ${
-                        percent === q ? "bg-blue-600 text-white" : "bg-white text-slate-800 hover:bg-slate-100 dark:bg-slate-900 dark:text-slate-200"
+                        percent === q ? "bg-teal-700 text-white" : "bg-white text-slate-800 hover:bg-slate-100 dark:bg-slate-900 dark:text-slate-200"
                       }`}
                     >
                       {q === 0 ? "O'chiq" : `${q}%`}
@@ -95,7 +95,7 @@ export function AdminPromoPanel() {
                     step={1}
                     value={percent}
                     onChange={(e) => setDraft((d) => ({ ...d, [a.key]: Math.trunc(Number(e.target.value)) || 0 }))}
-                    className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-base text-slate-900 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100"
+                    className="mt-1 w-full rounded-2xl border border-slate-300 bg-white px-3 py-2.5 text-base text-slate-900 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100"
                   />
                 </label>
                 <p className="text-xs text-slate-600 dark:text-slate-400">

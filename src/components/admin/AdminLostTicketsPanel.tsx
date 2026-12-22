@@ -55,7 +55,7 @@ export function AdminLostTicketsPanel() {
       id="admin-lost-tickets-title"
       title="IMEI'siz arizalar"
       icon={SearchX}
-      iconClassName="text-rose-600 dark:text-rose-400"
+      tone="rose"
       chip={tickets ? <AdminChip tone={tickets.length > 0 ? "amber" : "slate"}>{tickets.length}</AdminChip> : undefined}
     >
       {error && (

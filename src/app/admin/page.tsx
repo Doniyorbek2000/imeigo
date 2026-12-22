@@ -19,6 +19,9 @@ import { DisputesPanel } from "@/components/DisputesPanel";
 import { StatusBadge } from "@/components/StatusBadge";
 import { AdminLogin } from "@/components/auth/AdminLogin";
 import { ADMIN_ITEM, AdminChip, AdminSection, BTN_DANGER_SOFT, BTN_PRIMARY } from "@/components/admin/AdminUi";
+import { CARD } from "@/components/owner/styles";
+import { ScreenGlow } from "@/components/app/ScreenGlow";
+import { ShieldBadge } from "@/components/app/ShieldBadge";
 import { AdminBannersPanel } from "@/components/admin/AdminBannersPanel";
 import { AdminFoundPanel } from "@/components/admin/AdminFoundPanel";
 import { AdminLostTicketsPanel } from "@/components/admin/AdminLostTicketsPanel";
@@ -130,13 +133,13 @@ export default function AdminPanelPage() {
   if (loading) {
     return (
       <div role="status" aria-busy="true" aria-label={t.adminPage.title} className="mx-auto max-w-6xl animate-pulse space-y-4 px-4 py-6 sm:space-y-6 sm:px-6 sm:py-8">
-        <div className="h-20 rounded-3xl bg-slate-200 dark:bg-slate-800" />
+        <div className="h-24 rounded-[1.75rem] bg-slate-200 dark:bg-slate-800" />
         <div className="grid grid-cols-2 gap-2 sm:gap-4 md:grid-cols-4">
           {[0, 1, 2, 3].map((i) => (
-            <div key={i} className="h-24 rounded-2xl bg-slate-200 dark:bg-slate-800" />
+            <div key={i} className="h-24 rounded-[1.75rem] bg-slate-200 dark:bg-slate-800" />
           ))}
         </div>
-        <div className="h-64 rounded-2xl bg-slate-200 dark:bg-slate-800" />
+        <div className="h-64 rounded-[1.75rem] bg-slate-200 dark:bg-slate-800" />
       </div>
     );
   }
@@ -149,15 +152,18 @@ export default function AdminPanelPage() {
   const pendingPartners = data.partners.filter((p) => !p.verified).length;
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
-      {/* Kit 11: deep-navy admin header bar */}
-      <header className="flex items-center justify-between gap-3 rounded-3xl bg-blue-950 px-4 py-4 text-white sm:px-6 sm:py-5 dark:border dark:border-slate-800 dark:bg-slate-900">
-        <div className="flex min-w-0 items-center gap-3">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-600 text-white">
-            <ShieldUser aria-hidden className="h-5 w-5" />
+    <div className="relative isolate mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
+      <ScreenGlow />
+      {/* Teal-kit hero: gradient card, frosted icon tile, faded shield on wide screens. */}
+      <header className="relative flex items-center justify-between gap-3 overflow-hidden rounded-[1.75rem] bg-gradient-to-br from-teal-500 via-teal-700 to-teal-900 px-4 py-5 text-white shadow-[0_18px_40px_-18px_rgba(15,118,110,0.7)] sm:px-6 sm:py-6">
+        <span aria-hidden className="pointer-events-none absolute -right-10 -top-16 h-48 w-48 rounded-full bg-white/10" />
+        <ShieldBadge className="pointer-events-none absolute -bottom-6 right-40 hidden h-28 w-28 opacity-30 md:block" />
+        <div className="relative flex min-w-0 items-center gap-3">
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white/15 text-white ring-1 ring-white/25">
+            <ShieldUser aria-hidden className="h-6 w-6" />
           </div>
           <div className="min-w-0">
-            <h1 className="text-base font-bold leading-snug text-white sm:text-xl">
+            <h1 className="font-display text-lg font-extrabold leading-snug text-white sm:text-2xl">
               {t.adminPage.title}
             </h1>
             <p className="mt-0.5 text-xs text-white/80 sm:text-sm">
@@ -168,7 +174,7 @@ export default function AdminPanelPage() {
         <button
           type="button"
           onClick={handleLogout}
-          className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full bg-white/10 px-4 text-xs font-semibold text-white transition-colors duration-150 hover:bg-white/20"
+          className="relative inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full bg-white/15 px-4 text-xs font-semibold text-white ring-1 ring-white/20 transition-colors duration-150 hover:bg-white/25"
         >
           <LogOut aria-hidden className="h-4 w-4" />
           {t.partnerPage.logoutBtn}
@@ -178,23 +184,26 @@ export default function AdminPanelPage() {
       {/* Platform Stats */}
       <dl className="mt-4 grid grid-cols-2 gap-2 sm:gap-4 md:grid-cols-4">
         {[
-          { label: a.statsChecksToday, value: data.stats.checksToday, Icon: Activity, icon: "text-blue-600 dark:text-blue-400", tone: "text-slate-900 dark:text-white" },
-          { label: a.statsFlagged, value: data.stats.flaggedDevicesPrevented, Icon: ShieldCheck, icon: "text-rose-500", tone: "text-rose-700 dark:text-rose-400" },
-          { label: a.statsPending, value: data.stats.pendingCount, Icon: Clock, icon: "text-amber-500", tone: "text-amber-800 dark:text-amber-400" },
-          { label: a.statsPartners, value: data.stats.activePartners, Icon: Store, icon: "text-emerald-600 dark:text-emerald-400", tone: "text-blue-800 dark:text-blue-400" },
+          { label: a.statsChecksToday, value: data.stats.checksToday, Icon: Activity, icon: "bg-teal-50 text-teal-700 dark:bg-teal-500/15 dark:text-teal-300", tone: "text-slate-900 dark:text-white" },
+          { label: a.statsFlagged, value: data.stats.flaggedDevicesPrevented, Icon: ShieldCheck, icon: "bg-rose-50 text-rose-600 dark:bg-rose-500/15 dark:text-rose-300", tone: "text-rose-700 dark:text-rose-400" },
+          { label: a.statsPending, value: data.stats.pendingCount, Icon: Clock, icon: "bg-amber-50 text-amber-600 dark:bg-amber-500/15 dark:text-amber-300", tone: "text-amber-800 dark:text-amber-400" },
+          { label: a.statsPartners, value: data.stats.activePartners, Icon: Store, icon: "bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-300", tone: "text-teal-800 dark:text-teal-300" },
         ].map(({ label, value, Icon, icon, tone }) => (
-          <div key={label} className="flex flex-col justify-between gap-1 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
-            <dt className="flex items-start gap-1.5 text-xs text-slate-600 dark:text-slate-400">
-              <Icon aria-hidden className={`mt-px h-3.5 w-3.5 shrink-0 ${icon}`} />
+          // dt and dd stay direct children of the row div (valid dl); flex-col-reverse shows the number first.
+          <div key={label} className={`flex flex-col-reverse justify-end gap-2 p-4 ${CARD}`}>
+            <dt className="flex items-center gap-2 text-xs font-semibold leading-tight text-slate-600 dark:text-slate-400">
+              <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${icon}`}>
+                <Icon aria-hidden className="h-4 w-4" />
+              </span>
               {label}
             </dt>
-            <dd className={`font-display text-2xl font-bold tabular-nums ${tone}`}>{value}</dd>
+            <dd className={`font-display text-3xl font-extrabold tabular-nums ${tone}`}>{value}</dd>
           </div>
         ))}
       </dl>
 
       {actionError && (
-        <p role="alert" className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300">
+        <p role="alert" className="mt-4 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300">
           {actionError}
         </p>
       )}
@@ -230,7 +239,7 @@ export default function AdminPanelPage() {
                     {rep.contactInfo && (
                       <>
                         {" · "}
-                        <a href={`tel:${rep.contactInfo.replace(/[^\d+]/g, "")}`} className="font-mono text-blue-700 underline underline-offset-4 dark:text-blue-400">
+                        <a href={`tel:${rep.contactInfo.replace(/[^\d+]/g, "")}`} className="font-mono text-teal-700 underline underline-offset-4 dark:text-teal-300">
                           {rep.contactInfo}
                         </a>
                       </>
@@ -307,7 +316,7 @@ export default function AdminPanelPage() {
                 {data.partners.map((p) => (
                   <tr
                     key={p.id}
-                    className={`align-top transition-opacity max-lg:mb-2 max-lg:rounded-xl max-lg:bg-slate-50 max-lg:px-3 max-lg:last:mb-0 max-lg:dark:bg-slate-800 ${
+                    className={`align-top transition-opacity max-lg:mb-2 max-lg:rounded-2xl max-lg:bg-slate-50 max-lg:px-3 max-lg:last:mb-0 max-lg:dark:bg-slate-800 ${
                       busyId === p.id ? "opacity-60" : ""
                     }`}
                   >

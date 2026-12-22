@@ -46,7 +46,7 @@ export function AdminFoundPanel() {
       id="admin-found-title"
       title="Topilgan telefonlar"
       icon={HandHeart}
-      iconClassName="text-violet-600 dark:text-violet-400"
+      tone="indigo"
       chip={reports ? <AdminChip tone={reports.length > 0 ? "amber" : "slate"}>{reports.length}</AdminChip> : undefined}
     >
       {error && (

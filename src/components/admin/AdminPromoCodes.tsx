@@ -7,7 +7,7 @@ import { ADMIN_ITEM, AdminChip, AdminSection, BTN_NEUTRAL_SOFT, BTN_PRIMARY } fr
 
 const som = (n: number) => n.toLocaleString("ru-RU").replace(/,/g, " ");
 const INPUT =
-  "mt-1 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-base text-slate-900 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100";
+  "mt-1 min-h-11 w-full rounded-2xl border border-slate-300 bg-white px-3 text-base text-slate-900 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100";
 const LABEL = "block text-xs font-semibold text-slate-700 dark:text-slate-300";
 const AUDIENCE: Record<PromoCodeAudience, string> = { ALL: "Hamma", USER: "Foydalanuvchilar", PARTNER: "Do'konlar" };
 const ERRORS: Record<string, string> = {
@@ -65,7 +65,7 @@ export function AdminPromoCodes() {
   const set = (key: keyof typeof form) => (e: { target: { value: string } }) => setForm((f) => ({ ...f, [key]: e.target.value }));
 
   return (
-    <AdminSection id="admin-promo-codes" title="Promokodlar" icon={Ticket} iconClassName="text-amber-600 dark:text-amber-400">
+    <AdminSection id="admin-promo-codes" title="Promokodlar" icon={Ticket} tone="amber">
       <p className="text-sm text-slate-600 dark:text-slate-400">
         Foydalanuvchi kodni hamyon sahifasida kiritadi, har bir kod bir hisobga bir marta. &quot;So&apos;m&quot; turi pulni darhol qo&apos;shadi,
         &quot;Foiz&quot; turi keyingi Payme/Click to&apos;ldirishga qo&apos;shimcha foiz beradi.
