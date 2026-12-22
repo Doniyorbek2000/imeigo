@@ -175,6 +175,8 @@ export interface Dictionary {
     checkedAt: string;
     /** Pill next to the check time: the lookup itself went through. */
     checkedOk: string;
+    /** Prefix of the Wikimedia photo credit, e.g. "Surat". */
+    photoCredit: string;
     share: string;
     copied: string;
     shareText: string;
@@ -762,6 +764,7 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
       imeiNumber: "IMEI raqami",
       checkedAt: "Tekshirilgan vaqt",
       checkedOk: "Ma'lumot muvaffaqiyatli tekshirildi",
+      photoCredit: "Surat",
       share: "Natijani ulashish",
       copied: "Havola nusxalandi",
       shareText: "IMEI tekshiruv natijasi",
@@ -1468,6 +1471,7 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
       imeiNumber: "Номер IMEI",
       checkedAt: "Время проверки",
       checkedOk: "Данные успешно проверены",
+      photoCredit: "Фото",
       share: "Поделиться результатом",
       copied: "Ссылка скопирована",
       shareText: "Результат проверки IMEI",
@@ -2174,6 +2178,7 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
       imeiNumber: "IMEI number",
       checkedAt: "Checked at",
       checkedOk: "Lookup completed",
+      photoCredit: "Photo",
       share: "Share result",
       copied: "Link copied",
       shareText: "IMEI check result",

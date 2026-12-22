@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   AlertTriangle,
   BadgeCheck,
@@ -136,13 +136,39 @@ function CopyImei({ imei }: { imei: string }) {
   );
 }
 
-/** A generic phone, never the checked model: the picture must not claim more than the TAC does. */
-function PhonePicture() {
+type DevicePhoto = { url: string; sourceUrl: string; credit: string };
+
+/** The Wikimedia photo of the TAC's exact model, fetched after the verdict shows; null while loading or when there is none. */
+function useDevicePhoto(tac: string, recognized: boolean): DevicePhoto | null {
+  const [photo, setPhoto] = useState<DevicePhoto | null>(null);
+  useEffect(() => {
+    setPhoto(null);
+    if (!recognized || !/^\d{8}$/.test(tac)) return;
+    const controller = new AbortController();
+    fetch(`/api/device-photo?tac=${tac}`, { signal: controller.signal })
+      .then((res) => (res.ok ? (res.json() as Promise<{ photo: DevicePhoto | null }>) : { photo: null }))
+      .then((data) => setPhoto(data.photo))
+      .catch(() => undefined); // no photo: the drawn phone stays
+    return () => controller.abort();
+  }, [tac, recognized]);
+  return photo;
+}
+
+/** The model's photo when Wikimedia has one, else a generic phone that claims no more than the TAC does. */
+function PhonePicture({ photo }: { photo: DevicePhoto | null }) {
+  const [isBroken, setIsBroken] = useState(false);
+  const box =
+    "flex w-20 shrink-0 items-center justify-center self-stretch overflow-hidden rounded-[1.25rem] bg-gradient-to-br from-teal-50 to-white shadow-inner max-[359px]:hidden dark:from-slate-800 dark:to-slate-900";
+  if (photo && !isBroken) {
+    return (
+      <span aria-hidden="true" className={`${box} bg-white p-1.5 dark:bg-white`}>
+        {/* eslint-disable-next-line @next/next/no-img-element -- remote Wikimedia thumbnail, already sized */}
+        <img src={photo.url} alt="" referrerPolicy="no-referrer" onError={() => setIsBroken(true)} className="max-h-36 w-full object-contain" />
+      </span>
+    );
+  }
   return (
-    <span
-      aria-hidden="true"
-      className="flex w-20 shrink-0 items-center justify-center self-stretch rounded-[1.25rem] bg-gradient-to-br from-teal-50 to-white shadow-inner max-[359px]:hidden dark:from-slate-800 dark:to-slate-900"
-    >
+    <span aria-hidden="true" className={box}>
       <span className="relative h-24 w-12 rounded-xl border-[3px] border-slate-800 bg-gradient-to-br from-teal-200 via-teal-500 to-teal-900 shadow-lg dark:border-slate-600">
         <span className="absolute left-1/2 top-1 h-1 w-3 -translate-x-1/2 rounded-full bg-slate-900" />
         <span className="absolute inset-x-1 bottom-2 top-6 rounded-lg bg-[radial-gradient(80%_60%_at_70%_70%,rgba(167,243,208,0.6),transparent)]" />
@@ -157,7 +183,8 @@ const TILE_ICON = "flex h-11 w-11 shrink-0 items-center justify-center rounded-f
 /** One fact as a small card: round icon, label, value. */
 function FactTile({ Icon, label, tone, children }: { Icon: LucideIcon; label: string; tone: string; children: React.ReactNode }) {
   return (
-    <div className={TILE}>
+    // Narrow phones (360px): icon above the text, so the value keeps one line.
+    <div className={`${TILE} max-[399px]:flex-col max-[399px]:items-start max-[399px]:gap-2`}>
       <span aria-hidden="true" className={TILE_ICON}>
         <Icon className="h-5 w-5" />
       </span>
@@ -217,11 +244,13 @@ export function VerdictCard({ result, scanned, headingRef }: Props) {
   // The green check shield only where the answer is calm; other verdicts show their own icon.
   const isCalm = verdict === "CLEAN" || verdict === "PAID_OFF";
   const hasExtras = result.historyCount > 0 || Boolean(record) || Boolean(result.matchedSerial);
+  // A scanned label has two IMEIs of one phone; the first one's TAC names the model.
+  const photo = useDevicePhoto(result.device.tac, result.device.recognized);
 
   return (
     <div className="space-y-3">
       <section className={`relative flex gap-3 overflow-hidden rounded-[1.75rem] border bg-gradient-to-r from-white via-white to-teal-50 p-3 shadow-[0_14px_34px_-18px_rgba(15,118,110,0.45)] dark:from-slate-900 dark:via-slate-900 dark:to-teal-950 ${border}`}>
-        <PhonePicture />
+        <PhonePicture key={photo?.url ?? "drawn"} photo={photo} />
         <div className="min-w-0 flex-1 space-y-3 py-1 min-[400px]:pr-20">
           {name && <p className="text-lg font-bold leading-tight text-slate-900 dark:text-white">{name}</p>}
           {imeis.map((item, i) => (
@@ -264,6 +293,15 @@ export function VerdictCard({ result, scanned, headingRef }: Props) {
           </span>
         )}
       </section>
+      {photo && (
+        // CC BY / BY-SA require author, licence and source next to the photo.
+        <p className="-mt-1.5 px-3 text-[10px] leading-snug text-slate-500 dark:text-slate-400">
+          {r.photoCredit}:{" "}
+          <a href={photo.sourceUrl} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">
+            {photo.credit ? `${photo.credit}, ` : ""}Wikimedia Commons
+          </a>
+        </p>
+      )}
 
       <dl className="space-y-3">
         <div className="grid grid-cols-2 gap-3">
@@ -274,7 +312,8 @@ export function VerdictCard({ result, scanned, headingRef }: Props) {
           <span aria-hidden="true" className={TILE_ICON}>
             <CalendarClock className="h-5 w-5" />
           </span>
-          <div className="min-w-0 flex-1">
+          {/* min width: the date keeps one line and the pill wraps below it instead. */}
+          <div className="min-w-[9.5rem] flex-1">
             <dt className="text-xs font-semibold text-slate-700 dark:text-slate-300">{r.checkedAt}</dt>
             <dd className="mt-0.5 text-lg font-bold leading-tight text-slate-900 dark:text-white">
               <time dateTime={result.checkedAt} className="tabular-nums">

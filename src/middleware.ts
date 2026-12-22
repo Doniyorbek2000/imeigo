@@ -9,7 +9,8 @@ function buildCsp(nonce: string): string {
     // 'wasm-unsafe-eval' lets the barcode scanner compile zxing_reader.wasm (iOS fallback); it does not allow JS eval.
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' 'wasm-unsafe-eval'${IS_DEV ? " 'unsafe-eval'" : ""}`,
     "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data: blob:",
+    // Wikimedia: free model photos on the check result (src/lib/device-photo.ts).
+    "img-src 'self' data: blob: https://upload.wikimedia.org https://thumb.wikimedia.org",
     "font-src 'self'",
     "connect-src 'self'",
     // The offline service worker (public/sw.js); without this, worker-src falls back to the nonce-only script-src.
