@@ -17,7 +17,7 @@ export async function POST(request: NextRequest) {
   const action = body?.action as LostAction;
   if (!phoneId || !ACTIONS.has(action)) return NextResponse.json({ error: "BAD_REQUEST" }, { status: 400 });
 
-  const outcome = await applyLostAction({ phone12: proof.phone12, phoneId, action, store });
+  const outcome = await applyLostAction({ proof, phoneId, action, store });
   if (outcome === "NOT_LINKED") return NextResponse.json({ error: "NOT_LINKED" }, { status: 404 });
-  return NextResponse.json({ outcome, phones: await phonesView(proof.phone12) });
+  return NextResponse.json({ outcome, phones: await phonesView(proof) });
 }

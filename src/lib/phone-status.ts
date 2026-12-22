@@ -93,14 +93,15 @@ export async function publishVerifiedReport(input: {
   if (recordId && (await isReportOpen(recordId))) {
     await withDb(
       async () => {
-        await prisma.imeiRecord.update({
-          where: { id: recordId },
+        // Own report only: a flag an admin set stays as the admin worded it.
+        await prisma.imeiRecord.updateMany({
+          where: { id: recordId, submittedById: input.phone.userId },
           data: { status: input.status, description: input.note },
         });
         return true;
       },
       (db) => {
-        const idx = db.imeiRecords.findIndex((r) => r.id === recordId);
+        const idx = db.imeiRecords.findIndex((r) => r.id === recordId && r.submittedById === input.phone.userId);
         if (idx >= 0) db.imeiRecords[idx] = { ...db.imeiRecords[idx], status: input.status, description: input.note };
         return { result: true, dirty: true };
       },

@@ -186,6 +186,10 @@ async function saveTx(tx: StoredWalletPaymeTx, fromState: number | null, delta =
         }
         if (bonusBack > 0) await ledgerMoveTx(db, { ...line, amount: -bonusBack, note: "Aksiya bonusi qaytarildi" });
         return true;
+      }).catch((err) => {
+        // Payme repeated CreateTransaction while the first was still being saved.
+        if (fromState === null && (err as { code?: string }).code === "P2002") return false;
+        throw err;
       }),
     (db) => {
       const list = db.walletPaymeTxs ?? [];

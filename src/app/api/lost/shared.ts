@@ -1,8 +1,8 @@
 import { SignJWT, jwtVerify } from "jose";
 import { NextResponse } from "next/server";
 import { getCurrentSession } from "@/lib/auth";
-import { verifiedStore, type LostActor } from "@/lib/lost-verified";
-import { listPhonesByNumber, viewForNumber } from "@/lib/phone-status";
+import { phonesForProof, verifiedStore, type LostActor, type LostProof } from "@/lib/lost-verified";
+import { viewForNumber } from "@/lib/phone-status";
 import type { StoredPartnerStore } from "@/lib/store";
 
 /** Proof that a number's SMS code was typed back: a short-lived signed cookie scoped to /api/lost. */
@@ -15,20 +15,20 @@ function secret(): Uint8Array {
   return new TextEncoder().encode(`${value || "imei-uz-dev-only-secret"}:lost`);
 }
 
-export async function signLostProof(phone12: string, by: LostActor, storeId: string | null): Promise<string> {
-  return new SignJWT({ phone12, by, storeId })
+export async function signLostProof({ phone12, target }: LostProof, by: LostActor, storeId: string | null): Promise<string> {
+  return new SignJWT({ phone12, target, by, storeId })
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
     .setExpirationTime(`${LOST_TTL_S}s`)
     .sign(secret());
 }
 
-export async function readLostProof(token: string | undefined): Promise<{ phone12: string; by: LostActor; storeId: string | null } | null> {
+export async function readLostProof(token: string | undefined): Promise<(LostProof & { by: LostActor; storeId: string | null }) | null> {
   if (!token) return null;
   try {
     const { payload } = await jwtVerify(token, secret());
-    if (typeof payload.phone12 !== "string" || (payload.by !== "self" && payload.by !== "store")) return null;
-    return { phone12: payload.phone12, by: payload.by, storeId: typeof payload.storeId === "string" ? payload.storeId : null };
+    if (typeof payload.phone12 !== "string" || typeof payload.target !== "string" || (payload.by !== "self" && payload.by !== "store")) return null;
+    return { phone12: payload.phone12, target: payload.target, by: payload.by, storeId: typeof payload.storeId === "string" ? payload.storeId : null };
   } catch {
     return null;
   }
@@ -48,8 +48,8 @@ export async function storeForMode(by: LostActor): Promise<StoredPartnerStore | 
 }
 
 /** What the page shows for each linked phone: no owner contact details. */
-export async function phonesView(phone12: string) {
-  return (await listPhonesByNumber(phone12)).map((phone) => viewForNumber(phone, phone12)).map((p) => ({
+export async function phonesView(proof: LostProof) {
+  return (await phonesForProof(proof)).map((phone) => viewForNumber(phone, proof.phone12)).map((p) => ({
     id: p.id,
     name: p.label || [p.brand, p.model].filter(Boolean).join(" ") || (p.imei ? null : p.holderName) || null,
     imei: p.imei,

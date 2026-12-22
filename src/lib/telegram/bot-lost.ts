@@ -1,10 +1,9 @@
 import { InlineKeyboard, type Bot, type Context } from "grammy";
 import { normalizeUzPhone } from "../owner";
-import { issueOtp, OTP_LENGTH, verifyOtp } from "../otp";
-import { applyLostAction, verifiedStore } from "../lost-verified";
+import { OTP_LENGTH } from "../otp";
+import { applyLostAction, phonesForProof, sendLostCodes, verifiedStore, verifyLostCode, type LostProof } from "../lost-verified";
 import { maskPhone as masked } from "../mask";
 import { listPhonesByNumber, lostCodeTargets, viewForNumber } from "../phone-status";
-import { otpMessage, sendSms } from "../sms";
 import { notifyAdmins } from "./notify";
 import { BACK_TO_MENU, chatIdOf, clearPending, requireRole, screen, setPending, tapped, type LostActor } from "./bot-kit";
 
@@ -22,7 +21,7 @@ const APPEAL_MIN = 10;
 const APPEAL_MAX = 1500;
 
 // shortcut: in-memory like the pending inputs (single pm2 instance); move to the DB if the bot is scaled out.
-const verified = new Map<string, { phone12: string; by: LostActor; at: number }>();
+const verified = new Map<string, { proof: LostProof; by: LostActor; at: number }>();
 const sends = new Map<string, number[]>();
 
 /** Counts an action for the chat; false once it hit `max` in the last hour. */
@@ -93,7 +92,7 @@ export function registerLostHandlers(bot: Bot): void {
     }
     const action = ({ s: "STOLEN", l: "LOST", f: "FOUND" } as const)[ctx.match[1] as "s" | "l" | "f"];
     const phoneId = ctx.match[2];
-    const outcome = await applyLostAction({ phone12: session.phone12, phoneId, action, store });
+    const outcome = await applyLostAction({ proof: session.proof, phoneId, action, store });
     await ctx.editMessageReplyMarkup().catch(() => undefined);
     if (outcome === "NOT_LINKED") return void (await ctx.reply("Telefon topilmadi.", { reply_markup: BACK_TO_MENU }));
     if (action === "FOUND") {
@@ -143,8 +142,7 @@ export async function handleLostInput(
         { reply_markup: new InlineKeyboard().text("📞 Boshqa raqam", input.by === "store" ? "l:store" : "l:start").row().text("✍️ Adminga yozish", "l:appeal").row().text("⬅️ Menyu", "menu") },
       ));
     }
-    const targets = lostCodeTargets(phones);
-    if (targets.length === 0) {
+    if (lostCodeTargets(phones).length === 0) {
       clearPending(chatId);
       return void (await ctx.reply(NO_BACKUP_TEXT, { reply_markup: APPEAL_BUTTON }));
     }
@@ -152,20 +150,14 @@ export async function handleLostInput(
       clearPending(chatId);
       return void (await ctx.reply("⏳ Bir soatda juda ko'p kod so'raldi. Keyinroq urinib ko'ring yoki adminga yozing.", { reply_markup: APPEAL_BUTTON }));
     }
-    const issued = await issueOtp(phone12, "LOST");
-    if ("error" in issued) {
-      return void (await ctx.reply(
-        issued.error === "CODE_COOLDOWN" ? "⏳ Kod hozirgina yuborildi. 1 daqiqadan so'ng qayta urinib ko'ring." : "⏳ Bu raqamga bir soatda juda ko'p kod yuborildi. Keyinroq urinib ko'ring.",
-      ));
-    }
-    const sentTo = targets.map(masked).join(", ");
-    try {
-      for (const to of targets) await sendSms(to, otpMessage(issued.code));
-    } catch (err) {
-      console.error("[bot-lost] sms failed", err instanceof Error ? err.message : err);
+    const sent = await sendLostCodes(phone12);
+    if ("error" in sent) {
+      if (sent.error === "CODE_COOLDOWN") return void (await ctx.reply("⏳ Kod hozirgina yuborildi. 1 daqiqadan so'ng qayta urinib ko'ring."));
+      if (sent.error === "CODE_LIMIT") return void (await ctx.reply("⏳ Bu raqamga bir soatda juda ko'p kod yuborildi. Keyinroq urinib ko'ring."));
       clearPending(chatId);
       return void (await ctx.reply("⚠️ SMS yuborib bo'lmadi. Birozdan so'ng urinib ko'ring yoki adminga yozing.", { reply_markup: APPEAL_BUTTON }));
     }
+    const sentTo = sent.sentTo.map(masked).join(", ");
     setPending(chatId, { kind: "lost-code", by: input.by, phone12 });
     return void (await ctx.reply(
       input.by === "store"
@@ -174,11 +166,11 @@ export async function handleLostInput(
     ));
   }
 
-  const ok = await verifyOtp(input.phone12, "LOST", text.trim());
-  if (!ok) return void (await ctx.reply("❌ Kod noto'g'ri yoki eskirgan. Qayta yozing yoki /menu orqali yangi kod oling."));
+  const proof = await verifyLostCode(input.phone12, text.trim());
+  if (!proof) return void (await ctx.reply("❌ Kod noto'g'ri yoki eskirgan. Qayta yozing yoki /menu orqali yangi kod oling."));
   clearPending(chatId);
-  verified.set(chatId, { phone12: input.phone12, by: input.by, at: Date.now() });
-  const phones = await listPhonesByNumber(input.phone12);
+  verified.set(chatId, { proof, by: input.by, at: Date.now() });
+  const phones = await phonesForProof(proof);
   await ctx.reply(`✅ Raqam tasdiqlandi. Telefonni tanlang va holatini belgilang (${VERIFIED_TTL_MS / 60000} daqiqa ichida):`);
   for (const phone of phones) {
     const p = viewForNumber(phone, input.phone12);

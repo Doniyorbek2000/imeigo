@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getCurrentSession } from "@/lib/auth";
-import { getPartnerDashboardData } from "@/lib/store";
+import { getPartnerDashboardData, getPartnerStore } from "@/lib/store";
 import { addPartnerRecord } from "@/lib/partner-records";
 import { SeedImeiStatus } from "@/lib/seed-data";
 import { getStoreAlerts } from "@/lib/partner-alerts";
@@ -43,10 +43,8 @@ export async function POST(request: NextRequest) {
 
   try {
     const body = await request.json();
-    const { data: dashboard } = await getPartnerDashboardData(
-      session.partnerStoreId
-    );
-    if (!dashboard.store) {
+    const store = await getPartnerStore(session.partnerStoreId);
+    if (!store) {
       return NextResponse.json(
         { error: "Partner store not found" },
         { status: 404 }
@@ -74,7 +72,7 @@ export async function POST(request: NextRequest) {
 
     for (const entry of rawEntries) {
       // A failed row is refunded inside addPartnerRecord; the rows before it stay created and charged, so they are reported, not lost in a 400.
-      const result = await addPartnerRecord(dashboard.store, session.userId, entry, status).catch((err) => {
+      const result = await addPartnerRecord(store, session.userId, entry, status).catch((err) => {
         console.error("[partner/records] row failed", err instanceof Error ? err.message : err);
         return { error: "SERVER_ERROR" };
       });
@@ -97,7 +95,7 @@ export async function POST(request: NextRequest) {
         errorCount: errors.length,
         created,
         errors,
-        autoApproved: dashboard.store.verified,
+        autoApproved: store.verified,
       },
       { status: 201 }
     );

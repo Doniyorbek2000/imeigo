@@ -1,6 +1,6 @@
 import { InlineKeyboard, type Bot, type Context } from "grammy";
 import { addPartnerRecord } from "../partner-records";
-import { getPartnerDashboardData, markRecordPaidOff } from "../store";
+import { getPartnerDashboardData, getPartnerStore, markRecordPaidOff } from "../store";
 import type { TelegramIdentity } from "./accounts";
 import { BACK_TO_MENU, chatIdOf, clearPending, LIST_LIMIT, requireRole, screen, setPending, tapped } from "./bot-kit";
 
@@ -100,10 +100,10 @@ export async function handlePartnerAddInput(ctx: Context, chatId: string, step: 
     return void (await ctx.reply("📄 Shartnoma raqamini yuboring (yo'q bo'lsa \"-\" yuboring)."));
   }
   clearPending(chatId);
-  const { data } = await getPartnerDashboardData(who.partnerStoreId);
-  if (!data.store) return void (await ctx.reply("Do'kon profili topilmadi."));
+  const store = await getPartnerStore(who.partnerStoreId);
+  if (!store) return void (await ctx.reply("Do'kon profili topilmadi."));
   const contract = text.trim() === "-" ? "" : text.trim().slice(0, 60);
-  const result = await addPartnerRecord(data.store, who.userId, { imei: imei ?? "", contractNumber: contract }, "INSTALLMENT");
+  const result = await addPartnerRecord(store, who.userId, { imei: imei ?? "", contractNumber: contract }, "INSTALLMENT");
   const noFunds = "error" in result && result.error === "INSUFFICIENT_FUNDS";
   await ctx.reply(
     "error" in result
@@ -112,7 +112,7 @@ export async function handlePartnerAddInput(ctx: Context, chatId: string, step: 
         : result.error === "DUPLICATE"
           ? "ℹ️ Bu IMEI do'koningizda allaqachon ochiq yozuv sifatida bor. Qayta qo'shilmadi, pul yechilmadi."
           : "❌ IMEI noto'g'ri (Luhn nazorati mos kelmadi). Qaytadan: ➕ Telefon qo'shish."
-      : `✅ Qo'shildi: ${result.record.imei}${data.store.verified ? "" : "\n🕓 Do'koningiz tasdiqlangach bazada ko'rinadi."}`,
+      : `✅ Qo'shildi: ${result.record.imei}${store.verified ? "" : "\n🕓 Do'koningiz tasdiqlangach bazada ko'rinadi."}`,
     { reply_markup: noFunds ? new InlineKeyboard().text("💳 Hamyonni to'ldirish", "w:show").row().text("⬅️ Menyu", "menu") : BACK_TO_MENU },
   );
 }

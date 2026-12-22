@@ -450,12 +450,14 @@ export async function logImeiCheck(input: {
   telegramUser?: string | null;
   imeiRecordId?: string | null;
 }) {
+  // Invalid input is logged as typed, so cap it.
+  const imei = input.imei.slice(0, 32);
   // A failed log write must never hide a theft flag from the buyer: log it and answer anyway.
   return withDb(
     async () => {
       await prisma.checkLog.create({
         data: {
-          imei: input.imei,
+          imei,
           tac: input.tac,
           luhnValid: input.luhnValid,
           resultStatus: input.resultStatus,
@@ -469,7 +471,7 @@ export async function logImeiCheck(input: {
     (db) => {
       db.checkLogs.push({
         id: makeId("log"),
-        imei: input.imei,
+        imei,
         tac: input.tac,
         luhnValid: input.luhnValid,
         resultStatus: input.resultStatus,
@@ -1096,6 +1098,12 @@ export async function getAdminOverview() {
   );
 }
 
+/** For .catch on an update by id: a row that does not exist is null (404 in the routes), like the demo branch. */
+function nullIfMissing(err: unknown): null {
+  if ((err as { code?: string }).code === "P2025") return null;
+  throw err;
+}
+
 export async function moderateImeiRecord(
   recordId: string,
   action: "APPROVE" | "REJECT"
@@ -1104,11 +1112,10 @@ export async function moderateImeiRecord(
     action === "APPROVE" ? "APPROVED" : "REJECTED";
   return withDb(
     async () => {
-      const updated = await prisma.imeiRecord.update({
-        where: { id: recordId },
-        data: { moderationStatus },
-      });
-      return toStoredImeiRecord(updated);
+      const updated = await prisma.imeiRecord
+        .update({ where: { id: recordId }, data: { moderationStatus } })
+        .catch(nullIfMissing);
+      return updated && toStoredImeiRecord(updated);
     },
     (db) => {
       const rec = db.imeiRecords.find((r) => r.id === recordId);
@@ -1123,7 +1130,8 @@ export async function setPartnerVerification(
   partnerId: string,
   verified: boolean
 ) {
-  // Verifying a store publishes the records it entered while it was waiting for approval.
+  // Verifying a store publishes the records it entered while it was waiting for approval. Not the STOLEN/LOST
+  // reports it filed with a customer's SMS code (COMMUNITY): those always wait for an admin.
   return withDb(
     async () => {
       const updated = await prisma.$transaction(async (tx) => {
@@ -1136,13 +1144,13 @@ export async function setPartnerVerification(
         });
         if (verified) {
           await tx.imeiRecord.updateMany({
-            where: { partnerStoreId: partnerId, moderationStatus: "PENDING" },
+            where: { partnerStoreId: partnerId, sourceType: "PARTNER", moderationStatus: "PENDING" },
             data: { moderationStatus: "APPROVED" },
           });
         }
         return store;
-      });
-      return toStoredPartnerStore(updated);
+      }).catch(nullIfMissing);
+      return updated && toStoredPartnerStore(updated);
     },
     (db) => {
       const store = db.partnerStores.find((s) => s.id === partnerId);
@@ -1151,7 +1159,7 @@ export async function setPartnerVerification(
       store.verifiedAt = verified ? new Date().toISOString() : null;
       if (verified) {
         db.imeiRecords
-          .filter((r) => r.partnerStoreId === partnerId && r.moderationStatus === "PENDING")
+          .filter((r) => r.partnerStoreId === partnerId && r.sourceType === "PARTNER" && r.moderationStatus === "PENDING")
           .forEach((r) => {
             r.moderationStatus = "APPROVED";
           });

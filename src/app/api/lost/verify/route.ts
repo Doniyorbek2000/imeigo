@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { normalizeUzPhone } from "@/lib/owner";
-import { verifyOtp } from "@/lib/otp";
+import { verifyLostCode } from "@/lib/lost-verified";
 import { rateLimit } from "@/lib/rate-limit";
 import { phonesView, setLostCookie, signLostProof, storeForMode } from "../shared";
 
@@ -15,8 +15,9 @@ export async function POST(request: NextRequest) {
 
   const phone12 = normalizeUzPhone(typeof body?.phone === "string" ? body.phone : "");
   const code = typeof body?.code === "string" ? body.code.trim() : "";
-  if (!phone12 || !(await verifyOtp(phone12, "LOST", code))) return NextResponse.json({ error: "INVALID_CODE" }, { status: 400 });
+  const proof = phone12 ? await verifyLostCode(phone12, code) : null;
+  if (!proof) return NextResponse.json({ error: "INVALID_CODE" }, { status: 400 });
 
-  const res = NextResponse.json({ phones: await phonesView(phone12) });
-  return setLostCookie(res, await signLostProof(phone12, by, store?.id ?? null));
+  const res = NextResponse.json({ phones: await phonesView(proof) });
+  return setLostCookie(res, await signLostProof(proof, by, store?.id ?? null));
 }

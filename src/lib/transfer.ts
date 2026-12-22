@@ -4,7 +4,7 @@ import { prisma } from "./prisma";
 import { makeId, withDb } from "./store";
 import { decodeTac } from "./tac-db";
 import { maskName, maskPhone } from "./mask";
-import { isReportOpen, MAX_OWNED_PHONES, normalizeUzPhone, ownerLoginKey, type StoredOwnedPhone, toStoredOwnedPhone } from "./owner";
+import { isReportOpen, lockImeis, MAX_OWNED_PHONES, normalizeUzPhone, ownerLoginKey, type StoredOwnedPhone, toStoredOwnedPhone } from "./owner";
 import { issueOtp, verifyOtp } from "./otp";
 import { ledgerMoveDemo, ledgerMoveTx, recordPrice, walletOwner, WALLET_SPENT } from "./wallet";
 
@@ -266,6 +266,9 @@ export async function confirmHandover(
             if (moved.count !== 1) throw new Error(HANDOVER_RACE);
             phoneId = plan.held.id;
           } else {
+            // Someone may have saved the phone since the plan was made.
+            await lockImeis(tx, [input.imei]);
+            if ((await tx.ownedPhone.count({ where: { OR: [{ imei: input.imei }, { imei2: input.imei }] } })) > 0) throw new Error(HANDOVER_RACE);
             phoneId = (await tx.ownedPhone.create({ data: { userId: recipientId, ...fresh } })).id;
           }
           if (price > 0) await ledgerMoveTx(tx, { userId: sender.userId, amount: -price, kind: "CHARGE", note, createdBy: null });
@@ -275,7 +278,10 @@ export async function confirmHandover(
           return { phoneId, recipientId, isNewAccount, price };
         }),
       (db) => {
-        if (plan.held && !(db.ownedPhones ?? []).some((p) => p.id === plan.held!.id && p.userId === sender.userId)) throw new Error(HANDOVER_RACE);
+        const stillFree = plan.held
+          ? (db.ownedPhones ?? []).some((p) => p.id === plan.held!.id && p.userId === sender.userId)
+          : !(db.ownedPhones ?? []).some((p) => hasImei(p, input.imei));
+        if (!stillFree) throw new Error(HANDOVER_RACE);
         let recipientId = db.users.find((u) => u.email === newUser.email)?.id;
         if (!recipientId) {
           recipientId = makeId("user");

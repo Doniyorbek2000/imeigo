@@ -1,3 +1,4 @@
+import type { Prisma } from "@prisma/client";
 import bcrypt from "bcryptjs";
 import { prisma } from "./prisma";
 import { createImeiReport, makeId, withDb, type StoredImeiRecord } from "./store";
@@ -238,8 +239,9 @@ export async function deleteOwnerAccount(userId: string, password: string): Prom
       const user = await prisma.user.findUnique({ where: { id: userId } });
       if (!user || !user.email.startsWith("tel:")) return "NOT_OWNER";
       if (!(await bcrypt.compare(password, user.passwordHash))) return "WRONG_PASSWORD";
+      const phone12 = normalizeUzPhone(user.phone ?? "");
       await prisma.$transaction([
-        ...(user.phone ? [prisma.phoneOtp.deleteMany({ where: { phone: user.phone } })] : []),
+        ...(phone12 ? [prisma.phoneOtp.deleteMany({ where: { phone: phone12 } })] : []),
         prisma.user.delete({ where: { id: userId } }),
       ]);
       return "DELETED";
@@ -250,7 +252,7 @@ export async function deleteOwnerAccount(userId: string, password: string): Prom
       if (!bcrypt.compareSync(password, user.passwordHash)) return { result: "WRONG_PASSWORD" };
       db.users = db.users.filter((u) => u.id !== userId);
       db.ownedPhones = (db.ownedPhones ?? []).filter((p) => p.userId !== userId);
-      db.otps = (db.otps ?? []).filter((o) => o.phone !== user.phone);
+      db.otps = (db.otps ?? []).filter((o) => o.phone !== normalizeUzPhone(user.phone ?? ""));
       db.imeiRecords = db.imeiRecords.map((r) => (r.submittedById === userId ? { ...r, submittedById: null } : r));
       return { result: "DELETED", dirty: true };
     }
@@ -323,6 +325,11 @@ export async function listOwnedPhones(userId: string) {
   );
 }
 
+/** Until the transaction ends, no other one may give these IMEIs an owner: two at once would both see "free". */
+export async function lockImeis(tx: Prisma.TransactionClient, imeis: string[]): Promise<void> {
+  for (const imei of [...imeis].sort()) await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${imei}))`;
+}
+
 export async function addOwnedPhone(input: {
   userId: string;
   imei: string;
@@ -346,6 +353,7 @@ export async function addOwnedPhone(input: {
   return withDb<AddResult>(
     async () =>
       prisma.$transaction(async (tx) => {
+        await lockImeis(tx, imeis);
         const mine = await tx.ownedPhone.findMany({ where: { userId: input.userId }, select: { imei: true, imei2: true } });
         if (mine.some(clashes)) return { error: "DUPLICATE" as const };
         const other = await tx.ownedPhone.count({

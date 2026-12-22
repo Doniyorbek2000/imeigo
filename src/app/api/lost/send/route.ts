@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { normalizeUzPhone } from "@/lib/owner";
-import { issueOtp } from "@/lib/otp";
+import { sendLostCodes } from "@/lib/lost-verified";
 import { maskPhone } from "@/lib/mask";
-import { listPhonesByNumber, lostCodeTargets } from "@/lib/phone-status";
 import { rateLimit } from "@/lib/rate-limit";
-import { otpMessage, sendSms } from "@/lib/sms";
 import { storeForMode } from "../shared";
+
+const ERROR_STATUS = { NO_PHONES: 404, NO_BACKUP_PHONE: 409, CODE_COOLDOWN: 429, CODE_LIMIT: 429, SMS_FAILED: 502 } as const;
 
 /** Sends the SMS code to a number linked to a saved phone. Body: { phone, store? } */
 export async function POST(request: NextRequest) {
@@ -18,19 +18,7 @@ export async function POST(request: NextRequest) {
 
   const phone12 = normalizeUzPhone(typeof body?.phone === "string" ? body.phone : "");
   if (!phone12) return NextResponse.json({ error: "INVALID_PHONE" }, { status: 400 });
-  const phones = await listPhonesByNumber(phone12);
-  if (phones.length === 0) return NextResponse.json({ error: "NO_PHONES" }, { status: 404 });
-
-  // The code stays bound to the typed number; only the SMS goes to the second SIM.
-  const targets = lostCodeTargets(phones);
-  if (targets.length === 0) return NextResponse.json({ error: "NO_BACKUP_PHONE" }, { status: 409 });
-  const issued = await issueOtp(phone12, "LOST");
-  if ("error" in issued) return NextResponse.json({ error: issued.error }, { status: 429 });
-  try {
-    for (const to of targets) await sendSms(to, otpMessage(issued.code));
-  } catch (err) {
-    console.error("[lost/send] sms failed", err instanceof Error ? err.message : err);
-    return NextResponse.json({ error: "SMS_FAILED" }, { status: 502 });
-  }
-  return NextResponse.json({ ok: true, masked: targets.map(maskPhone).join(", ") });
+  const sent = await sendLostCodes(phone12);
+  if ("error" in sent) return NextResponse.json({ error: sent.error }, { status: ERROR_STATUS[sent.error] });
+  return NextResponse.json({ ok: true, masked: sent.sentTo.map(maskPhone).join(", ") });
 }
