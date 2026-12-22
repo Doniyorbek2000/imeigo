@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { registerOwnerAccount } from "../src/lib/owner";
+import { prisma } from "../src/lib/prisma";
+import { withDb } from "../src/lib/store";
 import { adminTopUp, chargeForRecord, getWallet, refundCharge } from "../src/lib/wallet";
 import { clickSign, handleClickWallet, type ClickFields } from "../src/lib/wallet-click";
 import { handlePaymeWallet, ipInNetworks } from "../src/lib/wallet-payme";
@@ -53,10 +55,10 @@ test("a record is charged at the role price and refused without funds", async ()
 test("Payme top-up credits once and a cancel takes it back only if unspent", async () => {
   const userId = await newUser();
   const id = `pm_${Date.now()}_${Math.random()}`;
-  const params = { id, time: Date.now(), amount: 1_000_000, account: { wallet: userId } };
+  const params = { id, time: Date.now(), amount: 1_000_000, account: { order_id: `imego-${userId}` } };
 
   assert.deepEqual(await handlePaymeWallet("CheckPerformTransaction", params), { result: { allow: true } });
-  assert.ok("error" in (await handlePaymeWallet("CheckPerformTransaction", { ...params, account: { wallet: "nobody" } })));
+  assert.ok("error" in (await handlePaymeWallet("CheckPerformTransaction", { ...params, account: { order_id: "imego-nobody" } })));
   assert.ok("error" in (await handlePaymeWallet("CheckPerformTransaction", { ...params, amount: 50 })));
 
   assert.ok("result" in (await handlePaymeWallet("CreateTransaction", params)));
@@ -82,6 +84,21 @@ test("Payme top-up credits once and a cancel takes it back only if unspent", asy
   assert.ok("error" in noId && noId.error.code === -32600);
   const unknown = await handlePaymeWallet("Nope", {});
   assert.ok("error" in unknown && unknown.error.code === -32601 && unknown.error.message.ru.length > 0);
+});
+
+test("Payme Perform for an account deleted after Create is refused, not retried forever", async () => {
+  const userId = await newUser();
+  const id = `pm_gone_${Date.now()}`;
+  await handlePaymeWallet("CreateTransaction", { id, time: Date.now(), amount: 1_000_000, account: { order_id: `imego-${userId}` } });
+  await withDb(
+    async () => void (await prisma.user.delete({ where: { id: userId } })),
+    (db) => {
+      db.users = db.users.filter((u) => u.id !== userId);
+      return { result: undefined, dirty: true };
+    },
+  );
+  const out = await handlePaymeWallet("PerformTransaction", { id });
+  assert.ok("error" in out && out.error.code === -31008);
 });
 
 test("Payme caller networks: CIDR, bare address, IPv4-mapped IPv6", () => {

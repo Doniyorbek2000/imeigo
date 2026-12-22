@@ -7,6 +7,9 @@ import { ClickLogo, PaymeLogo } from "@/components/app/PaymentLogos";
 import type { BuyerInstallment } from "@/lib/telegram/mdm-client";
 import { CARD, TILE, TONE } from "./styles";
 
+const POLL_MS = 4_000;
+const POLL_TRIES = 4;
+
 const som = (n: number) => `${n.toLocaleString("ru-RU").replace(/,/g, " ")} so'm`;
 const day = (iso: string) => new Date(iso).toLocaleDateString("ru-RU", { timeZone: "Asia/Tashkent" });
 
@@ -19,11 +22,36 @@ export function InstallmentsPanel() {
   const m = t.myPhones.installments;
   const [items, setItems] = useState<BuyerInstallment[]>([]);
 
+  // Paying happens on Payme / Click (another page, or the phone's browser from the app): on return the debt is asked
+  // for a few times, because the gateway tells the store a little later. A failed request keeps what is shown.
   useEffect(() => {
-    void fetch("/api/my-installments", { cache: "no-store" })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d: { installments?: BuyerInstallment[] } | null) => setItems(d?.installments ?? []))
-      .catch(() => undefined);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let runNo = 0; // only the newest run goes on; leaving the page ends it
+    const load = async (triesLeft: number, mine: number) => {
+      try {
+        const res = await fetch("/api/my-installments", { cache: "no-store" });
+        if (res.ok) setItems(((await res.json()) as { installments?: BuyerInstallment[] }).installments ?? []);
+      } catch {
+        // Offline: the next try or return to the page loads it.
+      }
+      if (triesLeft > 0 && mine === runNo) timer = setTimeout(() => void load(triesLeft - 1, mine), POLL_MS);
+    };
+    const start = (tries: number) => {
+      clearTimeout(timer);
+      void load(tries, ++runNo);
+    };
+    const onVisible = () => {
+      if (document.visibilityState === "visible") start(POLL_TRIES);
+    };
+    const isBackFromPayment = new URLSearchParams(window.location.search).has("paid");
+    if (isBackFromPayment) window.history.replaceState(null, "", window.location.pathname);
+    start(isBackFromPayment ? POLL_TRIES : 0);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisible);
+      runNo++;
+      clearTimeout(timer);
+    };
   }, []);
 
   if (items.length === 0) return null;

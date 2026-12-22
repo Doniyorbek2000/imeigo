@@ -4,6 +4,9 @@ import { NextRequest } from "next/server";
 import { issueOtp } from "../src/lib/otp";
 import { signSessionToken, verifySessionToken } from "../src/lib/auth";
 import { addOwnedPhone, deleteOwnerAccount, resetOwnerPassword, getOwnerAccount, isEmailTaken, listOwnedPhones, normalizeEmail, ownerExists, registerOwnerAccount, setOwnerEmail } from "../src/lib/owner";
+import { DICTIONARIES, withoutWalletPitch } from "../src/lib/i18n";
+import { prisma } from "../src/lib/prisma";
+import { registerPartnerAccount, withDb } from "../src/lib/store";
 import { detectPlatform, isInAppBrowser, isIosBrowser, isIosStoreApp } from "../src/lib/install-detect";
 import { POST as loginPost } from "../src/app/api/auth/login/route";
 import { POST as registerPost } from "../src/app/api/auth/owner-register/route";
@@ -125,8 +128,33 @@ test("owner account deletion needs the password and removes the account and its 
   assert.equal((await loginPost(post("/api/auth/login", { phone: phone12, password: "secret123" }))).status, 401);
 });
 
-test("non-owner accounts cannot be deleted through the owner flow", async () => {
-  assert.equal(await deleteOwnerAccount("no-such-user", "secret123"), "NOT_OWNER");
+test("a store deletes its own account; its published records stay without it; an admin cannot", async () => {
+  const { data } = await registerPartnerAccount({
+    email: `shop:${randomPhone12()}`, password: "secret123", name: "Test Do'kon", storeName: "Test Store", city: "Chust", address: "", phone: "+998940000000", taxId: null,
+  });
+  assert.ok(!("error" in data) && data.partnerStore);
+  const userId = data.user.id;
+  assert.deepEqual(await getOwnerAccount(userId).then((a) => [a?.isOwner, a?.canDelete]), [false, true]);
+  assert.equal(await deleteOwnerAccount(userId, "wrong-pass"), "WRONG_PASSWORD");
+  assert.equal(await deleteOwnerAccount(userId, "secret123"), "DELETED");
+  assert.equal(await getOwnerAccount(userId), null);
+
+  assert.equal(await deleteOwnerAccount("no-such-user", "secret123"), "NOT_ALLOWED");
+  const { data: admin } = await withDb<string | null>(
+    async () => (await prisma.user.findFirst({ where: { role: "ADMIN" } }))?.id ?? null,
+    (db) => ({ result: db.users.find((u) => u.role === "ADMIN")?.id ?? null }),
+  );
+  assert.ok(admin);
+  assert.equal(await deleteOwnerAccount(admin, "anything"), "NOT_ALLOWED");
+});
+
+test("the App Store build's texts never send people to the wallet", () => {
+  for (const t of Object.values(DICTIONARIES)) {
+    const ios = withoutWalletPitch(t);
+    for (const text of [ios.partnerPage.insufficientFunds, ios.myPhones.errors.INSUFFICIENT_FUNDS]) {
+      assert.ok(text.length > 10 && !text.includes("→") && text.endsWith(".") && !text.endsWith(".."), text);
+    }
+  }
 });
 
 test("a password reset or account deletion ends the sessions signed before it", async () => {

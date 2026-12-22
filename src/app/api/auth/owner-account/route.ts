@@ -31,7 +31,7 @@ export async function POST(request: NextRequest) {
   return NextResponse.json({ account: { email } });
 }
 
-/** Permanently deletes the signed-in owner's account after the password is re-entered, then signs out. */
+/** Permanently deletes the signed-in owner's or store's account after the password is re-entered, then signs out. */
 export async function DELETE(request: NextRequest) {
   const limited = rateLimit(request, "owner-delete", 5, 60 * 60 * 1000);
   if (limited) return limited;
@@ -44,7 +44,7 @@ export async function DELETE(request: NextRequest) {
 
   const result = await deleteOwnerAccount(session.userId, password);
   if (result === "WRONG_PASSWORD") return NextResponse.json({ error: "WRONG_PASSWORD" }, { status: 403 });
-  if (result === "NOT_OWNER") return NextResponse.json({ error: "GENERIC" }, { status: 400 });
+  if (result === "NOT_ALLOWED") return NextResponse.json({ error: "GENERIC" }, { status: 400 });
   const response = NextResponse.json({ deleted: true });
   response.cookies.delete(SESSION_COOKIE_NAME);
   return response;

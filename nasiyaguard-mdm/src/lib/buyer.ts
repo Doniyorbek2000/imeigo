@@ -46,7 +46,8 @@ export async function buyerInstallments(phone: string, now = Date.now()): Promis
       const remaining = Math.max(0, d.totalDebt - d.paidAmount);
       const due = plan.find((s) => s.status !== "PAID");
       // The gateways refuse more than the debt left, so the last payment is capped at it.
-      const amount = due ? Math.min(due.amount, remaining) : 0;
+      // A debt with no open entry (e.g. enrolled without a plan) can still be paid in full.
+      const amount = due ? Math.min(due.amount, remaining) : remaining;
       return {
         id: d.id,
         model: d.model,

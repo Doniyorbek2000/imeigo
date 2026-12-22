@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import {
   ArrowDownLeft,
@@ -32,7 +32,7 @@ const som = (n: number) => n.toLocaleString("ru-RU").replace(/,/g, " ");
 const PRESETS = [20_000, 50_000, 100_000, 200_000];
 const POLL_MS = 3_000;
 const POLL_TRIES = 10;
-// A provider credit this recent counts as the payment the user just came back from.
+// Came back in another browser, so what was there before is unknown: a credit this recent counts as the payment.
 const RECENT_MS = 30 * 60 * 1000;
 
 const CARD =
@@ -52,9 +52,35 @@ function SectionTitle({ icon: Icon, tone, children }: { icon: LucideIcon; tone: 
   );
 }
 
+/** The wallet, or null for a guest; throws when the server or the network fails. */
 async function fetchWallet(): Promise<Data | null> {
   const res = await fetch("/api/wallet", { cache: "no-store" });
-  return res.ok ? ((await res.json()) as Data) : null;
+  if (res.status === 401) return null;
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return (await res.json()) as Data;
+}
+
+/** The payment started on this device: its provider and that provider's newest top-up before it. */
+type Pending = { provider: TopupProvider; lastId: string | null };
+const PENDING_KEY = "imego_topup";
+
+const newestTopup = (history: StoredWalletTxn[], provider: string) => history.find((h) => h.kind === "TOPUP" && h.createdBy === provider)?.id ?? null;
+
+function savePending(pending: Pending | null): void {
+  try {
+    if (pending) sessionStorage.setItem(PENDING_KEY, JSON.stringify(pending));
+    else sessionStorage.removeItem(PENDING_KEY);
+  } catch {
+    // Private mode: the return check falls back to "credited recently".
+  }
+}
+
+function readPending(): Pending | null {
+  try {
+    return JSON.parse(sessionStorage.getItem(PENDING_KEY) ?? "null") as Pending | null;
+  } catch {
+    return null;
+  }
 }
 
 const creditedRecently = (history: StoredWalletTxn[], provider: string) =>
@@ -71,54 +97,71 @@ export function WalletScreen() {
   const [error, setError] = useState<string | null>(null);
   const [returned, setReturned] = useState<ReturnState>(null);
 
+  const [loadFailed, setLoadFailed] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  // Only the newest check may go on: a second return, or leaving the page, ends the one before.
+  const checkNo = useRef(0);
+
   const load = useCallback(async () => {
     try {
       const next = await fetchWallet();
       setData(next);
+      setLoadFailed(false);
       return next;
     } catch {
-      setData(null);
+      setLoadFailed(true); // what is already on the screen stays
       return null;
     }
   }, []);
 
-  // The store app opens Payme/Click in the phone's browser: on coming back, show the new balance.
-  useEffect(() => {
-    const onVisible = () => {
-      if (document.visibilityState !== "visible") return;
-      setBusy(false);
-      void load();
-    };
-    document.addEventListener("visibilitychange", onVisible);
-    return () => document.removeEventListener("visibilitychange", onVisible);
-  }, [load]);
+  /** Asks for the wallet until the payment shows up, then says so. */
+  const checkPayment = useCallback(
+    (paidWith: TopupProvider) => {
+      const pending = readPending();
+      const isCredited = (history: StoredWalletTxn[]) =>
+        pending?.provider === paidWith ? newestTopup(history, paidWith) !== pending.lastId : creditedRecently(history, paidWith);
+      const mine = ++checkNo.current;
+      const poll = async (left: number) => {
+        const next = await load();
+        if (mine !== checkNo.current) return;
+        const isReceived = Boolean(next && isCredited(next.history));
+        if (isReceived || left <= 0) {
+          savePending(null);
+          return setReturned(isReceived ? "received" : "notYet");
+        }
+        timer.current = setTimeout(() => void poll(left - 1), POLL_MS);
+      };
+      clearTimeout(timer.current);
+      setReturned("checking");
+      void poll(POLL_TRIES);
+    },
+    [load],
+  );
 
   useEffect(() => {
     const paid = new URLSearchParams(window.location.search).get("paid");
-    let cancelled = false;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-
-    const poll = async (left: number) => {
-      const next = await load();
-      if (cancelled || !paid) return;
-      if (next && creditedRecently(next.history, paid)) return setReturned("received");
-      if (left <= 0) return setReturned("notYet");
-      timer = setTimeout(() => void poll(left - 1), POLL_MS);
-    };
-
     if (paid === "payme" || paid === "click") {
-      setReturned("checking");
       // Drop ?paid= so a reload or a shared link does not show the banner again.
       window.history.replaceState(null, "", window.location.pathname);
-      void poll(POLL_TRIES);
+      checkPayment(paid);
     } else {
       void load();
     }
-    return () => {
-      cancelled = true;
-      if (timer) clearTimeout(timer);
+    // The store app opens Payme/Click in the phone's browser: on coming back, look for the payment.
+    const onVisible = () => {
+      if (document.visibilityState !== "visible") return;
+      setBusy(false);
+      const pending = readPending();
+      if (pending) checkPayment(pending.provider);
+      else void load();
     };
-  }, [load]);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisible);
+      checkNo.current++;
+      clearTimeout(timer.current);
+    };
+  }, [load, checkPayment]);
 
   const live: TopupProvider[] = data ? (["payme", "click"] as const).filter((p) => data.providers[p]) : [];
   const chosen = provider && live.includes(provider) ? provider : (live[0] ?? null);
@@ -140,6 +183,7 @@ export function WalletScreen() {
         const key = body.error === "BAD_AMOUNT" || body.error === "PROVIDER_UNAVAILABLE" ? body.error : "GENERIC";
         throw new Error(w.errors[key]);
       }
+      savePending({ provider: chosen, lastId: newestTopup(data?.history ?? [], chosen) });
       window.location.href = body.url;
     } catch (err) {
       setError(err instanceof Error ? err.message : w.errors.GENERIC);
@@ -153,7 +197,16 @@ export function WalletScreen() {
       <ScreenGlow />
       <AppScreenHeader title={w.title} backHref="/profile" />
 
-      {data === undefined && (
+      {loadFailed && (
+        <div role="alert" className={`space-y-3 ${CARD}`}>
+          <p className="text-sm font-semibold text-rose-700 dark:text-rose-300">{w.errors.GENERIC}</p>
+          <button type="button" onClick={() => void load()} className="min-h-11 rounded-2xl bg-teal-50 px-5 text-sm font-bold text-teal-900 active:scale-95 dark:bg-teal-500/15 dark:text-teal-100">
+            {w.retry}
+          </button>
+        </div>
+      )}
+
+      {data === undefined && !loadFailed && (
         <div role="status" aria-busy="true" className={`flex h-40 items-center justify-center ${CARD}`}>
           <Loader2 aria-hidden className="h-6 w-6 animate-spin text-teal-600" />
         </div>

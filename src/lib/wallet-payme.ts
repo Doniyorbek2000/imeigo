@@ -7,9 +7,10 @@ import { ledgerMoveDemo, ledgerMoveTx, TOPUP_MAX, TOPUP_MIN, WALLET_SPENT } from
 
 /**
  * Wallet top-up through the Payme Merchant API (JSON-RPC 2.0, https://developer.help.paycom.uz/).
- * account.wallet is the user id; amounts arrive in tiyin. Live only when IMEGO's own cashbox keys are set:
+ * The TGROUP cashbox is shared with UZARO, whose account field is order_id, so ours is "imego-<user id>" in the same
+ * field; deploy/payme-switch sends us only those. Amounts arrive in tiyin. Live only when the cashbox keys are set:
  * PAYME_WALLET_MERCHANT_ID and PAYME_WALLET_KEY (PAYME_WALLET_TEST=on points checkout at the sandbox).
- * The cashbox is "accumulative": many payments may go to one wallet, so there is no order to lock.
+ * Many payments may go to one wallet, so there is no order to lock.
  */
 
 export interface StoredWalletPaymeTx {
@@ -26,6 +27,10 @@ export interface StoredWalletPaymeTx {
   bonus?: number;
 }
 
+const ACCOUNT_PREFIX = "imego-";
+/** What Payme carries as account.order_id for this user's wallet. */
+export const paymeAccount = (userId: string): string => `${ACCOUNT_PREFIX}${userId}`;
+
 const TX_TIMEOUT_MS = 12 * 60 * 60 * 1000;
 // Payme Merchant API docs: calls come from 185.234.113.1-15.
 const DEFAULT_PAYME_NETWORKS = "185.234.113.0/28";
@@ -41,7 +46,7 @@ export function isPaymeTestMode(): boolean {
 /** Payme checkout page for topping up `amountSom`, returning to `returnUrl` (which must not contain ";"). */
 export function paymeCheckoutUrl(userId: string, amountSom: number, returnUrl: string, lang: "uz" | "ru" | "en" = "uz"): string {
   const host = isPaymeTestMode() ? "https://checkout.test.paycom.uz" : "https://checkout.paycom.uz";
-  const params = `m=${process.env.PAYME_WALLET_MERCHANT_ID?.trim()};ac.wallet=${userId};a=${amountSom * 100};l=${lang};c=${returnUrl}`;
+  const params = `m=${process.env.PAYME_WALLET_MERCHANT_ID?.trim()};ac.order_id=${paymeAccount(userId)};a=${amountSom * 100};l=${lang};c=${returnUrl}`;
   return `${host}/${Buffer.from(params).toString("base64")}`;
 }
 
@@ -119,12 +124,13 @@ function txView(tx: StoredWalletPaymeTx) {
 /** The wallet owner for the account and amount, or a Payme error. */
 async function checkAccount(params: Params): Promise<{ userId: string } | RpcError> {
   const account = params.account as Record<string, unknown> | undefined;
-  const userId = typeof account?.wallet === "string" ? account.wallet.trim() : "";
+  const orderId = typeof account?.order_id === "string" ? account.order_id.trim() : "";
+  const userId = orderId.startsWith(ACCOUNT_PREFIX) ? orderId.slice(ACCOUNT_PREFIX.length) : "";
   const { data: user } = await withDb(
     async () => (userId ? prisma.user.findUnique({ where: { id: userId }, select: { id: true, role: true } }) : null),
     (db) => ({ result: db.users.find((u) => u.id === userId) ?? null }),
   );
-  if (!user || user.role === "ADMIN") return rpcError(-31050, "wallet");
+  if (!user || user.role === "ADMIN") return rpcError(-31050, "order_id");
   const amount = Number(params.amount);
   if (!Number.isInteger(amount) || amount % 100 !== 0 || amount < TOPUP_MIN * 100 || amount > TOPUP_MAX * 100) {
     return rpcError(-31001, "amount");
@@ -263,7 +269,16 @@ export async function handlePaymeWallet(method: string, params: Params, now = Da
       }
       const done = { ...tx, state: 2, performTime: iso };
       // Conditional on state 1: a repeated Perform cannot credit twice.
-      if (!(await saveTx(done, 1, tx.amount / 100))) return { result: txView((await findTx(id)) ?? done) };
+      try {
+        if (!(await saveTx(done, 1, tx.amount / 100))) {
+          const now = await findTx(id);
+          return now?.state === 2 ? { result: txView(now) } : rpcError(-31008); // a Cancel won the race
+        }
+      } catch (err) {
+        // The account was deleted after Create: refuse, so Payme gives the money back instead of retrying.
+        if (err instanceof Error && err.message === WALLET_SPENT) return rpcError(-31008);
+        throw err;
+      }
       announceLater(done, 1);
       return { result: txView(done) };
     }
@@ -312,7 +327,7 @@ export async function handlePaymeWallet(method: string, params: Params, now = Da
       );
       return {
         result: {
-          transactions: data.map((t) => ({ id: t.id, time: ms(t.paymeTime), amount: t.amount, account: { wallet: t.userId }, ...txView(t) })),
+          transactions: data.map((t) => ({ id: t.id, time: ms(t.paymeTime), amount: t.amount, account: { order_id: paymeAccount(t.userId) }, ...txView(t) })),
         },
       };
     }

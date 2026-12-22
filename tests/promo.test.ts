@@ -20,7 +20,7 @@ async function newUser(): Promise<string> {
 
 async function paymeTopUp(userId: string, som: number): Promise<string> {
   const id = `promo_${Date.now()}_${Math.random()}`;
-  await handlePaymeWallet("CreateTransaction", { id, time: Date.now(), amount: som * 100, account: { wallet: userId } });
+  await handlePaymeWallet("CreateTransaction", { id, time: Date.now(), amount: som * 100, account: { order_id: `imego-${userId}` } });
   await handlePaymeWallet("PerformTransaction", { id });
   return id;
 }

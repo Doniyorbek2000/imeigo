@@ -1,7 +1,8 @@
 "use client";
 
-import React, { createContext, useContext, useEffect, useState } from "react";
-import { DEFAULT_LOCALE, DICTIONARIES, Dictionary, isLocale, Locale } from "@/lib/i18n";
+import React, { createContext, useContext, useEffect, useMemo, useState } from "react";
+import { DEFAULT_LOCALE, DICTIONARIES, Dictionary, isLocale, Locale, withoutWalletPitch } from "@/lib/i18n";
+import { isIosStoreApp } from "@/lib/install-detect";
 
 type Theme = "light" | "dark";
 
@@ -18,6 +19,10 @@ const AppContext = createContext<AppContextValue | null>(null);
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const [locale, setLocaleState] = useState<Locale>(DEFAULT_LOCALE);
   const [theme, setTheme] = useState<Theme>("light");
+  const [isIosApp, setIsIosApp] = useState(false);
+  const t = useMemo(() => (isIosApp ? withoutWalletPitch(DICTIONARIES[locale]) : DICTIONARIES[locale]), [locale, isIosApp]);
+
+  useEffect(() => setIsIosApp(isIosStoreApp(navigator.userAgent)), []);
 
   useEffect(() => {
     try {
@@ -71,7 +76,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       value={{
         locale,
         setLocale,
-        t: DICTIONARIES[locale],
+        t,
         theme,
         toggleTheme,
       }}

@@ -98,6 +98,8 @@ export interface StoredGatewayTx {
   amount: number;
   state: 1 | 2 | -1 | -2;
   reason: number | null;
+  /** Payme's own `time` of the transaction; missing on rows saved before it was kept. */
+  paymeTime?: string | null;
   createTime: string;
   performTime: string | null;
   cancelTime: string | null;
@@ -659,7 +661,8 @@ async function lockDevice(tx: Prisma.TransactionClient, deviceId: string): Promi
 }
 
 export type PaymentResult = {
-  outcome: "APPLIED" | "DUPLICATE" | "DEVICE_NOT_FOUND";
+  /** EXCEEDS_DEBT: another payment covered the debt first, nothing was booked and the gateway must refund. */
+  outcome: "APPLIED" | "DUPLICATE" | "DEVICE_NOT_FOUND" | "EXCEEDS_DEBT";
   device: StoredDevice | null;
 };
 
@@ -684,6 +687,7 @@ export async function markPaymentPaid(data: {
           where: { transactionId: data.transactionId },
         });
         if (dup) return { outcome: "DUPLICATE", device: toStoredDevice(device) };
+        if (data.amount > device.totalDebt - device.paidAmount) return { outcome: "EXCEEDS_DEBT", device: toStoredDevice(device) };
 
         const open = { in: ["PENDING", "OVERDUE"] as ("PENDING" | "OVERDUE")[] };
         const schedules = await tx.paymentSchedule.findMany({
@@ -727,6 +731,7 @@ export async function markPaymentPaid(data: {
       if (db.paymentSchedules.some((s) => s.transactionId === data.transactionId)) {
         return { outcome: "DUPLICATE", device: db.devices[di] };
       }
+      if (data.amount > db.devices[di].totalDebt - db.devices[di].paidAmount) return { outcome: "EXCEEDS_DEBT", device: db.devices[di] };
       const paid = { status: "PAID" as const, paidAt: new Date().toISOString(), provider: data.provider };
       let transactionId: string | null = data.transactionId;
       const takeId = () => {
@@ -896,6 +901,7 @@ function toStoredGatewayTx(t: {
   amount: number;
   state: number;
   reason: number | null;
+  paymeTime: Date | null;
   createTime: Date;
   performTime: Date | null;
   cancelTime: Date | null;
@@ -903,6 +909,7 @@ function toStoredGatewayTx(t: {
   return {
     ...t,
     state: t.state as StoredGatewayTx["state"],
+    paymeTime: t.paymeTime?.toISOString() ?? null,
     createTime: t.createTime.toISOString(),
     performTime: t.performTime?.toISOString() ?? null,
     cancelTime: t.cancelTime?.toISOString() ?? null,
@@ -923,6 +930,7 @@ export async function getGatewayTx(id: string): Promise<StoredGatewayTx | null> 
 export async function saveGatewayTx(tx: StoredGatewayTx): Promise<StoredGatewayTx> {
   const row = {
     ...tx,
+    paymeTime: tx.paymeTime ? new Date(tx.paymeTime) : null,
     createTime: new Date(tx.createTime),
     performTime: tx.performTime ? new Date(tx.performTime) : null,
     cancelTime: tx.cancelTime ? new Date(tx.cancelTime) : null,
@@ -943,7 +951,7 @@ export async function saveGatewayTx(tx: StoredGatewayTx): Promise<StoredGatewayT
   );
 }
 
-/** Gateway transactions created in [from, to] (ms), oldest first, with the device IMEI (Payme GetStatement). */
+/** Gateway transactions of [from, to] (ms, by Payme's own time), oldest first, with the device IMEI (Payme GetStatement). */
 export async function listGatewayTxs(
   provider: string,
   from: number,
@@ -956,7 +964,10 @@ export async function listGatewayTxs(
       const rows = await prisma.gatewayTransaction.findMany({
         where: {
           provider,
-          createTime: { gte: new Date(from), lte: new Date(to) },
+          OR: [
+            { paymeTime: { gte: new Date(from), lte: new Date(to) } },
+            { paymeTime: null, createTime: { gte: new Date(from), lte: new Date(to) } },
+          ],
           ...(storeId ? { deviceId: { in: (await prisma.device.findMany({ where: { storeId }, select: { id: true } })).map((d) => d.id) } } : {}),
         },
         orderBy: { createTime: "asc" },
@@ -971,7 +982,7 @@ export async function listGatewayTxs(
     },
     (db) =>
       (db.gatewayTransactions ?? [])
-        .filter((t) => t.provider === provider && Date.parse(t.createTime) >= from && Date.parse(t.createTime) <= to)
+        .filter((t) => t.provider === provider && Date.parse(t.paymeTime ?? t.createTime) >= from && Date.parse(t.paymeTime ?? t.createTime) <= to)
         .map((t) => ({ ...t, device: db.devices.find((d) => d.id === t.deviceId) }))
         .filter((t) => !storeId || t.device?.storeId === storeId)
         .map(({ device, ...t }) => ({ ...t, imei: device?.imei ?? null }))
