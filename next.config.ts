@@ -14,6 +14,11 @@ const nextConfig: NextConfig = {
   images: {
     unoptimized: true,
   },
+  // Every page is dynamic (CSP nonce), so by default each tab switch waited for the server again. Pages hold no
+  // per-user server data (screens fetch their own), so reusing a visited page for 30s is safe and makes tabs instant.
+  experimental: {
+    staleTimes: { dynamic: 30 },
+  },
   async rewrites() {
     return [{ source: "/.well-known/assetlinks.json", destination: "/api/assetlinks" }];
   },

@@ -95,7 +95,7 @@ export function Navbar() {
   }, [langOpen]);
 
   return (
-    <header className={`sticky top-0 z-40 standalone:pt-[env(safe-area-inset-top)] ${hasOwnHeader ? "standalone:hidden" : ""} border-b border-slate-200/80 bg-white/90 backdrop-blur-md dark:border-slate-800 dark:bg-slate-950/90`}>
+    <header className={`sticky top-0 z-40 standalone:pt-[env(safe-area-inset-top)] ${hasOwnHeader ? "standalone:hidden" : ""} border-b border-slate-200/80 bg-white/95 sm:bg-white/90 sm:backdrop-blur-md dark:border-slate-800 dark:bg-slate-950/95 sm:dark:bg-slate-950/90`}>
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3 standalone:py-2 sm:px-6">
         <Link href="/" aria-label={t.brandName} className="flex min-w-0 items-center gap-2">
           {/* eslint-disable-next-line @next/next/no-img-element */}

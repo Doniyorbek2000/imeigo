@@ -39,7 +39,7 @@ export function AppTabBar() {
   return (
     <nav
       aria-label={t.nav.mainLabel}
-      className="fixed inset-x-0 bottom-0 z-40 hidden border-t border-slate-200/80 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md select-none standalone:block dark:border-slate-800 dark:bg-slate-950/95"
+      className="fixed inset-x-0 bottom-0 z-40 hidden border-t border-slate-200/80 bg-white/95 pb-[env(safe-area-inset-bottom)] select-none standalone:block dark:border-slate-800 dark:bg-slate-950/95"
     >
       <ul className="mx-auto grid max-w-md grid-cols-4">
         {tabs.map(({ href, label, icon: Icon, active, onClick }) => (
