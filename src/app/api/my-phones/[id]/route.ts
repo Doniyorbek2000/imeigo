@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { deleteOwnedPhone, listOwnedPhones, normalizeUzPhone, setOwnedPhoneBackup } from "@/lib/owner";
+import { deleteOwnedPhonePaid, listOwnedPhones, normalizeUzPhone, setOwnedPhoneBackup } from "@/lib/owner";
 import { requireSession } from "../session";
 
 type Params = { params: Promise<{ id: string }> };
@@ -7,9 +7,10 @@ type Params = { params: Promise<{ id: string }> };
 export async function DELETE(_request: Request, { params }: Params) {
   const session = await requireSession();
   if (session instanceof NextResponse) return session;
-  const result = await deleteOwnedPhone(session.userId, (await params).id);
+  const result = await deleteOwnedPhonePaid(session.userId, session.role, (await params).id);
   if (result === "NOT_FOUND") return NextResponse.json({ error: "NOT_FOUND" }, { status: 404 });
   if (result === "REPORT_OPEN") return NextResponse.json({ error: "REPORT_OPEN" }, { status: 409 });
+  if (typeof result === "object") return NextResponse.json(result, { status: 402 });
   return NextResponse.json({ ok: true });
 }
 

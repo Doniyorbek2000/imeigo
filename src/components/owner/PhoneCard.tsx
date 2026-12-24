@@ -13,6 +13,7 @@ import { CARD, CTA, TILE, TONE } from "./styles";
 
 type Props = {
   phone: OwnedPhoneView;
+  removePrice: number; // so'm taken from the wallet on delete; 0 = free
   onChanged: (message: string) => Promise<void>;
 };
 
@@ -24,7 +25,7 @@ const NEUTRAL_BTN = "bg-teal-50 text-teal-900 hover:bg-teal-100 dark:bg-teal-500
 const FIELD =
   "mt-1 w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-[15px] font-normal text-slate-900 outline-none transition focus:border-teal-600 focus:ring-1 focus:ring-teal-600 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100 dark:focus:border-teal-400 dark:focus:ring-teal-400";
 
-export function PhoneCard({ phone, onChanged }: Props) {
+export function PhoneCard({ phone, removePrice, onChanged }: Props) {
   const { t } = useApp();
   const m = t.myPhones;
   const [isReporting, setIsReporting] = useState(false);
@@ -156,7 +157,8 @@ export function PhoneCard({ phone, onChanged }: Props) {
                 disabled={isBusy}
                 aria-label={`${m.deleteBtn}: ${phone.imei || title}`}
                 onClick={() => {
-                  if (!confirm(m.deleteConfirm)) return;
+                  const priceLine = removePrice > 0 ? `\n${m.deletePrice.replace("{price}", removePrice.toLocaleString("ru-RU"))}` : "";
+                  if (!confirm(m.deleteConfirm + priceLine)) return;
                   void run(() => ownerRequest(`/api/my-phones/${encodeURIComponent(phone.id)}`, "DELETE"), m.deleted);
                 }}
                 className={`${TAP} w-12 rounded-2xl bg-slate-100 text-slate-600 hover:bg-rose-100 hover:text-rose-700 dark:bg-slate-800 dark:text-slate-400 dark:hover:bg-rose-500/15 dark:hover:text-rose-300`}

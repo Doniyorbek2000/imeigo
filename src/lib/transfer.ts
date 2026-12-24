@@ -11,7 +11,7 @@ import { ledgerMoveDemo, ledgerMoveTx, recordPrice, walletOwner, WALLET_SPENT } 
 /**
  * Second-hand sale of a saved phone: the buyer asks, the current owner gets an SMS code and tells it to the
  * buyer, and the buyer's confirmation moves the OwnedPhone row to them (paid from the buyer's wallet while
- * WALLET_CHARGING=on: the role's record price, 5000 so'm for a person, 2000 for a store).
+ * WALLET_CHARGING=on: the role's record price, 2000 so'm).
  * The old owner's name stays in PhoneTransfer as history, shown only to the current owner; their number never is.
  */
 

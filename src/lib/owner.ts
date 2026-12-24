@@ -4,6 +4,7 @@ import { prisma } from "./prisma";
 import { createImeiReport, makeId, withDb, type StoredImeiRecord } from "./store";
 import { decodeTac } from "./tac-db";
 import { announceNewReport } from "./telegram/events";
+import { chargeForRecord, refundCharge } from "./wallet";
 import type { ReportStatus } from "./community-report";
 
 /** One account may save this many phones: a family, not a shop. */
@@ -418,6 +419,31 @@ export async function deleteOwnedPhone(userId: string, phoneId: string): Promise
     }
   );
   return "DELETED";
+}
+
+export type PaidDeleteResult = "DELETED" | "NOT_FOUND" | "REPORT_OPEN" | { error: "INSUFFICIENT_FUNDS"; price: number; balance: number };
+
+/**
+ * Removing a phone is paid like adding it (user's pricing, 2026-12-24: 2000 so'm for everyone). The charge is
+ * taken first and given back when nothing was removed, so a refused removal costs nothing.
+ */
+export async function deleteOwnedPhonePaid(userId: string, role: "USER" | "PARTNER" | "ADMIN", phoneId: string): Promise<PaidDeleteResult> {
+  const { data: phone } = await findOwnedPhone(userId, phoneId);
+  if (!phone) return "NOT_FOUND";
+  // No IMEI in the wallet history for someone else's phone, as when it was added.
+  const noteName = phone.holderName ? "boshqa shaxs telefoni" : phone.imei;
+  const charge = await chargeForRecord(userId, role, `O'chirish: ${noteName}`);
+  if ("error" in charge) return charge;
+  const refund = () => refundCharge(userId, charge.charged, `Qaytarildi: ${noteName}`);
+  let result: Awaited<ReturnType<typeof deleteOwnedPhone>>;
+  try {
+    result = await deleteOwnedPhone(userId, phoneId);
+  } catch (err) {
+    await refund();
+    throw err;
+  }
+  if (result !== "DELETED") await refund();
+  return result;
 }
 
 /** A linked report blocks a new one only while pending or published; an admin-rejected one is closed. */

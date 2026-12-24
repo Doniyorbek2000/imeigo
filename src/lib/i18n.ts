@@ -508,6 +508,7 @@ export interface Dictionary {
     foundDone: string;
     deleteBtn: string;
     deleteConfirm: string;
+    deletePrice: string;
     checkBtn: string;
     passportBtn: string;
     passportTitle: string;
@@ -1175,6 +1176,7 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
       foundDone: "Xabar olib tashlandi.",
       deleteBtn: "O'chirish",
       deleteConfirm: "Bu telefonni ro'yxatdan o'chirasizmi?",
+      deletePrice: "O'chirish narxi: {price} so'm, hamyondan yechiladi.",
       checkBtn: "Tekshirish",
       passportBtn: "Raqamli pasport",
       passportTitle: "Raqamli pasport",
@@ -1890,6 +1892,7 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
       foundDone: "Заявка снята.",
       deleteBtn: "Удалить",
       deleteConfirm: "Удалить этот телефон из списка?",
+      deletePrice: "Стоимость удаления: {price} сум, спишется с кошелька.",
       checkBtn: "Проверить",
       passportBtn: "Цифровой паспорт",
       passportTitle: "Цифровой паспорт",
@@ -2605,6 +2608,7 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
       foundDone: "Report removed.",
       deleteBtn: "Delete",
       deleteConfirm: "Remove this phone from your list?",
+      deletePrice: "Removing costs {price} so'm from your wallet.",
       checkBtn: "Check",
       passportBtn: "Digital passport",
       passportTitle: "Digital passport",

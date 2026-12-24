@@ -25,6 +25,7 @@ export default function MyPhonesPage() {
   const m = t.myPhones;
   const [session, setSession] = useState<Session | undefined>(undefined);
   const [phones, setPhones] = useState<OwnedPhoneView[] | null>(null);
+  const [removePrice, setRemovePrice] = useState(0);
   const [notice, setNotice] = useState<string | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
   const [isApp, setIsApp] = useState(true);
@@ -46,7 +47,9 @@ export default function MyPhonesPage() {
         return;
       }
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      setPhones(((await res.json()) as { phones: OwnedPhoneView[] }).phones);
+      const data = (await res.json()) as { phones: OwnedPhoneView[]; removePrice?: number };
+      setPhones(data.phones);
+      setRemovePrice(data.removePrice ?? 0);
       setLoadFailed(false);
     } catch {
       setLoadFailed(true);
@@ -55,10 +58,10 @@ export default function MyPhonesPage() {
 
   const loadSession = useCallback(async () => {
     try {
-      const res = await fetch("/api/auth/me", { cache: "no-store" });
+      // In parallel, not one after the other: a signed-out user's phones request just answers 401.
+      const [res] = await Promise.all([fetch("/api/auth/me", { cache: "no-store" }), loadPhones()]);
       const data = (await res.json()) as { session: Session };
       setSession(data.session);
-      if (data.session) await loadPhones();
     } catch {
       setSession(null);
       setLoadFailed(true);
@@ -175,7 +178,7 @@ export default function MyPhonesPage() {
           ) : (
             <ul className="flex flex-col gap-3">
               {phones.map((p) => (
-                <PhoneCard key={p.id} phone={p} onChanged={refresh} />
+                <PhoneCard key={p.id} phone={p} removePrice={removePrice} onChanged={refresh} />
               ))}
             </ul>
           )}

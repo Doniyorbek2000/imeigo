@@ -3,8 +3,8 @@ import { prisma } from "./prisma";
 import { makeId, withDb, type DemoDbShape } from "./store";
 
 /**
- * Prepaid wallet: each new record (a phone a user saves, an IMEI a store enters) is paid from the
- * account's balance in so'm. Charging is off until WALLET_CHARGING=on, so it can ship before payments do.
+ * Prepaid wallet: saving a phone, removing it, taking it over from its owner and a store's IMEI record are
+ * each paid from the account's balance in so'm (2000 for everyone since 2026-12-24; checks stay free). Charging is off until WALLET_CHARGING=on, so it can ship before payments do.
  */
 
 export type WalletKind = "TOPUP" | "CHARGE" | "REFUND" | "BONUS";
@@ -23,7 +23,7 @@ export interface StoredWalletTxn {
 
 export const TOPUP_MIN = 1_000;
 export const TOPUP_MAX = 10_000_000;
-const DEFAULT_PRICES: Record<Role, number> = { USER: 5_000, PARTNER: 2_000, ADMIN: 0 };
+const DEFAULT_PRICES: Record<Role, number> = { USER: 2_000, PARTNER: 2_000, ADMIN: 0 };
 const HISTORY_LIMIT = 30;
 
 export function isWalletCharging(): boolean {

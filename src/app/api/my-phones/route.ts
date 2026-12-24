@@ -4,7 +4,7 @@ import { addOwnedPhone, HOLDER_NAME_MAX, listOwnedPhones, normalizeUzPhone, OWNE
 import { listFoundReportsForOwner } from "@/lib/found";
 import { hideHolderData } from "@/lib/holder-privacy";
 import { rateLimit } from "@/lib/rate-limit";
-import { chargeForRecord, refundCharge } from "@/lib/wallet";
+import { chargeForRecord, recordPrice, refundCharge } from "@/lib/wallet";
 import { requireSession } from "./session";
 
 export async function GET() {
@@ -17,6 +17,7 @@ export async function GET() {
   return NextResponse.json({
     phones: data.map(hideHolderData),
     found: found.map((f) => (heldImeis.has(f.imei) ? { ...f, imei: "" } : f)),
+    removePrice: recordPrice(session.role), // shown in the delete confirmation
   });
 }
 
