@@ -91,6 +91,8 @@ export function ProfileScreen() {
 
   const logout = async () => {
     await fetch("/api/auth/logout", { method: "POST" }).catch(() => undefined);
+    // The offline copies of this account's phones and wallet must not outlive the session.
+    navigator.serviceWorker?.controller?.postMessage("CLEAR_USER_DATA");
     setSession(null);
     setPhones([]);
   };

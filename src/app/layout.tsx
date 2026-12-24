@@ -7,6 +7,7 @@ import { InstallPrompt } from "@/components/InstallPrompt";
 import { AppUpdatePrompt } from "@/components/AppUpdatePrompt";
 import { AppTabBar } from "@/components/AppTabBar";
 import { ServiceWorkerRegister } from "@/components/ServiceWorkerRegister";
+import { OfflineBanner } from "@/components/OfflineBanner";
 import { HOME_META, SITE_NAME, SITE_URL } from "@/lib/seo";
 import "./globals.css";
 
@@ -86,6 +87,7 @@ export default async function RootLayout({
           <AppUpdatePrompt />
           <AppTabBar />
           <ServiceWorkerRegister />
+          <OfflineBanner />
         </AppProvider>
       </body>
     </html>

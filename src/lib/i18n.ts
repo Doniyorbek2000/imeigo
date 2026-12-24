@@ -42,6 +42,8 @@ export interface Dictionary {
     home: string;
     partner: string;
     mainLabel: string;
+    /** Banner while the device has no internet: saved screens and data are shown. */
+    offline: string;
     footerLabel: string;
     themeToggle: string;
     menuToggle: string;
@@ -606,6 +608,7 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
       home: "Tekshirish",
       partner: "Hamkor do'konlar",
       mainLabel: "Asosiy menyu",
+      offline: "Internet yo'q. Oxirgi saqlangan ma'lumotlar ko'rsatilmoqda.",
       footerLabel: "Pastki menyu",
       themeToggle: "Yorug' / qorong'i rejim",
       menuToggle: "Menyuni ochish / yopish",
@@ -1320,6 +1323,7 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
       home: "Проверить IMEI",
       partner: "Партнёрские магазины",
       mainLabel: "Главное меню",
+      offline: "Нет интернета. Показаны последние сохранённые данные.",
       footerLabel: "Нижнее меню",
       themeToggle: "Светлая / тёмная тема",
       menuToggle: "Открыть / закрыть меню",
@@ -2034,6 +2038,7 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
       home: "Check IMEI",
       partner: "Partner stores",
       mainLabel: "Main menu",
+      offline: "No internet. Showing the last saved data.",
       footerLabel: "Footer menu",
       themeToggle: "Light / dark mode",
       menuToggle: "Open / close menu",

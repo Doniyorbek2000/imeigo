@@ -143,6 +143,7 @@ export default function PartnerDashboardPage() {
 
   const handleLogout = async () => {
     await fetch("/api/auth/logout", { method: "POST" });
+    navigator.serviceWorker?.controller?.postMessage("CLEAR_USER_DATA"); // offline copy of /api/auth/me (public/sw.js)
     setStore(null);
     setRecords([]);
   };
