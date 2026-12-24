@@ -1,5 +1,6 @@
 import type { InlineKeyboard } from "grammy";
 import { botApi } from "../partner-alerts";
+import { pushToUser } from "../push";
 import { adminChatIds, chatIdsForUser } from "./accounts";
 
 /** Plain-text push to each chat. Never throws: a notification must not fail the action that caused it. */
@@ -25,9 +26,13 @@ export async function notifyAdmins(text: string, keyboard?: InlineKeyboard): Pro
 
 export async function notifyUser(userId: string | null | undefined, text: string, keyboard?: InlineKeyboard): Promise<void> {
   if (!userId) return;
-  try {
-    await sendToChats(await chatIdsForUser(userId), text, keyboard);
-  } catch (err) {
-    console.error("[telegram-notify] user", err);
-  }
+  // The same notice also arrives as a phone push in the store app (lib/push.ts; never throws).
+  const telegram = async () => {
+    try {
+      await sendToChats(await chatIdsForUser(userId), text, keyboard);
+    } catch (err) {
+      console.error("[telegram-notify] user", err);
+    }
+  };
+  await Promise.all([telegram(), pushToUser(userId, text)]);
 }

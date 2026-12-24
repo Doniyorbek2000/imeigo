@@ -37,6 +37,7 @@ import { ShieldBadge } from "@/components/app/ShieldBadge";
 import { validateImeiLuhn } from "@/lib/luhn";
 import type { SeedImeiStatus } from "@/lib/seed-data";
 import type { StoreAlert } from "@/lib/partner-alerts";
+import { unregisterPush } from "@/components/PushRegister";
 
 interface PartnerStoreInfo {
   id: string;
@@ -142,6 +143,7 @@ export default function PartnerDashboardPage() {
   };
 
   const handleLogout = async () => {
+    await unregisterPush(); // needs the session, so before the sign-out request
     await fetch("/api/auth/logout", { method: "POST" });
     navigator.serviceWorker?.controller?.postMessage("CLEAR_USER_DATA"); // offline copy of /api/auth/me (public/sw.js)
     setStore(null);

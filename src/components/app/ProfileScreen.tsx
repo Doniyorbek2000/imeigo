@@ -30,6 +30,7 @@ import { displayLogin, TELEGRAM_BOT_URL } from "@/lib/app-links";
 import type { OwnedPhoneView } from "@/lib/owner";
 import { ShieldBadge } from "./ShieldBadge";
 import { ScreenGlow } from "./ScreenGlow";
+import { unregisterPush } from "@/components/PushRegister";
 
 type Session = { name: string; email: string; role: "USER" | "PARTNER" | "ADMIN" } | null;
 /** tone: the coloured tile behind the menu icon. */
@@ -90,6 +91,7 @@ export function ProfileScreen() {
   }, []);
 
   const logout = async () => {
+    await unregisterPush(); // needs the session, so before the sign-out request
     await fetch("/api/auth/logout", { method: "POST" }).catch(() => undefined);
     // The offline copies of this account's phones and wallet must not outlive the session.
     navigator.serviceWorker?.controller?.postMessage("CLEAR_USER_DATA");

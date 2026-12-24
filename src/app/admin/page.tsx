@@ -31,6 +31,7 @@ import { AdminPromoPanel } from "@/components/admin/AdminPromoPanel";
 import { AdminPromoCodes } from "@/components/admin/AdminPromoCodes";
 import { AdminAppReleasePanel } from "@/components/admin/AdminAppReleasePanel";
 import { AdminUsersPanel } from "@/components/admin/AdminUsersPanel";
+import { unregisterPush } from "@/components/PushRegister";
 
 interface AdminOverviewData {
   stats: {
@@ -125,6 +126,7 @@ export default function AdminPanelPage() {
     patchAndReload(id, `/api/admin/partners/${id}`, { verified });
 
   const handleLogout = async () => {
+    await unregisterPush(); // needs the session, so before the sign-out request
     await fetch("/api/auth/logout", { method: "POST" });
     navigator.serviceWorker?.controller?.postMessage("CLEAR_USER_DATA"); // offline copy of /api/auth/me (public/sw.js)
     setForbidden(true);

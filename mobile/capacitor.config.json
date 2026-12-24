@@ -25,6 +25,9 @@
       "backgroundColor": "#020617",
       "showSpinner": false
     },
+    "PushNotifications": {
+      "presentationOptions": ["alert", "sound"]
+    },
     "SystemBars": {
       "style": "DARK"
     }

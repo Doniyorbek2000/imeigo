@@ -355,3 +355,13 @@ model AppRelease {
   force     Boolean  @default(false) // true: the prompt cannot be closed
   updatedAt DateTime @updatedAt
 }
+
+/// Firebase (FCM) tokens of the store app: a notice sent to a user's Telegram also arrives as a phone push.
+model PushToken {
+  token     String   @id
+  userId    String
+  platform  String // "android" | "ios"
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+}
