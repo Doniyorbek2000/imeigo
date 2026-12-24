@@ -23,9 +23,10 @@ import { ApplePayLogo, ClickLogo, PaymeLogo, TelegramMark } from "./PaymentLogos
 import type { StoredWalletTxn, WalletView } from "@/lib/wallet";
 import type { TopupProvider, TopupProviders } from "@/lib/wallet-checkout";
 import { AppScreenHeader } from "./AppScreenHeader";
+import { AppleTopup } from "./AppleTopup";
 import { ScreenGlow } from "./ScreenGlow";
 
-type Data = WalletView & { providers: TopupProviders; promo?: { percent: number; codePercent: number } };
+type Data = WalletView & { providers: TopupProviders; promo?: { percent: number; codePercent: number }; appleAccountToken: string };
 type ReturnState = "checking" | "received" | "notYet" | null;
 
 const som = (n: number) => n.toLocaleString("ru-RU").replace(/,/g, " ");
@@ -86,8 +87,11 @@ function readPending(): Pending | null {
 const creditedRecently = (history: StoredWalletTxn[], provider: string) =>
   history.some((h) => h.kind === "TOPUP" && h.createdBy === provider && Date.now() - new Date(h.createdAt).getTime() < RECENT_MS);
 
-/** Balance, price per record, top-up through Payme, Click or the admin (website and store app) and the ledger. */
-export function WalletScreen() {
+/**
+ * Balance, price per record, top-up through Payme, Click or the admin (website and Play app) and the ledger.
+ * `appleIap`: the App Store build, where only In-App Purchase may top up (no Payme/Click, promo codes or admin chat).
+ */
+export function WalletScreen({ appleIap = false }: { appleIap?: boolean }) {
   const { t, locale } = useApp();
   const w = t.app.wallet;
   const [data, setData] = useState<Data | null | undefined>(undefined);
@@ -162,6 +166,8 @@ export function WalletScreen() {
       clearTimeout(timer.current);
     };
   }, [load, checkPayment]);
+
+  const reload = useCallback(() => void load(), [load]);
 
   const live: TopupProvider[] = data ? (["payme", "click"] as const).filter((p) => data.providers[p]) : [];
   const chosen = provider && live.includes(provider) ? provider : (live[0] ?? null);
@@ -247,16 +253,20 @@ export function WalletScreen() {
                 </span>
               )}
             </div>
-            {!!data.promo?.percent && (
+            {!appleIap && !!data.promo?.percent && (
               <p className="relative mt-3 inline-flex items-center gap-1.5 rounded-full bg-amber-300 px-3 py-1 text-sm font-bold text-amber-950">
                 <Gift aria-hidden className="h-4 w-4" />
                 {w.promo.banner.replace("{p}", String(data.promo.percent))}
               </p>
             )}
-            {!!data.promo?.codePercent && <p className="relative mt-2 text-sm font-semibold text-amber-200">{w.promo.codePending.replace("{p}", String(data.promo.codePercent))}</p>}
+            {!appleIap && !!data.promo?.codePercent && <p className="relative mt-2 text-sm font-semibold text-amber-200">{w.promo.codePending.replace("{p}", String(data.promo.codePercent))}</p>}
           </section>
 
-          <PromoCodeForm labels={w.promo} onApplied={() => void load()} />
+          {appleIap ? (
+            <AppleTopup accountToken={data.appleAccountToken} labels={w.apple} onCredited={reload} className={CARD} />
+          ) : (
+            <>
+          <PromoCodeForm labels={w.promo} onApplied={reload} />
 
             <section className={`space-y-4 ${CARD}`}>
               <SectionTitle icon={CreditCard} tone="bg-gradient-to-br from-teal-500 to-emerald-700">{w.topupTitle}</SectionTitle>
@@ -328,6 +338,8 @@ export function WalletScreen() {
               )}
               <AdminTopup username={data.providers.adminTelegram} title={w.adminTitle} hint={w.adminHint} note={w.adminNote} />
             </section>
+            </>
+          )}
 
           <History items={data.history} labels={w} />
         </>

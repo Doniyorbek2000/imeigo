@@ -12,11 +12,17 @@
   "android": {
     "allowMixedContent": false,
     "captureInput": true,
-    "webContentsDebuggingEnabled": false
+    "webContentsDebuggingEnabled": false,
+    "includePlugins": [
+      "@capacitor/app",
+      "@capacitor/splash-screen",
+      "@capacitor/push-notifications"
+    ]
   },
   "ios": {
     "contentInset": "never",
-    "scheme": "IMEGO"
+    "scheme": "IMEGO",
+    "appendUserAgent": "IMEIUZApp IMEGOIAP"
   },
   "plugins": {
     "SplashScreen": {
@@ -30,6 +36,9 @@
     },
     "SystemBars": {
       "style": "DARK"
+    },
+    "NativePurchases": {
+      "autoFinishTransactions": false
     }
   }
 }

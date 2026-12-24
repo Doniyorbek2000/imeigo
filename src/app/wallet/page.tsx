@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { WalletScreen } from "@/components/app/WalletScreen";
-import { isIosStoreApp } from "@/lib/install-detect";
+import { hasAppleIap, isIosStoreApp } from "@/lib/install-detect";
 
 export const metadata: Metadata = {
   title: "Hamyon",
@@ -11,7 +11,8 @@ export const metadata: Metadata = {
 };
 
 export default async function WalletPage() {
-  // App Review 3.1.1: no top-up or promo codes outside In-App Purchase in the App Store build.
-  if (isIosStoreApp((await headers()).get("user-agent") ?? "")) redirect("/profile");
-  return <WalletScreen />;
+  // App Review 3.1.1: the App Store build tops up only through In-App Purchase; older builds without it get no wallet.
+  const ua = (await headers()).get("user-agent") ?? "";
+  if (isIosStoreApp(ua) && !hasAppleIap(ua)) redirect("/profile");
+  return <WalletScreen appleIap={hasAppleIap(ua)} />;
 }

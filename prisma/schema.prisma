@@ -348,6 +348,19 @@ model WalletClickTx {
   @@index([userId])
 }
 
+// App Store In-App Purchase top-ups (StoreKit 2 consumables); the id makes each one credit only once.
+model WalletAppleTx {
+  id          String   @id // Apple's transactionId
+  userId      String
+  productId   String
+  amount      Int // so'm credited
+  environment String // "Production" | "Sandbox" (App Review buys in the sandbox)
+  refunded    Boolean  @default(false)
+  createdAt   DateTime @default(now())
+
+  @@index([userId])
+}
+
 /// Newest store-app version per platform, set by the admin after a store release: older apps are asked to update.
 model AppRelease {
   platform  String   @id // "android" | "ios"

@@ -5,6 +5,7 @@ import type { StoredFoundReport } from "./found";
 import type { StoredWalletTxn } from "./wallet";
 import type { StoredWalletPaymeTx } from "./wallet-payme";
 import type { StoredWalletClickTx } from "./wallet-click";
+import type { StoredWalletAppleTx } from "./wallet-apple";
 import type { StoredAppRelease } from "./app-release";
 import type { StoredPhoneTransfer } from "./transfer";
 import type { StoredLostTicket } from "./lost-ticket";
@@ -121,6 +122,7 @@ export interface DemoDbShape {
   walletTxns?: StoredWalletTxn[];
   walletPaymeTxs?: StoredWalletPaymeTx[];
   walletClickTxs?: StoredWalletClickTx[];
+  walletAppleTxs?: StoredWalletAppleTx[];
   appReleases?: StoredAppRelease[];
   phoneTransfers?: StoredPhoneTransfer[];
   lostTickets?: StoredLostTicket[];

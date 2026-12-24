@@ -98,6 +98,8 @@ export interface AppStrings {
     received: string;
     notYet: string;
     retry: string;
+    /** App Store build: top-up through Apple In-App Purchase (App Review 3.1.1). */
+    apple: { title: string; hint: string; credit: string; credited: string; failed: string; unavailable: string; note: string };
     history: string;
     empty: string;
     kinds: { TOPUP: string; CHARGE: string; REFUND: string; BONUS: string };
@@ -272,6 +274,15 @@ export const APP_STRINGS: Record<"uz" | "ru" | "en", AppStrings> = {
       checking: "To'lov tekshirilmoqda… Balans bir necha soniyada yangilanadi.",
       received: "To'lov qabul qilindi. Rahmat!",
       retry: "Qayta urinish",
+      apple: {
+        title: "Hamyonni to'ldirish",
+        hint: "To'lov App Store orqali, Apple ID'ingizdagi karta bilan.",
+        credit: "+{amount} so'm",
+        credited: "Hamyonga {amount} so'm qo'shildi. Rahmat!",
+        failed: "To'lov hamyonga yozilmadi. Ilovani qayta oching: xarid yo'qolmaydi, qayta tekshiriladi.",
+        unavailable: "App Store hozir javob bermayapti. Birozdan keyin qayta urinib ko'ring.",
+        note: "Hamyondagi pul muddatsiz saqlanadi va faqat shu hisobda ishlatiladi.",
+      },
       notYet: "To'lov hali kelmadi. Pul yechilgan bo'lsa, bir necha daqiqadan so'ng sahifani yangilang yoki adminga yozing.",
       history: "Tarix",
       empty: "Hali amaliyot yo'q.",
@@ -464,6 +475,15 @@ export const APP_STRINGS: Record<"uz" | "ru" | "en", AppStrings> = {
       checking: "Проверяем оплату… Баланс обновится через несколько секунд.",
       received: "Оплата получена. Спасибо!",
       retry: "Повторить",
+      apple: {
+        title: "Пополнить кошелёк",
+        hint: "Оплата через App Store картой вашего Apple ID.",
+        credit: "+{amount} сум",
+        credited: "В кошелёк зачислено {amount} сум. Спасибо!",
+        failed: "Платёж не зачислен. Откройте приложение заново: покупка не потеряется и будет проверена снова.",
+        unavailable: "App Store сейчас не отвечает. Попробуйте чуть позже.",
+        note: "Деньги в кошельке хранятся бессрочно и используются только в этом аккаунте.",
+      },
       notYet: "Оплата ещё не поступила. Если деньги списаны, обновите страницу через пару минут или напишите админу.",
       history: "История",
       empty: "Операций пока нет.",
@@ -656,6 +676,15 @@ export const APP_STRINGS: Record<"uz" | "ru" | "en", AppStrings> = {
       checking: "Checking the payment… The balance updates in a few seconds.",
       received: "Payment received. Thank you!",
       retry: "Try again",
+      apple: {
+        title: "Top up the wallet",
+        hint: "Paid through the App Store with your Apple ID card.",
+        credit: "+{amount} so'm",
+        credited: "{amount} so'm added to the wallet. Thank you!",
+        failed: "The payment did not reach the wallet. Reopen the app: the purchase is not lost and will be checked again.",
+        unavailable: "The App Store is not answering now. Try again a bit later.",
+        note: "Wallet money never expires and is used only in this account.",
+      },
       notYet: "The payment has not arrived yet. If money was taken, refresh in a few minutes or write to the admin.",
       history: "History",
       empty: "No transactions yet.",

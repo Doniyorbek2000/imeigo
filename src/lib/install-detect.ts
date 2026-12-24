@@ -21,6 +21,11 @@ export function isIosStoreApp(userAgent: string): boolean {
   return userAgent.includes("IMEIUZApp") && !userAgent.includes("Android");
 }
 
+/** App Store builds with the In-App Purchase plugin say so in the user agent ("IMEGOIAP", capacitor.config). */
+export function hasAppleIap(userAgent: string): boolean {
+  return isIosStoreApp(userAgent) && userAgent.includes("IMEGOIAP");
+}
+
 /** iOS installs only through the browser's Share sheet: Safari, or Chrome/Edge/Firefox on iOS 16.4+. */
 export function isIosBrowser(userAgent: string, maxTouchPoints = 0): boolean {
   return detectPlatform(userAgent, maxTouchPoints) === "ios" && !isInAppBrowser(userAgent);
