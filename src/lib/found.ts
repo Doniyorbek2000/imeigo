@@ -50,7 +50,7 @@ async function findPublishedLostRecord(imei: string) {
 
 export interface LostPhoneContact {
   name: string;
-  phones: string[]; // "+998901234567": the owner's extra (second SIM) number; the main one only if there is none
+  phones: string[]; // "+998901234567": the owner's extra (second SIM) number first, then the main one
   device: string | null;
 }
 
@@ -61,16 +61,16 @@ function plusPhone(raw: string | null | undefined): string | null {
 }
 
 /**
- * Who to call about a found phone — only when its owner published it as LOST (not STOLEN: a thief holding
- * the phone must not get the owner's numbers for "your phone was found" phishing). User's choice, 2026-12-15.
+ * Who to call about a found phone: its owner's name and both numbers, for a phone published as LOST or STOLEN.
+ * User's choice, 2026-12-24 (replaces "LOST only, extra number only" of 2026-12-15/18).
  */
 export async function findLostPhoneContact(imei: string): Promise<LostPhoneContact | null> {
   const { data } = await withDb<LostPhoneContact | null>(
     async () => {
       const record = await prisma.imeiRecord.findFirst({
-        where: { OR: [{ imei }, { imei2: imei }], moderationStatus: "APPROVED", status: "LOST" },
+        where: { OR: [{ imei }, { imei2: imei }], moderationStatus: "APPROVED", status: { in: [...LOST_STATUSES] } },
         orderBy: { createdAt: "desc" },
-        select: { id: true, brand: true, model: true, submittedBy: { select: { name: true, phone: true } } },
+        select: { id: true, brand: true, model: true, contactInfo: true, submittedBy: { select: { name: true, phone: true } } },
       });
       if (!record) return null;
       const owned = await prisma.ownedPhone.findFirst({
@@ -81,7 +81,7 @@ export async function findLostPhoneContact(imei: string): Promise<LostPhoneConta
     },
     (db) => {
       const record = db.imeiRecords
-        .filter((r) => recordMatchesImei(r, imei) && r.moderationStatus === "APPROVED" && r.status === "LOST")
+        .filter((r) => recordMatchesImei(r, imei) && r.moderationStatus === "APPROVED" && (LOST_STATUSES as readonly string[]).includes(r.status))
         .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
       if (!record) return { result: null };
       const owned = (db.ownedPhones ?? []).find((p) => p.reportRecordId === record.id);
@@ -95,15 +95,18 @@ export async function findLostPhoneContact(imei: string): Promise<LostPhoneConta
 }
 
 function contactOf(
-  record: { brand: string | null; model: string | null },
+  record: { brand: string | null; model: string | null; contactInfo: string | null },
   owned: { holderName?: string | null; holderPhone?: string | null; backupPhone?: string | null; user: { name: string; phone?: string | null } | null } | null,
   reporter: { name: string; phone?: string | null } | null,
 ): LostPhoneContact | null {
   const name = owned?.holderName || owned?.user?.name || reporter?.name || "";
-  // The main SIM is usually inside the found phone itself, so the finder gets the extra number.
-  const phone = plusPhone(owned?.backupPhone) ?? plusPhone(owned?.holderPhone ?? owned?.user?.phone ?? reporter?.phone);
-  if (!phone) return null;
-  return { name, phones: [phone], device: [record.brand, record.model].filter(Boolean).join(" ") || null };
+  // The numbers typed on the report form: contactLine() stores "main · extra".
+  const [typedMain, typedExtra] = (record.contactInfo ?? "").split("·").map((s) => s.trim());
+  // Extra numbers first: the main SIM is often inside the found phone itself.
+  const candidates = [owned?.backupPhone, typedExtra, owned?.holderPhone ?? owned?.user?.phone ?? reporter?.phone, typedMain];
+  const phones = [...new Set(candidates.map(plusPhone).filter((p): p is string => Boolean(p)))];
+  if (!phones.length) return null;
+  return { name, phones, device: [record.brand, record.model].filter(Boolean).join(" ") || null };
 }
 
 export async function createFoundReport(input: {

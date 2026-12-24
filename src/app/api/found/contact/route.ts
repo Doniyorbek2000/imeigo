@@ -7,7 +7,7 @@ import { rateLimit } from "@/lib/rate-limit";
 const LOOKUP_LIMIT = 20;
 const LOOKUP_WINDOW_MS = 60 * 60 * 1000;
 
-/** GET /api/found/contact?imei= — the owner's name and numbers, only for a phone published as LOST. */
+/** GET /api/found/contact?imei= — the owner's name and numbers, only for a phone published as LOST or STOLEN. */
 export async function GET(request: NextRequest) {
   const limited = rateLimit(request, "found-contact", LOOKUP_LIMIT, LOOKUP_WINDOW_MS);
   if (limited) return limited;

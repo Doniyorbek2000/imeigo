@@ -21,7 +21,7 @@ function prettyPhone(p: string): string {
   return m ? `+998 ${m[1]} ${m[2]} ${m[3]} ${m[4]}` : p;
 }
 
-/** The owner's contact once 15 digits are typed — only for a phone its owner marked LOST. */
+/** The owner's contact once 15 digits are typed — for a phone its owner marked LOST or STOLEN. */
 function useOwnerContact(imei: string): { contact: OwnerContact | null; isLooking: boolean } {
   const digits = imei.replace(/\D/g, "");
   const [state, setState] = useState<{ imei: string; contact: OwnerContact | null } | null>(null);
@@ -38,7 +38,7 @@ function useOwnerContact(imei: string): { contact: OwnerContact | null; isLookin
   return { contact: isCurrent ? state.contact : null, isLooking: digits.length === IMEI_DIGITS && !isCurrent };
 }
 
-/** "Egasining qo'shimcha raqami" with a call button, before sending and on the thank-you screen. */
+/** "Egasining raqamlari" (extra number first, then main) with call buttons, before sending and on the thank-you screen. */
 function ExtraPhone({ contact, label, call }: { contact: OwnerContact; label: string; call: string }) {
   return (
     <div className="mt-3">
@@ -131,7 +131,7 @@ export default function FoundPhonePage() {
               {result.matched ? <CheckCircle2 aria-hidden className="h-7 w-7" /> : <Info aria-hidden className="h-7 w-7" />}
             </span>
             <h2 className="mt-4 text-lg font-semibold text-slate-900 dark:text-white">{result.matched ? f.matchedTitle : f.unmatchedTitle}</h2>
-            {/* LOST phones show the owner's extra number here; STOLEN ones never do (contact stays null). */}
+            {/* LOST and STOLEN phones show the owner's numbers here; contact is null for any other IMEI. */}
             {result.matched && contact ? (
               <div className="mx-auto max-w-md text-left">
                 <ExtraPhone contact={contact} label={f.extraPhone} call={f.call} />

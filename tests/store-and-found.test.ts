@@ -45,7 +45,7 @@ async function publishedRecord(imei: string, status: "LOST" | "STOLEN" | "CLEAN"
   });
 }
 
-test("a found LOST phone shows its owner's name and number; a STOLEN one shows nothing", async () => {
+test("a found LOST or STOLEN phone shows its owner's name and both numbers", async () => {
   const phone12 = randomPhone12();
   const { data } = await registerOwnerAccount({ phone12, name: "Aziza", password: "secret123" });
   assert.ok(data.user);
@@ -56,17 +56,23 @@ test("a found LOST phone shows its owner's name and number; a STOLEN one shows n
   assert.equal(contact?.name, "Aziza");
   assert.deepEqual(contact?.phones, [`+${phone12}`]);
 
-  // A saved phone with a second SIM: the finder gets only that number, not the SIM inside the phone.
+  // A saved phone with a second SIM: the finder gets the extra number first, then the main one (user's choice, 2026-12-24).
   const backup12 = randomPhone12();
   const { data: added } = await addOwnedPhone({ userId: data.user.id, imei: randomImei(), imei2: null, serialNumber: null, label: null, backupPhone: backup12 });
   assert.ok("phone" in added);
-  const rec = await publishedRecord(added.phone.imei, "LOST", { submittedById: data.user.id });
+  const rec = await publishedRecord(added.phone.imei, "STOLEN", { submittedById: data.user.id });
   await linkReport(added.phone.id, rec.data.id);
-  assert.deepEqual((await findLostPhoneContact(added.phone.imei))?.phones, [`+${backup12}`]);
+  const stolen = await findLostPhoneContact(added.phone.imei);
+  assert.equal(stolen?.name, "Aziza");
+  assert.deepEqual(stolen?.phones, [`+${backup12}`, `+${phone12}`]);
 
-  const stolen = randomImei();
-  await publishedRecord(stolen, "STOLEN", { submittedById: data.user.id });
-  assert.equal(await findLostPhoneContact(stolen), null, "a thief must not get the owner's number");
+  // A /report form record keeps both typed numbers in contactInfo ("main · extra"): the finder gets both.
+  const typedMain = randomPhone12();
+  const typedExtra = randomPhone12();
+  const reported = randomImei();
+  await publishedRecord(reported, "LOST", { contactInfo: `+${typedMain} · +${typedExtra}` });
+  assert.deepEqual((await findLostPhoneContact(reported))?.phones, [`+${typedExtra}`, `+${typedMain}`]);
+
   assert.equal(await findLostPhoneContact(randomImei()), null);
 });
 
