@@ -1,6 +1,5 @@
 import { effectivePaymentStatus } from "@/lib/payment-due";
 import { BatteryLow, BatteryMedium, Bell, Eye, Loader2, Lock, LockOpen, MapPin, QrCode } from "lucide-react";
-import { BASE_PATH } from "@/lib/base-path";
 import { StatusBadge } from "@/components/ui";
 import { TBODY, TD, TH, THEAD_ROW } from "@/components/PanelShell";
 import { formatMoney, mapsHref, telHref, timeAgo, type Device, type DeviceCommand, type PaymentSchedule } from "./model";
@@ -75,16 +74,6 @@ export function DevicesTable({ devices, schedules, busyId, onDetail, onQr, onCom
                         <QrCode aria-hidden className="h-4 w-4" />
                         QR
                       </button>
-                    )}
-                    {d.platform === "IOS" && d.status !== "PAID_OFF" && (
-                      <a
-                        href={`${BASE_PATH}/api/provisioning/ios?deviceId=${encodeURIComponent(d.id)}`}
-                        download={`nasiyaguard-${d.customerName.replace(/\s+/g, "-")}.mobileconfig`}
-                        className={ACTION}
-                      >
-                        <QrCode aria-hidden className="h-4 w-4" />
-                        iOS profil
-                      </a>
                     )}
                     {d.status !== "LOCKED" && d.status !== "PAID_OFF" && (
                       <>
