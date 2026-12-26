@@ -4,6 +4,7 @@
  * falls back to a local JSON demo store. In production without the flag, DB errors are thrown.
  */
 
+import type { PlanEntry } from "./plan";
 import * as net from "net";
 import * as fs from "fs";
 import * as path from "path";
@@ -31,6 +32,8 @@ export interface StoredStore {
   city: string;
   licenseCredits: number;
   isVerified: boolean;
+  /** Days after a missed payment until the phone locks by itself; null = off. */
+  autoLockDays?: number | null;
   createdAt: string;
 }
 
@@ -415,7 +418,10 @@ export async function enrollDevice(data: {
   customerPhone: string;
   totalDebt: number;
   storeId: string;
+  /** Monthly payments agreed at the sale. */
+  plan?: PlanEntry[];
 }): Promise<StoredDevice | null | "NO_CREDITS"> {
+  const { plan = [], ...fields } = data;
   // Either SIM slot of the new phone must not already be any device's IMEI1 or IMEI2.
   const imeis = data.imei2 ? [data.imei, data.imei2] : [data.imei];
   const taken = await withDb(
@@ -435,7 +441,13 @@ export async function enrollDevice(data: {
           });
           if (charged.count !== 1) return "NO_CREDITS" as const;
           const d = await tx.device.create({
-            data: { ...data, enrollmentCode, status: "ACTIVE", paidAmount: 0 },
+            data: {
+              ...fields,
+              enrollmentCode,
+              status: "ACTIVE",
+              paidAmount: 0,
+              paymentSchedules: { create: plan.map((p) => ({ dueDate: new Date(p.dueDate), amount: p.amount })) },
+            },
           });
           return toStoredDevice(d);
         });
@@ -450,7 +462,7 @@ export async function enrollDevice(data: {
       if (!store || store.licenseCredits <= 0) return "NO_CREDITS";
       const d: StoredDevice = {
         id: nanoid(),
-        ...data,
+        ...fields,
         fcmToken: null,
         enrollmentCode,
         status: "ACTIVE",
@@ -466,6 +478,12 @@ export async function enrollDevice(data: {
         ...db,
         stores: db.stores.map((s) => (s.id === store.id ? { ...s, licenseCredits: s.licenseCredits - 1 } : s)),
         devices: [...db.devices, d],
+        paymentSchedules: [
+          ...db.paymentSchedules,
+          ...plan.map((p) => ({
+            id: nanoid(), deviceId: d.id, ...p, status: "PENDING" as const, paidAt: null, provider: null, transactionId: null,
+          })),
+        ],
       });
       return d;
     }
@@ -484,7 +502,9 @@ export async function bindAgentToDevice(data: {
   if (!device) return "NOT_FOUND";
   // iOS never tells an app the IMEI, so the iPhone agent sends "": there the secret code alone is the proof.
   const imeiHidden = device.platform === "IOS" && data.imei === "";
-  if (device.imei !== data.imei && !imeiHidden) return "IMEI_MISMATCH";
+  // A dual-SIM phone may report either of its two IMEIs.
+  const matches = data.imei !== "" && (data.imei === device.imei || data.imei === device.imei2);
+  if (!matches && !imeiHidden) return "IMEI_MISMATCH";
   return withDb(
     async () =>
       toStoredDevice(
@@ -1063,7 +1083,7 @@ export async function getAdminOverview(): Promise<{
 
 export async function updateStore(
   storeId: string,
-  patch: { licenseCredits?: number; isVerified?: boolean }
+  patch: { licenseCredits?: number; isVerified?: boolean; autoLockDays?: number | null }
 ): Promise<StoredStore | null> {
   return withDb(
     async () => {
@@ -1139,6 +1159,7 @@ function toStoredStore(s: {
   city: string;
   licenseCredits: number;
   isVerified: boolean;
+  autoLockDays: number | null;
   createdAt: Date;
 }): StoredStore {
   return {
@@ -1149,6 +1170,7 @@ function toStoredStore(s: {
     city: s.city,
     licenseCredits: s.licenseCredits,
     isVerified: s.isVerified,
+    autoLockDays: s.autoLockDays,
     createdAt: s.createdAt.toISOString(),
   };
 }
@@ -1223,7 +1245,7 @@ export function toStoredSchedule(s: {
   };
 }
 
-function toStoredCommand(c: {
+export function toStoredCommand(c: {
   id: string;
   deviceId: string;
   command: string;

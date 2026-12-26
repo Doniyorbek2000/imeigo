@@ -552,6 +552,9 @@ export interface Dictionary {
       installment: string;
       installmentText: string;
       installmentBtn: string;
+      mdmText: string;
+      mdmBtn: string;
+      labelOnlyText: string;
       installmentDone: string;
       installmentList: string;
     };
@@ -1218,6 +1221,9 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
         installment: "Muddatli to'lovga",
         installmentText: "Faqat IMEI kiriting, xaridor raqami shart emas. Boshqa do'kon IMEI'ni tekshirsa, telefon muddatli to'lovga olingani hamda do'koningiz nomi va raqami chiqadi. Qarz yopilgach, ro'yxatda «To'lov yopildi» tugmasini bosing.",
         installmentBtn: "Muddatli to'lovga belgilash",
+        mdmText: "To'lov jadvali, eslatma va to'lov kechiksa telefonni masofadan bloklash. Xaridor qarzini IMEGO'da ko'radi.",
+        mdmBtn: "Nasiya savdo ochish (bloklash bilan)",
+        labelOnlyText: "Yoki bloklashsiz, faqat IMEI'ga «nasiyada» belgisini qo'ying:",
         installmentDone: "Telefon muddatli to'lovga belgilandi.",
         installmentList: "Muddatli telefonlar ro'yxati",
       },
@@ -1934,6 +1940,9 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
         installment: "В рассрочку",
         installmentText: "Введите только IMEI, номер покупателя не нужен. Если другой магазин проверит IMEI, он увидит, что телефон взят в рассрочку, а также название и номер вашего магазина. Когда долг погашен, нажмите «Долг закрыт» в списке.",
         installmentBtn: "Отметить рассрочку",
+        mdmText: "График платежей, напоминания и удалённая блокировка телефона при просрочке. Покупатель видит свой долг в IMEGO.",
+        mdmBtn: "Оформить рассрочку (с блокировкой)",
+        labelOnlyText: "Или без блокировки, только отметка «в рассрочке» на IMEI:",
         installmentDone: "Телефон отмечен как взятый в рассрочку.",
         installmentList: "Список телефонов в рассрочке",
       },
@@ -2650,6 +2659,9 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
         installment: "On installments",
         installmentText: "Enter only the IMEI; the buyer's number is not needed. When another store checks the IMEI it sees the phone is on installments, with your store's name and number. Once the debt is paid, press \"Mark Paid Off\" in the list.",
         installmentBtn: "Mark as installment",
+        mdmText: "Payment schedule, reminders and remote locking when a payment is late. The buyer sees the debt in IMEGO.",
+        mdmBtn: "Open an installment sale (with locking)",
+        labelOnlyText: "Or without locking, only mark the IMEI as on installments:",
         installmentDone: "The phone is marked as on installments.",
         installmentList: "Phones on installments",
       },

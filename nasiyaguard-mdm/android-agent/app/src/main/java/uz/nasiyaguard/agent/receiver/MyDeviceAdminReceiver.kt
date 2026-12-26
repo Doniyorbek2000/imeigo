@@ -1,6 +1,7 @@
 package uz.nasiyaguard.agent.receiver
 
 import android.app.admin.DeviceAdminReceiver
+import android.app.admin.DevicePolicyManager
 import android.content.Context
 import android.content.Intent
 import android.util.Log
@@ -9,6 +10,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import uz.nasiyaguard.agent.data.local.AgentDataStore
+import uz.nasiyaguard.agent.ui.ProvisioningActivity
 
 /**
  * Device Admin Receiver — the cornerstone of NasiyaGuard's lock enforcement.
@@ -44,6 +46,18 @@ class MyDeviceAdminReceiver : DeviceAdminReceiver() {
         scope.launch {
             AgentDataStore(context.applicationContext).setDeviceAdminActive(true)
         }
+    }
+
+    // ── Provisioned as Device Owner (Android 11 and older; newer ones open ProvisioningActivity) ──
+
+    override fun onProfileProvisioningComplete(context: Context, intent: Intent) {
+        super.onProfileProvisioningComplete(context, intent)
+        context.startActivity(
+            Intent(context, ProvisioningActivity::class.java)
+                .setAction(DevicePolicyManager.ACTION_ADMIN_POLICY_COMPLIANCE)
+                .putExtras(intent)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        )
     }
 
     // ── Deactivation requested (user initiated via Settings) ──────────────────

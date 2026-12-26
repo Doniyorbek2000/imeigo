@@ -47,6 +47,8 @@ model Store {
   city           String   @default("Toshkent")
   licenseCredits Int      @default(10)
   isVerified     Boolean  @default(false)
+  // Lock a phone this many days after a missed payment; null = the store locks by hand.
+  autoLockDays   Int?
   // The store's own Payme/Click merchant: buyers pay the store directly, the platform never holds their money.
   // shortcut: keys are stored as plain text like the env ones; encrypt at rest if the DB ever leaves this server.
   paymeMerchantId String?

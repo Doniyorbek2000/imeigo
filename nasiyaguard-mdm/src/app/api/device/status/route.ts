@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
+import { getAgentRelease } from "@/lib/agent-release";
+import { phoneTerms } from "@/lib/auto-lock";
 import {
   findDeviceByEnrollmentCode,
   getPendingCommands,
@@ -35,14 +37,21 @@ export async function GET(req: NextRequest) {
 
   const device = await findDeviceByEnrollmentCode(code);
   if (!device) {
-    return NextResponse.json({ error: "Device not found" }, { status: 404 });
+    // The store deleted the phone: the agent unlocks it and, a day later, gives up control of it.
+    return NextResponse.json({ error: "Device not found", released: true }, { status: 404 });
   }
 
-  const pendingCommands = await getPendingCommands(device.id);
+  const [pendingCommands, terms, release] = await Promise.all([
+    getPendingCommands(device.id),
+    phoneTerms(device),
+    getAgentRelease(),
+  ]);
 
   return NextResponse.json({
     status: device.status,
     lockMessage: device.lockMessage,
+    ...terms,
+    agentVersion: release?.versionCode ?? null,
     pendingCommands: pendingCommands.map((c) => ({ id: c.id, command: c.command })),
   });
 }

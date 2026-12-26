@@ -3,6 +3,8 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { Calendar, ClipboardList, Clock, CreditCard, KeyRound, Loader2, Lock, Plus, QrCode, RefreshCw, Smartphone } from "lucide-react";
 import { BASE_PATH } from "@/lib/base-path";
+import { effectivePaymentStatus } from "@/lib/payment-due";
+import { buildPlan, MAX_MONTHS } from "@/lib/plan";
 import { StoreAuthCard } from "@/components/StoreAuthCard";
 import {
   DEVICE_STATUS, FullScreenLoader, Modal, NoticeBar, WrongRole,
@@ -13,6 +15,7 @@ import { DevicesTable } from "@/components/dashboard/DevicesTable";
 import { ScheduleTable } from "@/components/dashboard/ScheduleTable";
 import { DeviceDetailModal } from "@/components/dashboard/DeviceDetailModal";
 import { RecentCommands } from "@/components/dashboard/RecentCommands";
+import { AutoLockSettings } from "@/components/dashboard/AutoLockSettings";
 import { GatewaySettings } from "@/components/dashboard/GatewaySettings";
 import {
   formatMoney, type CommandLog, type DashboardData, type Device, type DeviceCommand, type PaymentSchedule,
@@ -23,8 +26,11 @@ type QrData = { qrBase64: string; enrollmentCode: string; json: object };
 const DEFAULT_LOCK_MESSAGE = "To'lov muddati o'tdi! Iltimos, do'kon bilan bog'laning.";
 const EMPTY_ENROLL = {
   imei: "", imei2: "", serialNumber: "", model: "", platform: "ANDROID",
-  fcmToken: "", customerName: "", customerPhone: "", totalDebt: "",
+  customerName: "", customerPhone: "", totalDebt: "", months: "6", firstDue: "",
 };
+/** Written by HandoverPanel in the IMEGO web app (same origin). */
+const SALE_IMEI_KEY = "imego-sale-imei";
+const PHONE_POLL_MS = 5000;
 const IMEI_PATTERN = "\\d{15}";
 
 const ENROLL_FIELDS: Array<{
@@ -36,11 +42,13 @@ const ENROLL_FIELDS: Array<{
 }> = [
   { key: "imei", label: "IMEI (15 raqam)", placeholder: "356938035643809", props: { inputMode: "numeric", pattern: IMEI_PATTERN, maxLength: 15, title: "15 ta raqam" } },
   { key: "imei2", label: "IMEI 2 (ikkinchi SIM, ixtiyoriy)", placeholder: "356938035643817", optional: true, props: { inputMode: "numeric", pattern: IMEI_PATTERN, maxLength: 15, title: "15 ta raqam" } },
-  { key: "serialNumber", label: "Seriya raqami", placeholder: "SN-001" },
+  { key: "serialNumber", label: "Seriya raqami (ixtiyoriy)", placeholder: "SN-001", optional: true },
   { key: "model", label: "Model", placeholder: "Samsung Galaxy A54" },
   { key: "customerName", label: "Mijoz ismi", placeholder: "Jasur Toshmatov", props: { autoComplete: "off" } },
   { key: "customerPhone", label: "Mijoz telefoni", placeholder: "+998 90 123 45 67", props: { type: "tel", inputMode: "tel", autoComplete: "off" } },
   { key: "totalDebt", label: "Nasiya summasi (so'm)", placeholder: "4500000", props: { inputMode: "numeric", pattern: "\\d+", title: "Faqat raqam" } },
+  { key: "months", label: "Necha oyga", placeholder: "6", props: { type: "number", min: 1, max: MAX_MONTHS, inputMode: "numeric" } },
+  { key: "firstDue", label: "Birinchi to'lov sanasi", placeholder: "", props: { type: "date" } },
 ];
 
 export default function DashboardPage() {
@@ -93,6 +101,25 @@ export default function DashboardPage() {
   useEffect(() => {
     void loadData();
   }, [loadData]);
+
+  // Coming from IMEGO's "sold on installments" form: open the sale with the IMEI already typed there.
+  const canEnroll = Boolean(data?.store?.isVerified && data.store.licenseCredits > 0);
+  useEffect(() => {
+    if (!canEnroll) return;
+    const imei = sessionStorage.getItem(SALE_IMEI_KEY);
+    if (imei === null) return;
+    sessionStorage.removeItem(SALE_IMEI_KEY);
+    setEnrollForm({ ...EMPTY_ENROLL, imei });
+    setShowEnrollForm(true);
+  }, [canEnroll]);
+
+  // While the setup QR is on screen, watch for the phone to report in.
+  const isWaitingForPhone = Boolean(qrData && !data?.devices.find((d) => d.enrollmentCode === qrData.enrollmentCode)?.lastSeen);
+  useEffect(() => {
+    if (!isWaitingForPhone) return;
+    const timer = setInterval(() => void loadData(), PHONE_POLL_MS);
+    return () => clearInterval(timer);
+  }, [isWaitingForPhone, loadData]);
 
   async function handleLogout() {
     await logout();
@@ -187,7 +214,7 @@ export default function DashboardPage() {
       const res = await fetch(`${BASE_PATH}/api/dashboard`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...enrollForm, totalDebt: Number(enrollForm.totalDebt) }),
+        body: JSON.stringify({ ...enrollForm, totalDebt: Number(enrollForm.totalDebt), months: Number(enrollForm.months) }),
       });
       const d = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string; device?: { id: string; platform: string } };
       if (!d.ok || !d.device) {
@@ -287,9 +314,14 @@ export default function DashboardPage() {
   const isPendingApproval = data?.store ? !data.store.isVerified : false;
   // Each new device uses one license credit; the super admin tops them up.
   const isOutOfCredits = !isPendingApproval && data?.store ? data.store.licenseCredits <= 0 : false;
+  const plan = buildPlan(Number(enrollForm.totalDebt), Number(enrollForm.months), enrollForm.firstDue);
   const devices = data?.devices ?? [];
   const schedules = data?.schedules ?? [];
   const commands = data?.commands ?? [];
+  const overdueCount = devices.filter(
+    (d) => d.status === "ACTIVE" && schedules.some((s) => s.deviceId === d.id && effectivePaymentStatus(s) === "OVERDUE")
+  ).length;
+  const qrDevice = qrData ? devices.find((d) => d.enrollmentCode === qrData.enrollmentCode) : undefined;
   const countBy = (s: DeviceStatus) => devices.filter((d) => d.status === s).length;
   const stats = [
     { label: "Litsenziya", value: data?.store ? data.store.licenseCredits : undefined },
@@ -304,6 +336,7 @@ export default function DashboardPage() {
     { href: "#devices", label: "Qurilmalar", icon: Smartphone },
     { href: "#schedule", label: "To'lov jadvali", icon: Calendar },
     ...(commands.length > 0 ? [{ href: "#commands", label: "So'nggi buyruqlar", icon: ClipboardList }] : []),
+    { href: "#auto-lock", label: "Avtomatik bloklash", icon: Lock },
     { href: "#payments", label: "Onlayn to'lov", icon: CreditCard },
   ];
 
@@ -395,6 +428,18 @@ export default function DashboardPage() {
                 </select>
               </div>
             </div>
+            {plan && (
+              <p role="status" className="rounded-2xl bg-surface-2 px-4 py-3 text-sm leading-5 text-ink">
+                {plan.length} oy, oyiga <span className="font-mono font-semibold">{formatMoney(plan[0].amount)}</span>. Oxirgi to&apos;lov{" "}
+                {new Date(plan[plan.length - 1].dueDate).toLocaleDateString("ru-RU")}:{" "}
+                <span className="font-mono font-semibold">{formatMoney(plan[plan.length - 1].amount)}</span>.
+              </p>
+            )}
+            {enrollForm.platform === "IOS" && (
+              <p className="rounded-2xl border border-warn/30 bg-warn-soft px-4 py-3 text-sm leading-5 text-warn-ink">
+                iPhone uchun to&apos;lov jadvali va onlayn to&apos;lov ishlaydi, masofadan bloklash esa hozircha ishlamaydi.
+              </p>
+            )}
             {enrollError && <p role="alert" className="text-sm font-medium text-bad">{enrollError}</p>}
             <div className="flex gap-3 pt-2">
               <button type="submit" disabled={isEnrolling} aria-busy={isEnrolling} className="btn-primary flex-1">
@@ -442,15 +487,21 @@ export default function DashboardPage() {
       )}
 
       {qrData && (
-        <Modal title="Android provisioning QR" icon={QrCode} onClose={() => setQrData(null)} size="max-w-md">
+        <Modal title="Telefonni ulash" icon={QrCode} onClose={() => setQrData(null)} size="max-w-md">
           <div className="space-y-4 text-center">
             {/* eslint-disable-next-line @next/next/no-img-element -- data: URL from the API */}
             <img src={qrData.qrBase64} alt="Qurilmani ro'yxatdan o'tkazish uchun QR kod" className="mx-auto rounded-2xl border border-line bg-white p-2" width={280} height={280} />
             <div className="space-y-2 text-sm text-muted">
-              <p>Enrollment kodi: <span className="font-mono font-semibold text-accent-ink">{qrData.enrollmentCode}</span></p>
-              <p className="text-xs leading-5">
-                Zavod holatiga qaytarilgan Android qurilmada <strong className="text-ink">Wi-Fi ulanish ekranida</strong> QR kodni skanerlang.
+              <p role="status" className={`rounded-2xl px-4 py-3 font-semibold ${qrDevice?.lastSeen ? "bg-ok-soft text-ok-ink" : "bg-warn-soft text-warn-ink"}`}>
+                {qrDevice?.lastSeen ? "Telefon ulandi. Mijozga berishingiz mumkin." : "Telefon ulanishi kutilmoqda..."}
               </p>
+              <p>Ulash kodi: <span className="font-mono font-semibold text-accent-ink">{qrData.enrollmentCode}</span></p>
+              <ol className="list-decimal space-y-1 pl-5 text-left leading-5">
+                <li>Telefon yangi yoki zavod holatiga qaytarilgan bo&apos;lsin (Android 9 yoki yangi).</li>
+                <li>Birinchi &quot;Salom&quot; ekranida bo&apos;sh joyga <strong className="text-ink">6 marta</strong> ketma-ket bosing: QR skaner ochiladi.</li>
+                <li>Shu QR kodni skanerlang va Wi-Fi&apos;ga ulaning. Ilova o&apos;zi o&apos;rnatiladi.</li>
+                <li>Mijoz shartlarni o&apos;qib, telefonda tasdiqlasin.</li>
+              </ol>
             </div>
             <details className="text-left text-xs text-muted">
               <summary className="flex min-h-11 cursor-pointer items-center hover:text-ink">JSON payloadni ko&apos;rish</summary>
@@ -507,8 +558,14 @@ export default function DashboardPage() {
         </PanelSection>
       )}
 
+      <PanelSection id="auto-lock" title="Avtomatik bloklash" icon={Lock}>
+        <div className="p-5">{data?.store && (
+          <AutoLockSettings days={data.store.autoLockDays ?? null} overdueCount={overdueCount} onSaved={loadData} />
+        )}</div>
+      </PanelSection>
+
       <PanelSection id="payments" title="Onlayn to'lov (Payme / Click)" icon={CreditCard}>
-        <GatewaySettings />
+        <div className="p-5"><GatewaySettings /></div>
       </PanelSection>
     </PanelShell>
   );

@@ -44,7 +44,7 @@ export interface DashboardData {
   schedules: PaymentSchedule[];
   commands: CommandLog[];
   /** The signed-in admin's store; unverified stores cannot add phones yet. */
-  store: { name: string; isVerified: boolean; licenseCredits: number } | null;
+  store: { name: string; isVerified: boolean; licenseCredits: number; autoLockDays?: number | null } | null;
 }
 
 export type DeviceCommand = "LOCK" | "UNLOCK" | "SEND_REMINDER" | "GET_LOCATION";
@@ -80,6 +80,12 @@ export function paymentStatus(status: string): { label: string; cls: string } {
   if (status === "OVERDUE") return { label: "Muddati o'tdi", cls: "badge-locked" };
   return { label: "Kutilmoqda", cls: "badge-warning" };
 }
+
+const COMMAND_LABELS: Record<string, string> = {
+  LOCK: "Bloklash", UNLOCK: "Ochish", SEND_REMINDER: "Eslatma", GET_LOCATION: "Joylashuv so'rovi",
+};
+
+export const commandLabel = (command: string) => COMMAND_LABELS[command] ?? command;
 
 export function commandTone(command: string): string {
   if (command === "LOCK") return "text-bad";

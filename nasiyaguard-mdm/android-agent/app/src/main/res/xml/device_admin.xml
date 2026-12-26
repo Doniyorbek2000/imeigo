@@ -1,19 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Only what is used: Device Owner rights do not come from this list. No wipe-data, the agent never erases a phone. -->
 <device-admin xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-policies>
-        <!-- Lock screen control -->
         <force-lock />
-        <reset-password />
-        
-        <!-- Device control -->
-        <limit-password />
-        <watch-login />
-        <wipe-data />
-        
-        <!-- Disable camera (optional security measure) -->
-        <disable-camera />
-        
-        <!-- Disable keyguard features -->
-        <disable-keyguard-features />
     </uses-policies>
 </device-admin>

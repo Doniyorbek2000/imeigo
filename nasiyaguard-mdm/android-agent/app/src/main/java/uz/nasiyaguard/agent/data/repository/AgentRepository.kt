@@ -1,6 +1,8 @@
 package uz.nasiyaguard.agent.data.repository
 
 import android.util.Log
+import org.json.JSONObject
+import retrofit2.Response
 import uz.nasiyaguard.agent.data.local.AgentDataStore
 import uz.nasiyaguard.agent.data.model.*
 import uz.nasiyaguard.agent.data.network.ApiClient
@@ -46,7 +48,8 @@ class AgentRepository(private val dataStore: AgentDataStore) {
         // Persist device ID and initial status
         dataStore.saveEnrollmentResult(
             deviceId = deviceId,
-            status   = body.status ?: DeviceStatus.ACTIVE.name
+            status   = body.status ?: DeviceStatus.ACTIVE.name,
+            sentFcmToken = fcmToken
         )
         body.storePhone?.let { dataStore.saveStorePhone(it) }
         body
@@ -77,16 +80,26 @@ class AgentRepository(private val dataStore: AgentDataStore) {
             longitude = longitude
         )
         val body = response.body()
+            ?: releasedByStore(response)
             ?: throw IllegalStateException("Empty response (HTTP ${response.code()})")
 
         // Persist the latest status so the UI and LockActivity can read it
-        dataStore.updateStatusFromHeartbeat(
-            status      = body.status,
-            lockMessage = body.lockMessage
-        )
+        dataStore.updateStatusFromHeartbeat(body)
         body
     }.also { result ->
         result.onFailure { Log.w(TAG, "heartbeat failed: ${it.message}") }
+    }
+
+    /**
+     * The store deleted this phone. Only our API's explicit flag counts: a bare 404 (wrong route,
+     * proxy, site down) must never free a phone.
+     */
+    private fun releasedByStore(response: Response<DeviceStatusResponse>): DeviceStatusResponse? {
+        if (response.code() != 404) return null
+        val released = runCatching {
+            JSONObject(response.errorBody()?.string().orEmpty()).optBoolean("released")
+        }.getOrDefault(false)
+        return if (released) DeviceStatusResponse(DeviceStatus.PAID_OFF.name, null, emptyList()) else null
     }
 
     // ─── Command acknowledgement ──────────────────────────────────────────────

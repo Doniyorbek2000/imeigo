@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
-import { BadgeCheck, Plus, RefreshCw, ShieldOff, Store as StoreIcon, Zap } from "lucide-react";
+import { BadgeCheck, Plus, RefreshCw, ShieldOff, Store as StoreIcon } from "lucide-react";
 import { BASE_PATH } from "@/lib/base-path";
 import { CreateStoreModal } from "@/components/CreateStoreModal";
 import {
@@ -115,7 +115,6 @@ export default function SuperAdminPage() {
   if (!session) {
     return (
       <LoginCard
-        icon={Zap}
         title="Super Admin panel"
         subtitle="Faqat platforma administratorlari uchun"
         demoAccounts={[["superadmin@nasiyaguard.uz", "SuperAdmin123!"]]}

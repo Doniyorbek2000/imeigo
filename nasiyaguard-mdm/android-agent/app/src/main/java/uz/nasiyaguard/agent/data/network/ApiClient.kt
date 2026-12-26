@@ -40,6 +40,11 @@ object ApiClient {
         .retryOnConnectionFailure(true)
         .build()
 
+    /** For downloads: without the logger, which would read a whole APK into memory in debug builds. */
+    val http: OkHttpClient by lazy {
+        okHttpClient.newBuilder().apply { interceptors().clear() }.build()
+    }
+
     @Volatile
     private var retrofit: Retrofit = buildRetrofit(BuildConfig.DEFAULT_SERVER_URL)
 

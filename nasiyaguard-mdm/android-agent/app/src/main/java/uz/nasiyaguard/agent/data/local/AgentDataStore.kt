@@ -2,6 +2,7 @@ package uz.nasiyaguard.agent.data.local
 
 import android.content.Context
 import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.preferencesDataStore
@@ -10,10 +11,26 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import uz.nasiyaguard.agent.data.model.AgentPrefs
 import uz.nasiyaguard.agent.data.model.DeviceStatus
+import uz.nasiyaguard.agent.data.model.DeviceStatusResponse
+import java.time.Instant
+import java.time.format.DateTimeParseException
 
 /** Extension property: one DataStore instance per application context */
 val Context.agentDataStore: DataStore<Preferences>
     by preferencesDataStore(name = "agent_prefs")
+
+fun isLocked(status: DeviceStatus, lockAt: Long?, now: Long): Boolean =
+    status == DeviceStatus.LOCKED || (status != DeviceStatus.PAID_OFF && lockAt != null && now >= lockAt)
+
+private fun String.toEpochMs(): Long? = try {
+    Instant.parse(this).toEpochMilli()
+} catch (e: DateTimeParseException) {
+    null
+}
+
+private fun <T> MutablePreferences.setOrRemove(key: Preferences.Key<T>, value: T?) {
+    if (value == null) remove(key) else set(key, value)
+}
 
 /**
  * Thin wrapper around DataStore<Preferences> exposing typed reads and writes
@@ -105,27 +122,71 @@ class AgentDataStore(private val context: Context) {
     }
 
     /** Called after a successful /api/device/enroll response. */
-    suspend fun saveEnrollmentResult(deviceId: String, status: String) {
+    suspend fun saveEnrollmentResult(deviceId: String, status: String, sentFcmToken: String?) {
         context.agentDataStore.edit { prefs ->
             prefs[PrefsKeys.DEVICE_ID]     = deviceId
             prefs[PrefsKeys.DEVICE_STATUS] = status
             prefs[PrefsKeys.IS_ENROLLED]   = true
+            if (sentFcmToken != null) prefs[PrefsKeys.FCM_TOKEN_SENT] = sentFcmToken
         }
     }
 
     /** Update status and lock message from every heartbeat response. */
-    suspend fun updateStatusFromHeartbeat(
-        status: String,
-        lockMessage: String?
-    ) {
+    suspend fun updateStatusFromHeartbeat(response: DeviceStatusResponse) {
+        val status = response.status
+        val lockMessage = response.lockMessage
         context.agentDataStore.edit { prefs ->
             prefs[PrefsKeys.DEVICE_STATUS] = status
+            if (status != DeviceStatus.PAID_OFF.name) {
+                prefs.remove(PrefsKeys.PAID_OFF_SINCE)
+            } else if (prefs[PrefsKeys.PAID_OFF_SINCE] == null) {
+                prefs[PrefsKeys.PAID_OFF_SINCE] = System.currentTimeMillis()
+            }
+            prefs.setOrRemove(PrefsKeys.LOCK_AT, response.lockAt?.toEpochMs())
+            prefs.setOrRemove(PrefsKeys.NEXT_DUE_AT, response.nextPayment?.dueDate?.toEpochMs())
+            prefs.setOrRemove(PrefsKeys.NEXT_DUE_AMOUNT, response.nextPayment?.amount)
             if (lockMessage != null) {
                 prefs[PrefsKeys.LOCK_MESSAGE] = lockMessage
             } else {
                 prefs.remove(PrefsKeys.LOCK_MESSAGE)
             }
         }
+    }
+
+    /** Locked by the store, or the payment deadline has passed (decided on the phone, so it works offline). */
+    suspend fun isLocked(now: Long = System.currentTimeMillis()): Boolean =
+        isLocked(getDeviceStatus(), context.agentDataStore.data.first()[PrefsKeys.LOCK_AT], now)
+
+    val isLockedFlow: Flow<Boolean> = context.agentDataStore.data.map { isLocked() }
+
+    suspend fun getNextPayment(): Pair<Long, Long>? {
+        val prefs = context.agentDataStore.data.first()
+        return (prefs[PrefsKeys.NEXT_DUE_AT] ?: return null) to (prefs[PrefsKeys.NEXT_DUE_AMOUNT] ?: return null)
+    }
+
+    /** True once per calendar day. */
+    suspend fun claimReminder(epochDay: Long): Boolean {
+        if (context.agentDataStore.data.first()[PrefsKeys.LAST_REMINDER_DAY] == epochDay) return false
+        context.agentDataStore.edit { it[PrefsKeys.LAST_REMINDER_DAY] = epochDay }
+        return true
+    }
+
+    suspend fun getPaidOffSince(): Long? =
+        context.agentDataStore.data.first()[PrefsKeys.PAID_OFF_SINCE]
+
+    suspend fun getSentFcmToken(): String? =
+        context.agentDataStore.data.first()[PrefsKeys.FCM_TOKEN_SENT]
+
+    suspend fun isLocationAsked(): Boolean =
+        context.agentDataStore.data.first()[PrefsKeys.LOCATION_ASKED] ?: false
+
+    suspend fun setLocationAsked() {
+        context.agentDataStore.edit { it[PrefsKeys.LOCATION_ASKED] = true }
+    }
+
+    /** The phone has been released: forget the store and the customer's debt. */
+    suspend fun clear() {
+        context.agentDataStore.edit { it.clear() }
     }
 
     /** Persist the latest FCM token (called from NasiyaFcmService). */

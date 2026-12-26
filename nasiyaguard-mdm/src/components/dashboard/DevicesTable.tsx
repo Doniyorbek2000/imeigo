@@ -60,7 +60,7 @@ export function DevicesTable({ devices, schedules, busyId, onDetail, onQr, onCom
                   )}
                 </td>
                 <td data-label="Oxirgi aloqa" className={`whitespace-nowrap text-xs text-muted ${TD}`}>
-                  {d.lastSeen ? <time dateTime={d.lastSeen}>{timeAgo(d.lastSeen)}</time> : "—"}
+                  {d.lastSeen ? <time dateTime={d.lastSeen}>{timeAgo(d.lastSeen)}</time> : <span className="font-semibold text-warn-ink">Hali ulanmagan</span>}
                 </td>
                 <td data-label="Status" className={`whitespace-nowrap ${TD}`}>
                   <StatusBadge status={d.status} />

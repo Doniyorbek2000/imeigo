@@ -1,13 +1,15 @@
 const RETRY_INTERVAL_MS = 5 * 60 * 1000;
 
-/** Next.js calls this once per server start: re-push devices whose IMEI registry sync failed. */
+/** Next.js calls this once per server start: re-push failed IMEI registry syncs, lock overdue phones. */
 export async function register() {
   // The import must sit inside this block so the edge bundle drops it (store.ts needs node's net/fs).
   if (process.env.NEXT_RUNTIME === "nodejs") {
     const { retryPendingSyncs } = await import("./lib/store");
+    const { lockOverduePhones } = await import("./lib/auto-lock");
     // shortcut: in-process timer, fine for the single pm2 instance; use a cron/queue if scaled out.
     setInterval(() => {
       retryPendingSyncs().catch((err) => console.error("[registry-retry]", err));
+      lockOverduePhones().catch((err) => console.error("[auto-lock]", err));
     }, RETRY_INTERVAL_MS).unref();
   }
 }

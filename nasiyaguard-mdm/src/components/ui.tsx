@@ -88,13 +88,13 @@ export function Modal({ title, icon: Icon, onClose, children, size = "max-w-lg" 
   );
 }
 
-/** Brand mark from the kit sidebar: white tile with the IMEGO logo, product name, small caption. */
+/** Brand mark from the kit sidebar: white tile with the MDM logo, product name, small caption. */
 export function BrandMark({ caption }: { caption: string }) {
   return (
     <div className="flex min-w-0 items-center gap-3">
       <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white p-1 shadow-sm">
         {/* eslint-disable-next-line @next/next/no-img-element -- static brand PNG under the /mdm base path */}
-        <img src={`${BASE_PATH}/brand/imego-logo-128.png`} alt="" width={36} height={36} className="h-9 w-9 object-contain" />
+        <img src={`${BASE_PATH}/brand/mdm-192.png`} alt="" width={36} height={36} className="h-9 w-9 object-contain" />
       </span>
       <span className="min-w-0">
         <span className="block truncate font-display text-base font-extrabold leading-6 text-white">NasiyaGuard MDM</span>
@@ -213,9 +213,8 @@ async function waitForTelegram(approvalId: string, isCancelled: () => boolean): 
   return { error: "Tasdiqlash vaqti tugadi. Qaytadan kiring." };
 }
 
-/** Card frame shared by the sign-in screens: icon, title, subtitle, then the form. */
-export function AuthCardFrame({ icon: Icon, title, subtitle, children, size = "max-w-sm" }: {
-  icon: LucideIcon;
+/** Card frame shared by the sign-in screens: MDM logo, title, subtitle, then the form. */
+export function AuthCardFrame({ title, subtitle, children, size = "max-w-sm" }: {
   title: string;
   subtitle: string;
   children: React.ReactNode;
@@ -225,9 +224,8 @@ export function AuthCardFrame({ icon: Icon, title, subtitle, children, size = "m
     <div className="flex min-h-screen items-center justify-center px-4 py-10">
       <div className={`card w-full ${size} space-y-6 rounded-3xl p-6 shadow-xl sm:p-8`}>
         <div className="text-center">
-          <span className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-teal-500 to-emerald-700 text-white shadow-[0_10px_24px_-12px_rgba(15,118,110,0.8)]">
-            <Icon aria-hidden className="h-6 w-6" />
-          </span>
+          {/* eslint-disable-next-line @next/next/no-img-element -- static brand PNG under the /mdm base path */}
+          <img src={`${BASE_PATH}/brand/mdm-192.png`} alt="" width={96} height={96} className="mx-auto mb-3 h-24 w-24" />
           <h1 className="font-display text-2xl font-extrabold tracking-tight text-ink">{title}</h1>
           <p className="mt-1 text-sm text-muted">{subtitle}</p>
         </div>
@@ -237,15 +235,14 @@ export function AuthCardFrame({ icon: Icon, title, subtitle, children, size = "m
   );
 }
 
-export function LoginCard({ icon, title, subtitle, demoAccounts, onLoggedIn }: {
-  icon: LucideIcon;
+export function LoginCard({ title, subtitle, demoAccounts, onLoggedIn }: {
   title: string;
   subtitle: string;
   demoAccounts: Array<[string, string]>;
   onLoggedIn: (user: SessionUser) => void;
 }) {
   return (
-    <AuthCardFrame icon={icon} title={title} subtitle={subtitle}>
+    <AuthCardFrame title={title} subtitle={subtitle}>
       <LoginForm demoAccounts={demoAccounts} onLoggedIn={onLoggedIn} />
     </AuthCardFrame>
   );

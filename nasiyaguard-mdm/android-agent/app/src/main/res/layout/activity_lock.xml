@@ -75,6 +75,18 @@
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
+            <TextView
+                android:id="@+id/tvAmountDue"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textSize="20sp"
+                android:textStyle="bold"
+                android:textColor="@color/lock_text"
+                android:gravity="center"
+                android:layout_marginBottom="24dp"
+                android:visibility="gone"
+                tools:text="To'lash kerak: 500 000 so'm"/>
+
             <!-- Store phone (if available) -->
             <LinearLayout
                 android:id="@+id/layoutStorePhone"
@@ -126,6 +138,34 @@
                 android:backgroundTint="@color/lock_button_bg"
                 app:cornerRadius="14dp"
                 android:layout_marginBottom="24dp"/>
+
+            <TextView
+                android:id="@+id/tvCheckHint"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/lock_check_hint"
+                android:textSize="14sp"
+                android:textColor="@color/lock_text"
+                android:gravity="center"
+                android:layout_marginBottom="12dp"
+                android:accessibilityLiveRegion="polite"
+                android:visibility="gone"/>
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnNetwork"
+                style="@style/Widget.MaterialComponents.Button.TextButton"
+                android:layout_width="match_parent"
+                android:layout_height="48dp"
+                android:text="@string/lock_network_button"
+                android:textColor="@color/lock_text"/>
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnEmergency"
+                style="@style/Widget.MaterialComponents.Button.TextButton"
+                android:layout_width="match_parent"
+                android:layout_height="48dp"
+                android:text="@string/lock_emergency_button"
+                android:textColor="@color/lock_text"/>
 
             <!-- Footer note -->
             <TextView

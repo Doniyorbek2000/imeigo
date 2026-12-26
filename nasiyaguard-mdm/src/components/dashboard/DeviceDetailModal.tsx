@@ -1,9 +1,9 @@
 import { effectivePaymentStatus } from "@/lib/payment-due";
 import { Loader2, MapPin, Smartphone, Trash2 } from "lucide-react";
-import { Modal } from "@/components/ui";
+import { DEVICE_STATUS, Modal } from "@/components/ui";
 import { MarkPaidButton } from "./MarkPaidButton";
 import {
-  commandTone, formatMoney, mapsHref, paymentStatus, timeAgo, type CommandLog, type Device, type PaymentSchedule,
+  commandLabel, commandTone, formatMoney, mapsHref, paymentStatus, timeAgo, type CommandLog, type Device, type PaymentSchedule,
 } from "./model";
 
 const LINK_BTN = "btn-secondary px-3 text-xs";
@@ -32,7 +32,7 @@ export function DeviceDetailModal({ device, payments, commands, isLoading, busyI
     { label: "Model", value: device.model },
     { label: "IMEI", value: device.imei, mono: true },
     { label: "Platforma", value: device.platform },
-    { label: "Status", value: device.status },
+    { label: "Status", value: DEVICE_STATUS[device.status].label },
     { label: "Umumiy nasiya", value: formatMoney(device.totalDebt), mono: true },
     { label: "To'langan", value: formatMoney(device.paidAmount), mono: true },
     { label: "Qoldiq", value: formatMoney(Math.max(0, device.totalDebt - device.paidAmount)), mono: true },
@@ -124,7 +124,7 @@ export function DeviceDetailModal({ device, payments, commands, isLoading, busyI
               {commands.slice(0, 15).map((c) => (
                 <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-xs">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className={`font-mono font-semibold ${commandTone(c.command)}`}>{c.command}</span>
+                    <span className={`font-semibold ${commandTone(c.command)}`}>{commandLabel(c.command)}</span>
                     <span className="text-muted">{c.issuedBy}</span>
                     {c.executedAt ? (
                       <span className="badge-active">✓ Bajarildi</span>

@@ -3,6 +3,8 @@ import { getMdmSession } from "@/lib/auth";
 import { getStoreById, getStoreDevices, enrollDevice } from "@/lib/store";
 import { normalizeImei } from "@/lib/imei";
 import { normalizeUzPhone } from "@/lib/new-store";
+import { effectivePaymentStatus } from "@/lib/payment-due";
+import { buildPlan, MAX_MONTHS } from "@/lib/plan";
 
 export async function GET(req: NextRequest) {
   const session = await getMdmSession(req);
@@ -61,7 +63,6 @@ export async function POST(req: NextRequest) {
     }
 
     const fields = {
-      serialNumber: str(body.serialNumber),
       model: str(body.model),
       customerName: str(body.customerName),
       // One format, so the buyer finds this debt in the IMEI app by the number they sign in with.
@@ -78,9 +79,20 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Qarz summasi 1 dan 1 000 000 000 so'mgacha butun son bo'lishi kerak" }, { status: 400 });
     }
 
+    const plan = buildPlan(totalDebt, Number(body.months), str(body.firstDue));
+    if (!plan) {
+      return NextResponse.json({ error: `Muddat (1–${MAX_MONTHS} oy) va birinchi to'lov sanasini tekshiring` }, { status: 400 });
+    }
+    // A first payment already in the past would count as overdue (and could lock the phone) on day one.
+    if (effectivePaymentStatus({ status: "PENDING", dueDate: plan[0].dueDate }) === "OVERDUE") {
+      return NextResponse.json({ error: "Birinchi to'lov sanasi o'tib ketgan" }, { status: 400 });
+    }
+
     const device = await enrollDevice({
       imei,
       imei2,
+      serialNumber: str(body.serialNumber),
+      plan,
       ...fields,
       platform: body.platform === "IOS" ? "IOS" : "ANDROID",
       totalDebt,

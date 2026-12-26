@@ -1,4 +1,4 @@
-import { commandTone, timeAgo, type CommandLog, type Device } from "./model";
+import { commandLabel, commandTone, timeAgo, type CommandLog, type Device } from "./model";
 
 export function RecentCommands({ commands, devices }: { commands: CommandLog[]; devices: Device[] }) {
   return (
@@ -8,7 +8,7 @@ export function RecentCommands({ commands, devices }: { commands: CommandLog[]; 
         return (
           <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 sm:px-5">
             <div className="min-w-0">
-              <span className={`font-mono text-xs font-semibold ${commandTone(c.command)}`}>{c.command}</span>
+              <span className={`text-xs font-semibold ${commandTone(c.command)}`}>{commandLabel(c.command)}</span>
               {device && <span className="ml-2 text-xs text-muted">{device.customerName} ({device.model})</span>}
             </div>
             <div className="text-right">

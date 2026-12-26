@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ArrowLeft, ArrowRight, Info, Store } from "lucide-react";
+import { ArrowLeft, ArrowRight, Info } from "lucide-react";
 import { AuthCardFrame, LoginForm, type SessionUser } from "@/components/ui";
 
 /** ?sso=… set by /api/auth/sso when the one-account hand-off from the store cabinet could not finish. */
@@ -24,7 +24,7 @@ export function StoreAuthCard({ onLoggedIn }: { onLoggedIn: (user: SessionUser) 
   }, []);
 
   return (
-    <AuthCardFrame icon={Store} title="Do'kon kabineti" subtitle="Nasiya savdo (NasiyaGuard)" size="max-w-sm">
+    <AuthCardFrame title="Do'kon kabineti" subtitle="Nasiya savdo (NasiyaGuard)" size="max-w-sm">
       {notice && (
         <p role="status" className="flex gap-2 rounded-2xl bg-accent-soft p-3 text-xs leading-5 text-accent-ink">
           <Info aria-hidden className="mt-0.5 h-4 w-4 shrink-0" />

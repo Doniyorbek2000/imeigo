@@ -13,10 +13,14 @@
     <string name="enrollment_instructions">Do\'kon xodimi tomonidan taqdim etilgan QR kodni skanerlang yoki ro\'yxatdan o\'tkazish kodini kiriting.</string>
     
     <!-- Lock Screen -->
-    <string name="lock_title">To\'lov Eslatmasi</string>
+    <string name="lock_title">Telefon bloklangan</string>
     <string name="lock_default_message">Hurmatli mijoz!\n\nTelefoningiz to\'lov muddati o\'tganligi sababli vaqtincha bloklangan.\n\nTo\'lovni amalga oshirish uchun do\'kon bilan bog\'laning:\n%s\n\nTo\'lov qilganingizdan keyin telefon avtomatik ochilib qoladi.</string>
     <string name="lock_contact_button">Do\'kon Bilan Bog\'lanish</string>
-    <string name="lock_payment_button">To\'lov Qilish</string>
+    <string name="lock_payment_button">To\'ladim, tekshirish</string>
+    <string name="lock_amount_due">To\'lash kerak: %s</string>
+    <string name="lock_check_hint">Serverdan tekshirilmoqda. To\'lov tushgan bo\'lsa, telefon ochiladi.</string>
+    <string name="lock_network_button">Internet sozlamalari</string>
+    <string name="lock_emergency_button">Favqulodda qo\'ng\'iroq (112)</string>
     <string name="lock_cannot_exit">Xavfsizlik: Bu ekrandan chiqib bo\'lmaydi</string>
     
     <!-- Status Messages -->
@@ -38,8 +42,11 @@
     <string name="notification_heartbeat_text">Qurilma holati monitoring qilinmoqda</string>
     
     <string name="notification_payment_reminder_title">To\'lov Eslatmasi</string>
-    <string name="notification_payment_reminder_text">To\'lov sanasi: %s. Iltimos, o\'z vaqtida to\'lang.</string>
+    <string name="notification_payment_reminder_text">Nasiya to\'lovi muddatini tekshiring. Iltimos, o\'z vaqtida to\'lang.</string>
     
+    <string name="notification_payment_overdue_text">%1$s, muddati %2$s da o\'tgan. Telefon bloklanmasligi uchun hozir to\'lang.</string>
+    <string name="notification_payment_due_text">%1$s, muddati %2$s. O\'z vaqtida to\'lang, telefon bloklanmaydi.</string>
+
     <string name="notification_locked_title">Qurilma Bloklangan</string>
     <string name="notification_locked_text">To\'lov qilish uchun do\'kon bilan bog\'laning</string>
     
@@ -60,6 +67,12 @@
     <string name="device_admin_description">NasiyaGuard nasiya to\'lovini ta\'minlash uchun qurilmani masofadan boshqaradi. Faollashtirish orqali:\n\n• To\'lov muddati o\'tganda qurilmani bloklash\n• To\'lov bajarilganda avtomatik ochish\n• Lokatsiyani kuzatish (faqat nasiya muddati)\n• O\'g\'irlangan qurilmani himoyalash\n\nMa\'lumotlaringiz xavfsiz va faqat to\'lov maqsadida ishlatiladi.</string>
     <string name="device_admin_disable_warning">Diqqat: NasiyaGuard o\'chirish qurilmani bloklashi mumkin.</string>
     
+    <!-- Consent -->
+    <string name="consent_title">Nasiya telefoni</string>
+    <string name="consent_message">Bu telefon nasiyaga olingan. Qarz to\'liq to\'languncha do\'kon:\n\n• to\'lov kechiksa telefonni bloklay oladi (internet bo\'lmasa ham)\n• zavod holatiga qaytarish va sanani o\'zgartirishni cheklaydi\n• NasiyaGuard ilovasini yangilaydi\n• batareya va oxirgi aloqa vaqtini ko\'radi\n\nQarz to\'langach, cheklovlar bir sutkadan keyin butunlay olib tashlanadi.\n\nTelefon joylashuvini ham do\'konga ko\'rsatishga rozimisiz? Rozi bo\'lmasangiz ham telefon ishlayveradi.</string>
+    <string name="consent_agree">Roziman</string>
+    <string name="consent_decline">Joylashuvsiz davom etish</string>
+
     <!-- General -->
     <string name="ok">OK</string>
     <string name="cancel">Bekor qilish</string>

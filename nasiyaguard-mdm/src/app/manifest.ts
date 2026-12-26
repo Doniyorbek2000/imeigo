@@ -19,9 +19,9 @@ export default function manifest(): MetadataRoute.Manifest {
     lang: "uz",
     categories: ["business", "productivity"],
     icons: [
-      { src: `${BASE_PATH}/pwa-icon/192`, sizes: "192x192", type: "image/png", purpose: "any" },
-      { src: `${BASE_PATH}/pwa-icon/512`, sizes: "512x512", type: "image/png", purpose: "any" },
-      { src: `${BASE_PATH}/pwa-icon/512`, sizes: "512x512", type: "image/png", purpose: "maskable" },
+      { src: `${BASE_PATH}/brand/mdm-192.png`, sizes: "192x192", type: "image/png", purpose: "any" },
+      { src: `${BASE_PATH}/brand/mdm-512.png`, sizes: "512x512", type: "image/png", purpose: "any" },
+      { src: `${BASE_PATH}/brand/mdm-maskable-512.png`, sizes: "512x512", type: "image/png", purpose: "maskable" },
     ],
   };
 }

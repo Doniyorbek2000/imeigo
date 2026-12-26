@@ -11,6 +11,7 @@ captures/
 *.ap_
 *.dex
 
-# Keep gradle wrapper JAR (required for builds)
-# Remove the following line if you want to commit gradle-wrapper.jar:
-# !gradle/wrapper/gradle-wrapper.jar
+# Release signing key: never commit, keep a backup elsewhere
+keystore.properties
+*.jks
+*.keystore

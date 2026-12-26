@@ -1,47 +1,47 @@
 package uz.nasiyaguard.agent.service
 
 import android.app.*
-import android.app.admin.DevicePolicyManager
-import android.content.ComponentName
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.ServiceInfo
 import android.location.Location
+import android.net.ConnectivityManager
+import android.net.Network
 import android.os.*
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
+import androidx.core.content.ContextCompat
 import com.google.android.gms.location.*
+import com.google.android.gms.tasks.Task
 import kotlinx.coroutines.*
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.tasks.await
 import uz.nasiyaguard.agent.R
 import uz.nasiyaguard.agent.data.local.AgentDataStore
 import uz.nasiyaguard.agent.data.model.DeviceStatus
 import uz.nasiyaguard.agent.data.model.MdmCommandType
+import uz.nasiyaguard.agent.data.model.PendingCommand
 import uz.nasiyaguard.agent.data.network.ApiClient
 import uz.nasiyaguard.agent.data.repository.AgentRepository
 import uz.nasiyaguard.agent.fcm.NasiyaFcmService
-import uz.nasiyaguard.agent.receiver.MyDeviceAdminReceiver
-import uz.nasiyaguard.agent.ui.LockActivity
+import uz.nasiyaguard.agent.policy.AgentPolicy
+import uz.nasiyaguard.agent.util.ImeiUtil
+import uz.nasiyaguard.agent.util.formatSum
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 
 /**
- * Foreground Service — the persistent heartbeat agent.
+ * Foreground service: every 5 minutes (or at once after a push) asks the server for the status
+ * and makes the phone match it.
  *
- * Responsibilities:
- *   1. Run forever in the foreground (survives process death via restart sticky).
- *   2. Poll /api/device/status every HEARTBEAT_INTERVAL_MS (5 minutes).
- *   3. Read the GPS location before each poll (best-effort, coarse if fine fails).
- *   4. Execute any pending commands returned by the heartbeat response:
- *        LOCK          → DevicePolicyManager.lockNow() + LockActivity overlay
- *        UNLOCK        → dismiss lock + update DataStore
- *        SEND_REMINDER → show notification
- *        GET_LOCATION  → push an explicit location update immediately
- *   5. Acknowledge each executed command back to the server.
- *   6. Support IMMEDIATE_HEARTBEAT_ACTION for on-demand polls (from FCM token refresh).
- *
- * Battery optimisation:
- *   • Uses FusedLocationProviderClient with PRIORITY_BALANCED_POWER_ACCURACY.
- *   • Location is requested only once per heartbeat cycle, not continuously.
- *   • PARTIAL_WAKE_LOCK is released as soon as the network call completes.
+ * The status decides lock, unlock and release; commands are only acknowledged. So commands that
+ * piled up while the phone was offline cannot replay an old lock.
  */
 class HeartbeatService : Service() {
 
@@ -50,6 +50,10 @@ class HeartbeatService : Service() {
 
         /** 5-minute heartbeat interval */
         private const val HEARTBEAT_INTERVAL_MS = 5 * 60 * 1_000L
+
+        private const val REMIND_DAYS_BEFORE = 3L
+        private const val WAKE_BEAT_MIN_MS = 30_000L
+        private const val LOCATION_TIMEOUT_MS = 20_000L
 
         /** Foreground notification ID */
         private const val NOTIF_ID_FOREGROUND = 1001
@@ -61,11 +65,7 @@ class HeartbeatService : Service() {
 
         fun start(context: Context) {
             val intent = Intent(context, HeartbeatService::class.java)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                context.startForegroundService(intent)
-            } else {
-                context.startService(intent)
-            }
+            context.startForegroundService(intent)
         }
 
         fun stop(context: Context) {
@@ -77,11 +77,7 @@ class HeartbeatService : Service() {
             val intent = Intent(context, HeartbeatService::class.java).apply {
                 action = IMMEDIATE_HEARTBEAT_ACTION
             }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                context.startForegroundService(intent)
-            } else {
-                context.startService(intent)
-            }
+            context.startForegroundService(intent)
         }
     }
 
@@ -93,8 +89,13 @@ class HeartbeatService : Service() {
     private lateinit var dataStore:   AgentDataStore
     private lateinit var repository:  AgentRepository
     private lateinit var fusedLocation: FusedLocationProviderClient
-    private lateinit var dpm: DevicePolicyManager
-    private lateinit var adminComponent: ComponentName
+    private lateinit var policy: AgentPolicy
+    private lateinit var updater: AgentUpdater
+    private lateinit var connectivity: ConnectivityManager
+    private val heartbeatLock = Mutex()
+
+    @Volatile
+    private var lastBeatAt = -WAKE_BEAT_MIN_MS
 
     private var heartbeatJob: Job? = null
     private var wakeLock: PowerManager.WakeLock? = null
@@ -106,12 +107,15 @@ class HeartbeatService : Service() {
         dataStore      = AgentDataStore(applicationContext)
         repository     = AgentRepository(dataStore)
         fusedLocation  = LocationServices.getFusedLocationProviderClient(applicationContext)
-        dpm            = getSystemService(DEVICE_POLICY_SERVICE) as DevicePolicyManager
-        adminComponent = ComponentName(applicationContext, MyDeviceAdminReceiver::class.java)
+        policy         = AgentPolicy(applicationContext)
+        updater        = AgentUpdater(applicationContext)
+        connectivity   = getSystemService(ConnectivityManager::class.java)
 
         NasiyaFcmService.createNotificationChannels(applicationContext)
         startForegroundWithNotification()
+        policy.applyManaged()
         startHeartbeatLoop()
+        watchWakeUps()
         Log.i(TAG, "HeartbeatService created")
     }
 
@@ -127,9 +131,10 @@ class HeartbeatService : Service() {
     override fun onDestroy() {
         super.onDestroy()
         heartbeatJob?.cancel()
-        serviceJob.cancel()
-        wakeLock?.release()
-        Log.i(TAG, "HeartbeatService destroyed — will be restarted by OS")
+        unregisterReceiver(screenReceiver)
+        connectivity.unregisterNetworkCallback(networkCallback)
+        serviceJob.cancel() // a running heartbeat releases its wake lock itself
+        Log.i(TAG, "HeartbeatService destroyed")
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -138,14 +143,7 @@ class HeartbeatService : Service() {
 
     private fun startForegroundWithNotification() {
         val notification = buildForegroundNotification()
-        // Android 14 kills the app if it claims the location type without the location permission.
-        val hasLocation = checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION) ==
-            android.content.pm.PackageManager.PERMISSION_GRANTED
-        val type = when {
-            Build.VERSION.SDK_INT < Build.VERSION_CODES.Q -> 0
-            hasLocation -> ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC or ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION
-            else -> ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
-        }
+        val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC else 0
         ServiceCompat.startForeground(this, NOTIF_ID_FOREGROUND, notification, type)
     }
 
@@ -181,150 +179,158 @@ class HeartbeatService : Service() {
         }
     }
 
-    private suspend fun runHeartbeat() {
+    /**
+     * Without waiting for the 5-minute timer: ask the server when the customer picks the phone up or the internet
+     * comes back. This is what makes lock and unlock quick even where push does not work.
+     */
+    private fun watchWakeUps() {
+        ContextCompat.registerReceiver(
+            this, screenReceiver, IntentFilter(Intent.ACTION_SCREEN_ON), ContextCompat.RECEIVER_NOT_EXPORTED
+        )
+        connectivity.registerDefaultNetworkCallback(networkCallback)
+    }
+
+    private fun beatOnWakeUp() {
+        if (SystemClock.elapsedRealtime() - lastBeatAt < WAKE_BEAT_MIN_MS) return
+        serviceScope.launch { runHeartbeat() }
+    }
+
+    private val screenReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) = beatOnWakeUp()
+    }
+
+    private val networkCallback = object : ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(network: Network) = beatOnWakeUp()
+    }
+
+    /** One at a time: a push may ask for a heartbeat while the timed one is running. */
+    private suspend fun runHeartbeat() = heartbeatLock.withLock {
         acquireWakeLock()
         try {
-            val code = dataStore.getEnrollmentCode() ?: run {
-                Log.d(TAG, "No enrollment code — skipping heartbeat")
-                return
-            }
-
-            // Restore base URL in case process was restarted
-            val serverUrl = dataStore.getServerUrl()
-            if (serverUrl != null) ApiClient.updateBaseUrl(serverUrl)
-
-            val battery  = getBatteryPercent()
-            val location = getLastKnownLocation()
-
-            val result = repository.sendHeartbeat(
-                enrollmentCode = code,
-                batteryPercent = battery,
-                latitude       = location?.latitude,
-                longitude      = location?.longitude
-            )
-
-            result.onSuccess { response ->
-                Log.d(TAG, "Heartbeat OK — status=${response.status} " +
-                    "pending=${response.pendingCommands.size}")
-                processPendingCommands(code, response.pendingCommands)
-            }.onFailure { error ->
-                Log.w(TAG, "Heartbeat failed: ${error.message}")
-            }
+            lastBeatAt = SystemClock.elapsedRealtime()
+            beat()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // One bad beat must not end the loop: the next one may bring the unlock.
+            Log.e(TAG, "Heartbeat crashed", e)
         } finally {
             releaseWakeLock()
         }
     }
 
+    private suspend fun beat() {
+        val code = dataStore.getEnrollmentCode() ?: return
+        dataStore.getServerUrl()?.let { ApiClient.updateBaseUrl(it) }
+
+        // First without the network: the payment deadline may have passed while the phone was offline.
+        policy.enforce(dataStore)
+        remindIfDueSoon()
+
+        if (!enrollIfNeeded(code)) return
+
+        val location = if (dataStore.getDeviceStatus() == DeviceStatus.PAID_OFF) null else getLastKnownLocation()
+        repository.sendHeartbeat(
+            enrollmentCode = code,
+            batteryPercent = getBatteryPercent(),
+            latitude       = location?.latitude,
+            longitude      = location?.longitude
+        ).onSuccess { response ->
+            policy.enforce(dataStore)
+            if (policy.isDeviceOwner) updater.updateIfNewer(response.agentVersion, dataStore.getServerUrl().orEmpty())
+            processPendingCommands(code, response.pendingCommands)
+            if (AgentPolicy.isReleaseDue(dataStore.getPaidOffSince(), System.currentTimeMillis())) releasePhone()
+        }
+    }
+
+    /** Once a day from three days before the due day, also offline. */
+    private suspend fun remindIfDueSoon() {
+        val (dueAt, amount) = dataStore.getNextPayment() ?: return
+        val today = LocalDate.now()
+        val due = Instant.ofEpochMilli(dueAt).atZone(ZoneId.systemDefault()).toLocalDate()
+        if (today.plusDays(REMIND_DAYS_BEFORE).isBefore(due) || !dataStore.claimReminder(today.toEpochDay())) return
+        showReminderNotification()
+        Log.i(TAG, "Reminder shown: $amount due $due")
+    }
+
+    /** Binds the phone to the store, and again when Firebase replaced the token. True once bound. */
+    private suspend fun enrollIfNeeded(code: String): Boolean {
+        val token = dataStore.getFcmToken()
+        val enrolled = dataStore.isEnrolled()
+        if (enrolled && token == dataStore.getSentFcmToken()) return true
+        return repository.enroll(code, ImeiUtil.getImei(applicationContext), token).isSuccess || enrolled
+    }
+
+    private suspend fun releasePhone() {
+        policy.release()
+        dataStore.clear()
+        stopSelf()
+    }
+
     // ── Command processing ────────────────────────────────────────────────────
 
-    private suspend fun processPendingCommands(
-        enrollmentCode: String,
-        commands: List<uz.nasiyaguard.agent.data.model.PendingCommand>
-    ) {
+    private suspend fun processPendingCommands(enrollmentCode: String, commands: List<PendingCommand>) {
         for (cmd in commands) {
-            Log.i(TAG, "Executing command: ${cmd.command} (id=${cmd.id})")
-            try {
-                val type = MdmCommandType.valueOf(cmd.command)
-                executeCommand(type, enrollmentCode, cmd.id)
-            } catch (e: IllegalArgumentException) {
-                Log.w(TAG, "Unknown command type: ${cmd.command}")
+            Log.i(TAG, "Command: ${cmd.command} (id=${cmd.id})")
+            when (cmd.command) {
+                MdmCommandType.LOCK.name, MdmCommandType.UNLOCK.name -> Unit // policy.enforce() already did it
+                MdmCommandType.SEND_REMINDER.name -> showReminderNotification()
+                MdmCommandType.GET_LOCATION.name -> {
+                    // The server closes this command itself once coordinates arrive.
+                    val location = getCurrentLocation() ?: continue
+                    repository.updateLocation(
+                        enrollmentCode = enrollmentCode,
+                        batteryPercent = getBatteryPercent(),
+                        latitude       = location.latitude,
+                        longitude      = location.longitude
+                    )
+                    continue
+                }
+                else -> {
+                    Log.w(TAG, "Unknown command type: ${cmd.command}")
+                    continue
+                }
             }
+            repository.acknowledgeCommand(enrollmentCode, cmd.id)
         }
-    }
-
-    private suspend fun executeCommand(
-        command: MdmCommandType,
-        enrollmentCode: String,
-        commandId: String
-    ) {
-        when (command) {
-            MdmCommandType.LOCK -> {
-                val lockMessage = dataStore.getLockMessage()
-                performLock(lockMessage)
-            }
-            MdmCommandType.UNLOCK -> {
-                performUnlock()
-            }
-            MdmCommandType.SEND_REMINDER -> {
-                showReminderNotification()
-            }
-            MdmCommandType.GET_LOCATION -> {
-                // Perform an immediate location push
-                val location = getLastKnownLocation()
-                repository.updateLocation(
-                    enrollmentCode = enrollmentCode,
-                    batteryPercent = getBatteryPercent(),
-                    latitude       = location?.latitude,
-                    longitude      = location?.longitude
-                )
-                // GET_LOCATION is acknowledged by the location update call itself
-                return
-            }
-        }
-        // Acknowledge all commands except GET_LOCATION (handled above)
-        repository.acknowledgeCommand(enrollmentCode, commandId)
-    }
-
-    // ── Lock / Unlock ─────────────────────────────────────────────────────────
-
-    private fun performLock(lockMessage: String?) {
-        Log.w(TAG, "Locking device")
-
-        // 1. Device Admin force-lock (most reliable)
-        if (dpm.isAdminActive(adminComponent)) {
-            dpm.lockNow()
-        }
-
-        // 2. Launch LockActivity overlay (works even without Device Admin)
-        val intent = Intent(applicationContext, LockActivity::class.java).apply {
-            addFlags(
-                Intent.FLAG_ACTIVITY_NEW_TASK  or
-                Intent.FLAG_ACTIVITY_CLEAR_TOP or
-                Intent.FLAG_ACTIVITY_SINGLE_TOP
-            )
-        }
-        applicationContext.startActivity(intent)
-    }
-
-    private fun performUnlock() {
-        Log.i(TAG, "Unlocking device — DataStore already updated by heartbeat response")
-        // DataStore was already updated in repository.sendHeartbeat → LockActivity finishes itself
-        cancelLockNotification()
     }
 
     // ── Notifications ─────────────────────────────────────────────────────────
 
-    private fun showReminderNotification() {
+    private suspend fun showReminderNotification() {
+        val text = dataStore.getNextPayment()?.let { (dueAt, amount) ->
+            val due = Instant.ofEpochMilli(dueAt).atZone(ZoneId.systemDefault()).toLocalDate()
+            val template = if (due.isBefore(LocalDate.now())) R.string.notification_payment_overdue_text else R.string.notification_payment_due_text
+            getString(template, formatSum(amount), due.format(DateTimeFormatter.ofPattern("dd.MM.yyyy")))
+        } ?: getString(R.string.notification_payment_reminder_text)
         val nm = getSystemService(NotificationManager::class.java)
         val notification = NotificationCompat.Builder(applicationContext, NasiyaFcmService.CHANNEL_COMMANDS)
             .setSmallIcon(android.R.drawable.ic_dialog_alert)
             .setContentTitle(getString(R.string.notification_payment_reminder_title))
-            .setContentText(getString(R.string.notification_payment_reminder_text, ""))
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setAutoCancel(true)
             .build()
         nm.notify(2003, notification)
     }
 
-    private fun cancelLockNotification() {
-        getSystemService(NotificationManager::class.java).cancel(2001)
-    }
-
     // ── Location helper ───────────────────────────────────────────────────────
 
-    private suspend fun getLastKnownLocation(): Location? = withContext(Dispatchers.Main) {
-        try {
-            val task = fusedLocation.lastLocation
-            // Await the Task using kotlinx-coroutines-play-services
-            val location: Location? = task.awaitOrNull()
-            location
-        } catch (e: SecurityException) {
-            Log.w(TAG, "Location permission denied: ${e.message}")
-            null
-        } catch (e: Exception) {
-            Log.w(TAG, "Location unavailable: ${e.message}")
-            null
-        }
+    private suspend fun getLastKnownLocation(): Location? = locationOrNull { fusedLocation.lastLocation }
+
+    private suspend fun getCurrentLocation(): Location? = locationOrNull {
+        fusedLocation.getCurrentLocation(Priority.PRIORITY_BALANCED_POWER_ACCURACY, null)
+    }
+
+    /** Null when the customer did not agree to share location, it is switched off, or Play services are missing. */
+    private suspend fun locationOrNull(request: () -> Task<Location?>): Location? = try {
+        withTimeoutOrNull(LOCATION_TIMEOUT_MS) { request().await() }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Log.w(TAG, "Location unavailable: ${e.message}")
+        null
     }
 
     // ── Battery helper ────────────────────────────────────────────────────────
@@ -341,7 +347,10 @@ class HeartbeatService : Service() {
         wakeLock = pm.newWakeLock(
             PowerManager.PARTIAL_WAKE_LOCK,
             "NasiyaGuard::HeartbeatWakeLock"
-        ).apply { acquire(60_000L) }   // max 60s safety timeout
+        ).apply {
+            setReferenceCounted(false) // releasing after the timeout must not throw
+            acquire(60_000L)   // max 60s safety timeout
+        }
     }
 
     private fun releaseWakeLock() {
@@ -349,11 +358,3 @@ class HeartbeatService : Service() {
         wakeLock = null
     }
 }
-
-// ── Extension: await() for Google Tasks ──────────────────────────────────────
-
-private suspend fun <T> com.google.android.gms.tasks.Task<T>.awaitOrNull(): T? =
-    kotlinx.coroutines.suspendCancellableCoroutine { cont ->
-        addOnSuccessListener { result -> cont.resume(result) {} }
-        addOnFailureListener { _ -> cont.resume(null) {} }
-    }

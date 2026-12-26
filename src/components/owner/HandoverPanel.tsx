@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { CalendarClock, Check, CheckCircle2, ChevronRight, Handshake, History, KeyRound, MessageSquareText, Phone, Send, Smartphone, UserRound, Wallet } from "lucide-react";
+import { CalendarClock, Check, CheckCircle2, ChevronRight, Handshake, History, KeyRound, LockKeyhole, MessageSquareText, Phone, Send, Smartphone, UserRound, Wallet } from "lucide-react";
 import { useApp } from "@/components/AppProvider";
 import { AuthError, AuthField, SubmitButton } from "@/components/auth/AuthFields";
 import { BarcodeScanButton } from "@/components/BarcodeScanButton";
@@ -209,6 +209,17 @@ export function HandoverPanel({ onDone, isStore = false }: { onDone?: () => Prom
               onChange={(e) => edit({ imei: e.target.value.replace(/[^\d\s-]/g, "") })}
               className={MONO}
             />
+            <p className="text-sm leading-5 text-slate-600 dark:text-slate-400">{h.mdmText}</p>
+            {/* The panel is a separate app under /mdm (same origin): it picks the IMEI up from sessionStorage, never from the URL. */}
+            <a
+              href="/api/auth/mdm-sso"
+              onClick={() => sessionStorage.setItem("imego-sale-imei", form.imei.replace(/\D/g, ""))}
+              className={`inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl px-4 text-sm font-bold transition-transform active:scale-[0.99] ${CTA}`}
+            >
+              <LockKeyhole aria-hidden className="h-4 w-4" />
+              {h.mdmBtn}
+            </a>
+            <p className="border-t border-slate-100 pt-3 text-sm leading-5 text-slate-600 dark:border-slate-800 dark:text-slate-400">{h.labelOnlyText}</p>
             {priceChip}
             <SubmitButton isLoading={isBusy} label={h.installmentBtn} loadingLabel={m.loading} icon={CalendarClock} />
             <Link href="/partner" className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-teal-700 underline-offset-4 hover:underline dark:text-teal-300">

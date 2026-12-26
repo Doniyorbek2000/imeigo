@@ -4,7 +4,6 @@ import android.app.admin.DevicePolicyManager
 import android.content.ComponentName
 import android.content.Intent
 import android.os.Bundle
-import android.telephony.TelephonyManager
 import android.view.View
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
@@ -12,14 +11,20 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.snackbar.Snackbar
+import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+import org.json.JSONException
+import org.json.JSONObject
 import uz.nasiyaguard.agent.databinding.ActivityMainBinding
+import uz.nasiyaguard.agent.data.local.AgentDataStore
 import uz.nasiyaguard.agent.data.model.DeviceStatus
+import uz.nasiyaguard.agent.policy.AgentPolicy
 import uz.nasiyaguard.agent.receiver.MyDeviceAdminReceiver
 import uz.nasiyaguard.agent.service.HeartbeatService
 import uz.nasiyaguard.agent.ui.viewmodel.EnrollViewModel
 import uz.nasiyaguard.agent.ui.viewmodel.EnrollViewModelFactory
+import uz.nasiyaguard.agent.util.ImeiUtil
 
 class MainActivity : AppCompatActivity() {
 
@@ -28,22 +33,34 @@ class MainActivity : AppCompatActivity() {
         EnrollViewModelFactory(applicationContext)
     }
 
-    // ── Device admin request launcher ─────────────────────────────────────────
-    private val scanQr =
-        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-            val code = result.data?.getStringExtra(QrScanActivity.EXTRA_ENROLLMENT_CODE)
-            if (result.resultCode != RESULT_OK || code.isNullOrBlank()) return@registerForActivityResult
-            binding.etEnrollmentCode.setText(code)
-            val serverUrl = result.data?.getStringExtra(QrScanActivity.EXTRA_SERVER_URL)
-            if (!serverUrl.isNullOrBlank()) {
-                viewModel.saveProvisioningData(
-                    enrollmentCode = code,
-                    serverUrl      = serverUrl,
-                    storeId        = result.data?.getStringExtra(QrScanActivity.EXTRA_STORE_ID) ?: ""
-                )
-            }
-        }
+    /** Google's scanner screen: needs no camera permission and no other app. */
+    private fun scanQr() {
+        GmsBarcodeScanning.getClient(this).startScan()
+            .addOnSuccessListener { onQrScanned(it.rawValue.orEmpty().trim()) }
+            .addOnFailureListener { showError("QR skaner ochilmadi. Kodni qo'lda kiriting.") }
+    }
 
+    /** Either the plain code, or the dashboard's setup JSON with our values in its extras bundle. */
+    private fun onQrScanned(raw: String) {
+        if (raw.startsWith("ENC-")) {
+            binding.etEnrollmentCode.setText(raw)
+            return
+        }
+        val extras = try {
+            JSONObject(raw).getJSONObject("android.app.extra.PROVISIONING_ADMIN_EXTRAS_BUNDLE")
+        } catch (e: JSONException) {
+            showError("Bu do'kon panelidagi QR kod emas.")
+            return
+        }
+        binding.etEnrollmentCode.setText(extras.optString("enrollment_code"))
+        viewModel.saveProvisioningData(
+            enrollmentCode = extras.optString("enrollment_code"),
+            serverUrl      = extras.optString("server_url"),
+            storeId        = extras.optString("store_id")
+        )
+    }
+
+    // ── Device admin request launcher ─────────────────────────────────────────
     private val requestDeviceAdmin =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
             if (result.resultCode == RESULT_OK) {
@@ -65,39 +82,16 @@ class MainActivity : AppCompatActivity() {
         setupClickListeners()
         observeViewModel()
 
-        // Handle provisioning extras passed by Device Owner QR scan
-        handleProvisioningExtras(intent)
+        // Provisioned by QR but not bound yet: show the code so the seller can retry and see the error.
+        lifecycleScope.launch {
+            AgentDataStore(applicationContext).getEnrollmentCode()?.let { binding.etEnrollmentCode.setText(it) }
+        }
     }
 
-    override fun onNewIntent(intent: Intent) {
-        super.onNewIntent(intent)
-        handleProvisioningExtras(intent)
-    }
-
+    /** Opened from Recents or the launcher while locked: the lock screen goes back on top. */
     override fun onResume() {
         super.onResume()
-        // If already enrolled and LOCKED → open LockActivity immediately
-        viewModel.checkLockStatus()
-    }
-
-    // ── Intent extras (from Android Enterprise QR provisioning) ──────────────
-
-    private fun handleProvisioningExtras(intent: Intent?) {
-        val bundle = intent?.getBundleExtra(
-            "android.app.extra.PROVISIONING_ADMIN_EXTRAS_BUNDLE"
-        ) ?: return
-
-        val serverUrl      = bundle.getString("server_url")  ?: return
-        val storeId        = bundle.getString("store_id")    ?: return
-        val enrollmentCode = bundle.getString("enrollment_code") ?: return
-
-        viewModel.saveProvisioningData(
-            enrollmentCode = enrollmentCode,
-            serverUrl      = serverUrl,
-            storeId        = storeId
-        )
-        // Pre-fill the text field so the user can confirm
-        binding.etEnrollmentCode.setText(enrollmentCode)
+        lifecycleScope.launch { AgentPolicy(applicationContext).enforce(AgentDataStore(applicationContext)) }
     }
 
     // ── UI setup ──────────────────────────────────────────────────────────────
@@ -110,14 +104,15 @@ class MainActivity : AppCompatActivity() {
                 return@setOnClickListener
             }
             binding.tilEnrollmentCode.error = null
-            val imei = getDeviceImei()
+            AgentPolicy(this).applyManaged() // grants the permission the IMEI needs
+            val imei = ImeiUtil.getImei(this)
             requestDeviceAdminIfNeeded {
                 viewModel.enroll(code, imei)
             }
         }
 
         binding.btnScanQr.setOnClickListener {
-            scanQr.launch(Intent(this, QrScanActivity::class.java))
+            scanQr()
         }
     }
 
@@ -152,6 +147,7 @@ class MainActivity : AppCompatActivity() {
                 if (enrolled) {
                     // Start the persistent heartbeat foreground service
                     HeartbeatService.start(this@MainActivity)
+                    askConsentOnce()
                 }
             }
         }
@@ -172,6 +168,12 @@ class MainActivity : AppCompatActivity() {
                 binding.tvLastSync.text = "Oxirgi sinxronizatsiya: $time"
             }
         }
+    }
+
+    /** Phones set up by hand never went through the setup wizard's consent screen. */
+    private suspend fun askConsentOnce() {
+        val asked = AgentDataStore(applicationContext).isLocationAsked()
+        if (!asked && AgentPolicy(this).isDeviceOwner) askLocationConsent {}
     }
 
     // ── Lock screen ───────────────────────────────────────────────────────────
@@ -204,25 +206,6 @@ class MainActivity : AppCompatActivity() {
                 )
             }
             requestDeviceAdmin.launch(intent)
-        }
-    }
-
-    // ── IMEI helper ───────────────────────────────────────────────────────────
-
-    /**
-     * Returns the device IMEI. On Android 10+ READ_PHONE_STATE is restricted
-     * for non-system apps, so this returns an empty string on those devices
-     * when the agent is not installed as Device Owner. The server validates
-     * the IMEI against what the store entered, so if we can't read it we
-     * pass empty string and let the server return IMEI_MISMATCH.
-     */
-    private fun getDeviceImei(): String {
-        return try {
-            val tm = getSystemService(TELEPHONY_SERVICE) as TelephonyManager
-            @Suppress("HardwareIds")
-            tm.imei ?: ""
-        } catch (e: SecurityException) {
-            ""
         }
     }
 

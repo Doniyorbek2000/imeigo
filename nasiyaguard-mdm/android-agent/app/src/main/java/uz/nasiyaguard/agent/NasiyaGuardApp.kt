@@ -46,8 +46,9 @@ class NasiyaGuardApp : Application() {
                 Log.d(TAG, "Restored server URL: $serverUrl")
             }
 
-            if (dataStore.isEnrolled()) {
-                Log.i(TAG, "Already enrolled — ensuring HeartbeatService is running")
+            // Also when the code is saved but not accepted yet: the service retries the enrollment.
+            if (dataStore.getEnrollmentCode() != null) {
+                Log.i(TAG, "Has an enrollment code — ensuring HeartbeatService is running")
                 HeartbeatService.start(applicationContext)
             }
         }

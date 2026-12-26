@@ -1,7 +1,17 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
-    id("com.google.gms.google-services")
+    id("com.google.gms.google-services") apply false
+}
+
+// Push needs a real Firebase config; without it the agent still works through the 5-minute heartbeat.
+if (file("google-services.json").exists()) apply(plugin = "com.google.gms.google-services")
+
+// Never committed. All agent updates must be signed with this same key or phones refuse them.
+val keystoreProps = Properties().apply {
+    rootProject.file("keystore.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
 }
 
 android {
@@ -10,7 +20,7 @@ android {
 
     defaultConfig {
         applicationId = "uz.nasiyaguard.agent"
-        minSdk = 24
+        minSdk = 28 // lock task features
         targetSdk = 34
         versionCode = 1
         versionName = "1.0.0"
@@ -18,7 +28,16 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         
         // Server URL can be overridden via provisioning bundle
-        buildConfigField("String", "DEFAULT_SERVER_URL", "\"https://nasiyaguard.uz/mdm\"")
+        buildConfigField("String", "DEFAULT_SERVER_URL", "\"https://imei.temdon.uz/mdm\"")
+    }
+
+    signingConfigs {
+        if (!keystoreProps.isEmpty) create("release") {
+            storeFile = rootProject.file(keystoreProps.getProperty("storeFile"))
+            storePassword = keystoreProps.getProperty("storePassword")
+            keyAlias = keystoreProps.getProperty("keyAlias")
+            keyPassword = keystoreProps.getProperty("keyPassword")
+        }
     }
 
     buildTypes {
@@ -29,11 +48,10 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            signingConfig = signingConfigs.getByName("debug") // Replace with actual signing
+            signingConfig = signingConfigs.findByName("release") // unsigned without keystore.properties
         }
         debug {
             isDebuggable = true
-            applicationIdSuffix = ".debug"
         }
     }
 
@@ -67,7 +85,6 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.7.0")
     implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.7.0")
     implementation("androidx.lifecycle:lifecycle-livedata-ktx:2.7.0")
-    implementation("androidx.work:work-runtime-ktx:2.9.0")
 
     // Material Design
     implementation("com.google.android.material:material:1.11.0")
@@ -81,6 +98,9 @@ dependencies {
     // Firebase Cloud Messaging
     implementation(platform("com.google.firebase:firebase-bom:32.7.4"))
     implementation("com.google.firebase:firebase-messaging-ktx")
+
+    // QR scanner screen from Play services: no camera permission
+    implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
 
     // Google Play Services (Location)
     implementation("com.google.android.gms:play-services-location:21.1.0")

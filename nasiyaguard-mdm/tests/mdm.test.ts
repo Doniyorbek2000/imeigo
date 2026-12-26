@@ -5,6 +5,7 @@ import { prisma } from "../src/lib/prisma";
 import { toRegistryStatus } from "../src/lib/registry-sync";
 import {
   authenticateMdmUser,
+  bindAgentToDevice,
   enrollDevice,
   findDeviceById,
   issueCommand,
@@ -323,4 +324,41 @@ test("the iPhone agent enrolls without an IMEI, an Android one can't", async () 
   assert.equal(ios.status, 200);
   assert.equal(ios.body.deviceId, ios.device.id);
   assert.equal((await call("ANDROID")).status, 409);
+});
+
+test("an Android phone enrolls with either of its two IMEIs, but not with another one", async () => {
+  const [imei, imei2] = [randomImei(), randomImei()];
+  const device = await enrollDevice({
+    imei, imei2, serialNumber: "SN-DUAL", model: "Test Phone", platform: "ANDROID",
+    customerName: "Test", customerPhone: "+998900000000", totalDebt: 100_000, storeId: "store-001",
+  });
+  assert.ok(device && device !== "NO_CREDITS");
+  const bind = (value: string) =>
+    bindAgentToDevice({ enrollmentCode: device.enrollmentCode, imei: value, fcmToken: null });
+  assert.equal(typeof (await bind(imei)), "object");
+  assert.equal(typeof (await bind(imei2)), "object");
+  assert.equal(await bind(randomImei()), "IMEI_MISMATCH");
+  assert.equal(await bind(""), "IMEI_MISMATCH");
+});
+
+test("a phone the store deleted is told explicitly that it is released", async () => {
+  const { GET } = await import("../src/app/api/device/status/route");
+  const { NextRequest } = await import("next/server");
+  const res = await GET(new NextRequest("http://x/api/device/status?code=ENC-DELETED&battery=50"));
+  assert.equal(res.status, 404);
+  assert.equal((await res.json()).released, true);
+});
+
+test("the provisioning QR carries what the Android setup wizard needs", async () => {
+  const { generateProvisioningQr } = await import("../src/lib/provisioning");
+  const { json } = await generateProvisioningQr({
+    serverUrl: "https://example.uz/mdm", storeId: "s1", enrollmentCode: "ENC-1",
+    apkUrl: "https://example.uz/agent.apk", apkChecksum: "abc",
+  });
+  assert.equal(json["android.app.extra.PROVISIONING_DEVICE_ADMIN_SIGNATURE_CHECKSUM"], "abc");
+  assert.equal(json["android.app.extra.PROVISIONING_LEAVE_ALL_SYSTEM_APPS_ENABLED"], true);
+  assert.ok(!("android.app.extra.PROVISIONING_WIFI_SSID" in json));
+  assert.deepEqual(json["android.app.extra.PROVISIONING_ADMIN_EXTRAS_BUNDLE"], {
+    server_url: "https://example.uz/mdm", store_id: "s1", enrollment_code: "ENC-1",
+  });
 });

@@ -107,13 +107,6 @@ class EnrollViewModel(context: Context) : ViewModel() {
         pendingEnrollAction = null
     }
 
-    /** Re-reads status from DataStore and opens lock screen if LOCKED. */
-    fun checkLockStatus() {
-        viewModelScope.launch {
-            // Status is already exposed via deviceStatusFlow — no extra action needed
-        }
-    }
-
     // ── Helpers ───────────────────────────────────────────────────────────────
 
     private fun now(): String =

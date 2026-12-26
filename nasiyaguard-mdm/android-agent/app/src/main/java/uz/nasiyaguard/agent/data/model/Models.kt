@@ -47,7 +47,17 @@ data class EnrollResponse(
 data class DeviceStatusResponse(
     @SerializedName("status")          val status: String,         // DeviceStatus as string
     @SerializedName("lockMessage")     val lockMessage: String?,
-    @SerializedName("pendingCommands") val pendingCommands: List<PendingCommand>
+    @SerializedName("pendingCommands") val pendingCommands: List<PendingCommand>,
+    /** ISO time after which an unpaid phone locks by itself; null when the store locks by hand. */
+    @SerializedName("lockAt")          val lockAt: String? = null,
+    @SerializedName("nextPayment")     val nextPayment: NextPayment? = null,
+    /** Newest published agent; higher than ours means "update yourself". */
+    @SerializedName("agentVersion")    val agentVersion: Int? = null
+)
+
+data class NextPayment(
+    @SerializedName("dueDate") val dueDate: String,
+    @SerializedName("amount")  val amount: Long
 )
 
 data class PendingCommand(

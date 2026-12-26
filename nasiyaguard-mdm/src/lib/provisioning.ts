@@ -8,8 +8,8 @@ export interface ProvisioningConfig {
   serverUrl: string;
   storeId: string;
   enrollmentCode: string;
-  apkUrl?: string;
-  apkChecksum?: string;
+  apkUrl: string;
+  apkChecksum: string;
 }
 
 export interface ProvisioningQrResult {
@@ -19,11 +19,6 @@ export interface ProvisioningQrResult {
 
 const DEVICE_ADMIN_COMPONENT =
   "uz.nasiyaguard.agent/.receiver.MyDeviceAdminReceiver";
-const DEFAULT_APK_URL =
-  "https://releases.nasiyaguard.uz/agent/nasiyaguard-agent-latest.apk";
-// Placeholder: Android refuses to install the agent until ANDROID_AGENT_SIGNATURE_CHECKSUM is set.
-const DEFAULT_APK_CHECKSUM =
-  "sha256:0000000000000000000000000000000000000000000000000000000000000000";
 
 /**
  * Generates an Android Enterprise Device Owner provisioning JSON payload
@@ -39,11 +34,12 @@ export async function generateProvisioningQr(
     "android.app.extra.PROVISIONING_DEVICE_ADMIN_COMPONENT_NAME":
       DEVICE_ADMIN_COMPONENT,
     "android.app.extra.PROVISIONING_DEVICE_ADMIN_PACKAGE_DOWNLOAD_LOCATION":
-      config.apkUrl ?? DEFAULT_APK_URL,
+      config.apkUrl,
     "android.app.extra.PROVISIONING_DEVICE_ADMIN_SIGNATURE_CHECKSUM":
-      config.apkChecksum ?? DEFAULT_APK_CHECKSUM,
+      config.apkChecksum,
     "android.app.extra.PROVISIONING_SKIP_ENCRYPTION": false,
-    "android.app.extra.PROVISIONING_WIFI_SSID": "",
+    // Otherwise Android hides Gallery, Play Store and the rest from the customer's phone.
+    "android.app.extra.PROVISIONING_LEAVE_ALL_SYSTEM_APPS_ENABLED": true,
     "android.app.extra.PROVISIONING_ADMIN_EXTRAS_BUNDLE": {
       "server_url": config.serverUrl,
       "store_id": config.storeId,

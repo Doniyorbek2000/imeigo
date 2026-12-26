@@ -82,7 +82,6 @@ async function main() {
     ["public/brand/imego-logo.png", 512],
     ["public/brand/imego-logo-128.png", 128],
     ["src/app/icon.png", 192],
-    ["nasiyaguard-mdm/public/brand/imego-logo-128.png", 128],
   ];
   for (const [rel, px] of targets) {
     const file = path.join(ROOT, rel);
