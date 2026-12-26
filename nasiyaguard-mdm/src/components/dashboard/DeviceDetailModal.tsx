@@ -1,6 +1,7 @@
 import { effectivePaymentStatus } from "@/lib/payment-due";
 import { Loader2, MapPin, Smartphone, Trash2 } from "lucide-react";
 import { DEVICE_STATUS, Modal } from "@/components/ui";
+import { ContractBlock } from "./ContractBlock";
 import { MarkPaidButton } from "./MarkPaidButton";
 import {
   commandLabel, commandTone, formatMoney, mapsHref, paymentStatus, timeAgo, type CommandLog, type Device, type PaymentSchedule,
@@ -74,6 +75,8 @@ export function DeviceDetailModal({ device, payments, commands, isLoading, busyI
             </div>
           </div>
         )}
+
+        <ContractBlock key={device.id} device={device} />
 
         <div>
           <h3 className="mb-2 text-base font-semibold text-ink">To&apos;lov jadvali</h3>

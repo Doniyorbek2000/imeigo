@@ -1,10 +1,10 @@
 "use client";
 
 import { useState, useEffect, useCallback, useRef } from "react";
-import { Calendar, ClipboardList, Clock, CreditCard, KeyRound, Loader2, Lock, Plus, QrCode, RefreshCw, Smartphone } from "lucide-react";
+import { Bell, Calendar, ClipboardList, Clock, CreditCard, KeyRound, Loader2, Lock, PhoneCall, Plus, QrCode, RefreshCw, Smartphone } from "lucide-react";
 import { BASE_PATH } from "@/lib/base-path";
 import { effectivePaymentStatus } from "@/lib/payment-due";
-import { buildPlan, MAX_MONTHS } from "@/lib/plan";
+import { buildPlan, LEGAL_MAX_MONTHS, LEGAL_MAX_PRICE, MAX_MONTHS } from "@/lib/plan";
 import { StoreAuthCard } from "@/components/StoreAuthCard";
 import {
   DEVICE_STATUS, FullScreenLoader, Modal, NoticeBar, WrongRole,
@@ -16,6 +16,8 @@ import { ScheduleTable } from "@/components/dashboard/ScheduleTable";
 import { DeviceDetailModal } from "@/components/dashboard/DeviceDetailModal";
 import { RecentCommands } from "@/components/dashboard/RecentCommands";
 import { AutoLockSettings } from "@/components/dashboard/AutoLockSettings";
+import { CollectionsPanel } from "@/components/dashboard/CollectionsPanel";
+import { NoticeSettings } from "@/components/dashboard/NoticeSettings";
 import { GatewaySettings } from "@/components/dashboard/GatewaySettings";
 import {
   formatMoney, type CommandLog, type DashboardData, type Device, type DeviceCommand, type PaymentSchedule,
@@ -334,9 +336,11 @@ export default function DashboardPage() {
   ];
   const nav: PanelNavItem[] = [
     { href: "#devices", label: "Qurilmalar", icon: Smartphone },
+    { href: "#collections", label: "Undiruv", icon: PhoneCall },
     { href: "#schedule", label: "To'lov jadvali", icon: Calendar },
     ...(commands.length > 0 ? [{ href: "#commands", label: "So'nggi buyruqlar", icon: ClipboardList }] : []),
     { href: "#auto-lock", label: "Avtomatik bloklash", icon: Lock },
+    { href: "#notices", label: "Xabarlar", icon: Bell },
     { href: "#payments", label: "Onlayn to'lov", icon: CreditCard },
   ];
 
@@ -433,6 +437,12 @@ export default function DashboardPage() {
                 {plan.length} oy, oyiga <span className="font-mono font-semibold">{formatMoney(plan[0].amount)}</span>. Oxirgi to&apos;lov{" "}
                 {new Date(plan[plan.length - 1].dueDate).toLocaleDateString("ru-RU")}:{" "}
                 <span className="font-mono font-semibold">{formatMoney(plan[plan.length - 1].amount)}</span>.
+              </p>
+            )}
+            {plan && (plan.length > LEGAL_MAX_MONTHS || Number(enrollForm.totalDebt) > LEGAL_MAX_PRICE) && (
+              <p role="status" className="rounded-2xl border border-warn/30 bg-warn-soft px-4 py-3 text-sm leading-5 text-warn-ink">
+                2027-yil 1-yanvardan PQ-294 qarori nasiyani {LEGAL_MAX_MONTHS} oy va {formatMoney(LEGAL_MAX_PRICE)} bilan cheklaydi. Do&apos;koningizga
+                tegishli yoki yo&apos;qligini yuristdan so&apos;rang.
               </p>
             )}
             {enrollForm.platform === "IOS" && (
@@ -542,6 +552,10 @@ export default function DashboardPage() {
         />
       )}
 
+      <PanelSection id="collections" title="Undiruv" icon={PhoneCall}>
+        <CollectionsPanel version={data} />
+      </PanelSection>
+
       <PanelSection id="schedule" title="To'lov jadvali" icon={Calendar}>
         {!data ? (
           <SectionMessage isLoading>Yuklanmoqda...</SectionMessage>
@@ -562,6 +576,10 @@ export default function DashboardPage() {
         <div className="p-5">{data?.store && (
           <AutoLockSettings days={data.store.autoLockDays ?? null} overdueCount={overdueCount} onSaved={loadData} />
         )}</div>
+      </PanelSection>
+
+      <PanelSection id="notices" title="Avtomatik xabarlar" icon={Bell}>
+        <div className="p-5">{data?.store && <NoticeSettings enabled={data.store.autoNotices !== false} onSaved={loadData} />}</div>
       </PanelSection>
 
       <PanelSection id="payments" title="Onlayn to'lov (Payme / Click)" icon={CreditCard}>

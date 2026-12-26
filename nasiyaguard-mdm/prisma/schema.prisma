@@ -49,6 +49,11 @@ model Store {
   isVerified     Boolean  @default(false)
   // Lock a phone this many days after a missed payment; null = the store locks by hand.
   autoLockDays   Int?
+  // Telegram/app notices: payment reminders to buyers, promises and the 20:00 report to the store.
+  autoNotices    Boolean  @default(true)
+  // Tashkent days ("2027-01-05") these were last sent, so a restart does not repeat them.
+  lastReportDay  String?
+  lastPromiseDay String?
   // The store's own Payme/Click merchant: buyers pay the store directly, the platform never holds their money.
   // shortcut: keys are stored as plain text like the env ones; encrypt at rest if the DB ever leaves this server.
   paymeMerchantId String?
@@ -110,6 +115,8 @@ model Device {
 
   paymentSchedules PaymentSchedule[]
   commandLogs      CommandLog[]
+  contract         Contract?
+  collectionNotes  CollectionNote[]
 
   @@index([storeId])
   @@index([status])
@@ -127,6 +134,8 @@ model PaymentSchedule {
   provider      String?
   // Unique so a re-delivered gateway webhook cannot be counted twice.
   transactionId String?       @unique
+  // The last reminder stage sent to the buyer (see lib/notices.ts).
+  remindedStage String?
   createdAt     DateTime      @default(now())
 
   @@index([deviceId])
@@ -160,4 +169,41 @@ model CommandLog {
 
   @@index([deviceId])
   @@index([createdAt])
+}
+
+// The installment contract of one sale. `text` is what people read and sign; it never changes after the first signature.
+model Contract {
+  id                 String    @id @default(cuid())
+  deviceId           String    @unique
+  device             Device    @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+  number             String
+  text               String
+  textHash           String // SHA-256 of `text`
+  buyerPhone         String
+  buyerSignedAt      DateTime?
+  buyerSignedIp      String?
+  buyerSignedAgent   String?
+  guarantorName      String?
+  guarantorPhone     String?
+  guarantorSignedAt    DateTime?
+  guarantorSignedIp    String?
+  guarantorSignedAgent String?
+  createdAt          DateTime  @default(now())
+
+  @@index([buyerPhone])
+  @@index([guarantorPhone])
+}
+
+// What the store did about a late payer: a call, a visit, or the day the customer promised to pay.
+model CollectionNote {
+  id          String    @id @default(cuid())
+  deviceId    String
+  device      Device    @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+  kind        String // CALL | VISIT | PROMISE | NOTE
+  text        String
+  promiseDate DateTime?
+  author      String
+  createdAt   DateTime  @default(now())
+
+  @@index([deviceId, createdAt])
 }

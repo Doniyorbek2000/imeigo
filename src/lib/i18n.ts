@@ -470,6 +470,7 @@ export interface Dictionary {
     backupTag: string;
     backupAdd: string;
     backupEdit: string;
+    contracts: { title: string; buyer: string; guarantor: string; text: string; agree: string; getCode: string; code: string; sign: string; resend: string; signed: string; changed: string };
     installments: { title: string; store: string; remaining: string; next: string; overdue: string; payWith: string; schedule: string; paid: string; paidOff: string; locked: string; noOnline: string; paidBack: string };
     details: string;
     backupSave: string;
@@ -1141,6 +1142,7 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
       backupTag: "2-SIM: {phone}",
       backupAdd: "2-SIM raqamini qo'shish",
       backupEdit: "O'zgartirish",
+      contracts: {"title": "Mening shartnomalarim", "buyer": "Siz xaridorsiz", "guarantor": "Siz kafilsiz", "text": "Shartnoma matni", "agree": "Shartnomani o'qib chiqdim va shartlariga roziman", "getCode": "SMS kod olish", "code": "SMS kod", "sign": "Imzolash", "resend": "Kodni qayta yuborish", "signed": "Imzolandi", "changed": "Do'kon shartnomani o'zgartirdi. Yangi matnni o'qib, qayta imzolang."},
       installments: {"title":"Mening nasiyalarim","store":"Do'kon","remaining":"Qolgan qarz","next":"Keyingi to'lov","overdue":"Muddati o'tgan","payWith":"To'lash","schedule":"To'lov jadvali","paid":"To'langan","paidOff":"To'liq to'langan","locked":"Telefon bloklangan. To'lovdan keyin o'zi ochiladi.","noOnline":"Do'kon onlayn to'lovni hali ulamagan. To'lov uchun do'konga murojaat qiling:","paidBack":"To'lov qabul qilinsa, qarz bir necha daqiqada yangilanadi."},
       details: "Batafsil",
       backupSave: "Saqlash",
@@ -1860,6 +1862,7 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
       backupTag: "2-я SIM: {phone}",
       backupAdd: "Добавить номер второй SIM",
       backupEdit: "Изменить",
+      contracts: {"title": "Мои договоры", "buyer": "Вы покупатель", "guarantor": "Вы поручитель", "text": "Текст договора", "agree": "Я прочитал(а) договор и согласен(на) с условиями", "getCode": "Получить SMS-код", "code": "SMS-код", "sign": "Подписать", "resend": "Отправить код ещё раз", "signed": "Подписан", "changed": "Магазин изменил договор. Прочитайте новый текст и подпишите ещё раз."},
       installments: {"title":"Мои рассрочки","store":"Магазин","remaining":"Остаток долга","next":"Следующий платёж","overdue":"Просрочен","payWith":"Оплатить","schedule":"График платежей","paid":"Оплачено","paidOff":"Полностью оплачено","locked":"Телефон заблокирован. После оплаты разблокируется сам.","noOnline":"Магазин ещё не подключил онлайн-оплату. Для оплаты обратитесь в магазин:","paidBack":"Если оплата прошла, долг обновится через несколько минут."},
       details: "Подробнее",
       backupSave: "Сохранить",
@@ -2579,6 +2582,7 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
       backupTag: "SIM 2: {phone}",
       backupAdd: "Add second SIM number",
       backupEdit: "Change",
+      contracts: {"title": "My contracts", "buyer": "You are the buyer", "guarantor": "You are the guarantor", "text": "Contract text (in Uzbek)", "agree": "I have read the contract and agree to its terms", "getCode": "Get SMS code", "code": "SMS code", "sign": "Sign", "resend": "Send the code again", "signed": "Signed", "changed": "The store changed the contract. Read the new text and sign again."},
       installments: {"title":"My installments","store":"Store","remaining":"Debt left","next":"Next payment","overdue":"Overdue","payWith":"Pay","schedule":"Payment schedule","paid":"Paid","paidOff":"Fully paid","locked":"The phone is locked. It unlocks by itself after payment.","noOnline":"The store has not connected online payment yet. To pay, contact the store:","paidBack":"If the payment went through, the debt updates within a few minutes."},
       details: "Details",
       backupSave: "Save",

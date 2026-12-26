@@ -60,6 +60,8 @@ type Actions = {
   verify: { req: { storeId: string }; res: { ok: boolean; name?: string } };
   "web-verify": { req: { verified: boolean }; res: { ok: boolean } };
   buyer: { req: Record<string, never>; res: { installments: BuyerInstallment[] } };
+  contracts: { req: Record<string, never>; res: { contracts: BuyerContract[] } };
+  sign: { req: { contractId: string; textHash: string; ip: string; userAgent: string }; res: { ok: boolean } };
 };
 
 /** One phone a buyer is paying off (NasiyaGuard src/lib/buyer.ts). */
@@ -78,9 +80,21 @@ export interface BuyerInstallment {
   pay: { payme: string | null; click: string | null };
 }
 
+/** An installment contract the signed-in number is the buyer or guarantor of (NasiyaGuard src/lib/contract.ts). */
+export interface BuyerContract {
+  id: string;
+  number: string;
+  storeName: string;
+  model: string;
+  role: "BUYER" | "GUARANTOR";
+  text: string;
+  textHash: string;
+  signedAt: string | null;
+}
+
 /**
  * A linked Telegram chat, a web store account whose MDM login was made through /api/auth/sso, or a
- * signed-in buyer by their SMS-checked number ("+998…"), who may only read their own installments.
+ * signed-in buyer by their SMS-checked number ("+998…"), who may only read their own installments and sign their own contracts.
  */
 export type MdmActor = string | { webUserId: string } | { buyerPhone: string };
 

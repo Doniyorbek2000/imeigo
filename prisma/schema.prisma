@@ -67,7 +67,7 @@ model User {
 model PhoneOtp {
   id         String    @id @default(cuid())
   phone      String // 998XXXXXXXXX
-  purpose    String // REGISTER | RESET | LOST | STORE_REGISTER | TRANSFER
+  purpose    String // REGISTER | RESET | LOST | STORE_REGISTER | TRANSFER | SIGN
   // TRANSFER: "<ownedPhoneId>:<buyerUserId>", so the old owner's code moves only the phone and to the buyer it was asked for.
   context    String?
   codeHash   String

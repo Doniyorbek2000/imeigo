@@ -9,6 +9,7 @@ import { ShieldBadge } from "@/components/app/ShieldBadge";
 import { isStandalone } from "@/components/install/useInstallPrompt";
 import { AccountCard } from "@/components/owner/AccountCard";
 import { AddPhoneForm } from "@/components/owner/AddPhoneForm";
+import { ContractsPanel } from "@/components/owner/ContractsPanel";
 import { HandoverPanel } from "@/components/owner/HandoverPanel";
 import { InstallmentsPanel } from "@/components/owner/InstallmentsPanel";
 import { OwnerAuth } from "@/components/owner/OwnerAuth";
@@ -156,6 +157,7 @@ export default function MyPhonesPage() {
             </p>
           )}
           {phones && phones.length > 0 && <PhoneStats phones={phones} />}
+          <ContractsPanel />
           <InstallmentsPanel />
           {phones === null ? (
             <p className="flex items-center justify-center gap-2 py-8 text-sm text-slate-600 dark:text-slate-400">

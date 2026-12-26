@@ -1,5 +1,8 @@
 /** Installment plan of a sale: equal monthly sums, the last one takes the rounding. */
 export const MAX_MONTHS = 36;
+/** PQ-294, from 1 January 2027: installment sales by registered operators. Shown as a warning, not enforced. */
+export const LEGAL_MAX_MONTHS = 12;
+export const LEGAL_MAX_PRICE = 110_000_000;
 const ROUND_TO = 1000;
 const DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
 

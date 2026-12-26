@@ -44,7 +44,7 @@ export interface DashboardData {
   schedules: PaymentSchedule[];
   commands: CommandLog[];
   /** The signed-in admin's store; unverified stores cannot add phones yet. */
-  store: { name: string; isVerified: boolean; licenseCredits: number; autoLockDays?: number | null } | null;
+  store: { name: string; isVerified: boolean; licenseCredits: number; autoLockDays?: number | null; autoNotices?: boolean } | null;
 }
 
 export type DeviceCommand = "LOCK" | "UNLOCK" | "SEND_REMINDER" | "GET_LOCATION";

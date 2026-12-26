@@ -12,6 +12,7 @@ import {
   type BotIdentity,
 } from "@/lib/bot-bridge";
 import { buyerInstallments } from "@/lib/buyer";
+import { contractsForPhone, signContract } from "@/lib/contract";
 import { pushCommand } from "@/lib/push";
 import { findDeviceById, issueCommand, updateStore, type MdmCommandType } from "@/lib/store";
 
@@ -43,13 +44,19 @@ export async function POST(req: NextRequest) {
   const webUserId = typeof body?.webUserId === "string" && ID_RE.test(body.webUserId) ? body.webUserId : null;
   if (!chatId && webUserId) return handleWebUser(action, webUserId, body ?? {});
   // A buyer signed in to the web app: it vouches for the number (SMS-checked) and sees only that number's debts.
-  if (action === "buyer") {
+  if (action === "buyer" || action === "contracts" || action === "sign") {
     const phone = typeof body?.buyerPhone === "string" && /^\+998\d{9}$/.test(body.buyerPhone) ? body.buyerPhone : null;
     if (!phone) return bad("buyerPhone");
+    const text = (key: string) => (typeof body?.[key] === "string" ? (body[key] as string) : "");
     try {
+      if (action === "contracts") return NextResponse.json({ contracts: await contractsForPhone(phone) });
+      if (action === "sign") {
+        const ok = await signContract({ id: text("contractId"), phone, textHash: text("textHash"), ip: text("ip"), userAgent: text("userAgent") });
+        return NextResponse.json({ ok });
+      }
       return NextResponse.json({ installments: await buyerInstallments(phone) });
     } catch (err) {
-      console.error("[api/bot] buyer", err);
+      console.error("[api/bot]", action, err);
       return bad("Server xatosi", 500);
     }
   }

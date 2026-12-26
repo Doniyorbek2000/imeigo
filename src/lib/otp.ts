@@ -3,7 +3,7 @@ import bcrypt from "bcryptjs";
 import { prisma } from "./prisma";
 import { makeId, withDb } from "./store";
 
-export type OtpPurpose = "REGISTER" | "RESET" | "LOST" | "STORE_REGISTER" | "TRANSFER";
+export type OtpPurpose = "REGISTER" | "RESET" | "LOST" | "STORE_REGISTER" | "TRANSFER" | "SIGN";
 
 export const OTP_TTL_MS = 5 * 60 * 1000;
 export const OTP_RESEND_COOLDOWN_MS = 60 * 1000;
@@ -21,7 +21,7 @@ export interface StoredOtp {
   id: string;
   phone: string;
   purpose: OtpPurpose;
-  /** Binds the code to one action (TRANSFER: "<phoneId>:<buyerId>"); null for sign-in codes. */
+  /** Binds the code to one action (TRANSFER: "<phoneId>:<buyerId>", SIGN: the contract id); null for sign-in codes. */
   context?: string | null;
   codeHash: string;
   attempts: number;

@@ -16,6 +16,10 @@ async function sendToChats(chatIds: string[], text: string, keyboard?: InlineKey
   );
 }
 
+export async function notifyChat(chatId: string, text: string): Promise<void> {
+  await sendToChats([chatId], text);
+}
+
 export async function notifyAdmins(text: string, keyboard?: InlineKeyboard): Promise<void> {
   try {
     await sendToChats(await adminChatIds(), text, keyboard);

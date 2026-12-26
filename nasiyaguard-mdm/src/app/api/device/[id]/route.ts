@@ -42,6 +42,8 @@ export async function DELETE(req: NextRequest, { params }: Params) {
       db.devices = db.devices.filter((d) => d.id !== device.id);
       db.paymentSchedules = db.paymentSchedules.filter((s) => s.deviceId !== device.id);
       db.commandLogs = db.commandLogs.filter((c) => c.deviceId !== device.id);
+      db.contracts = db.contracts?.filter((c) => c.deviceId !== device.id);
+      db.collectionNotes = db.collectionNotes?.filter((n) => n.deviceId !== device.id);
       writeDemoDb(db);
     }
   );

@@ -34,6 +34,10 @@ export interface StoredStore {
   isVerified: boolean;
   /** Days after a missed payment until the phone locks by itself; null = off. */
   autoLockDays?: number | null;
+  /** Automatic Telegram/app notices; missing (old demo rows) = on. */
+  autoNotices?: boolean;
+  lastReportDay?: string | null;
+  lastPromiseDay?: string | null;
   createdAt: string;
 }
 
@@ -83,6 +87,37 @@ export interface StoredPaymentSchedule {
   paidAt: string | null;
   provider: string | null;
   transactionId: string | null;
+  remindedStage?: string | null;
+}
+
+export interface StoredContract {
+  id: string;
+  deviceId: string;
+  number: string;
+  text: string;
+  textHash: string;
+  buyerPhone: string;
+  buyerSignedAt: string | null;
+  buyerSignedIp: string | null;
+  buyerSignedAgent: string | null;
+  guarantorName: string | null;
+  guarantorPhone: string | null;
+  guarantorSignedAt: string | null;
+  guarantorSignedIp: string | null;
+  guarantorSignedAgent: string | null;
+  createdAt: string;
+}
+
+export type CollectionKind = "CALL" | "VISIT" | "PROMISE" | "NOTE";
+
+export interface StoredCollectionNote {
+  id: string;
+  deviceId: string;
+  kind: CollectionKind;
+  text: string;
+  promiseDate: string | null;
+  author: string;
+  createdAt: string;
 }
 
 export interface StoredCommandLog {
@@ -115,6 +150,8 @@ export interface LocalDemoDb {
   paymentSchedules: StoredPaymentSchedule[];
   commandLogs: StoredCommandLog[];
   gatewayTransactions?: StoredGatewayTx[];
+  contracts?: StoredContract[];
+  collectionNotes?: StoredCollectionNote[];
   /** Per-store Payme/Click keys, kept apart from `stores` so they never travel with a store object. */
   storeGateways?: Record<string, import("./store-gateway").StoreGateway>;
 }
@@ -1083,7 +1120,7 @@ export async function getAdminOverview(): Promise<{
 
 export async function updateStore(
   storeId: string,
-  patch: { licenseCredits?: number; isVerified?: boolean; autoLockDays?: number | null }
+  patch: { licenseCredits?: number; isVerified?: boolean; autoLockDays?: number | null; autoNotices?: boolean; lastReportDay?: string; lastPromiseDay?: string }
 ): Promise<StoredStore | null> {
   return withDb(
     async () => {
@@ -1151,7 +1188,7 @@ export async function createStoreWithAdmin(
 
 // ─── Type converters (Prisma → Stored) ───────────────────────────────────────
 
-function toStoredStore(s: {
+export function toStoredStore(s: {
   id: string;
   name: string;
   ownerName: string;
@@ -1160,6 +1197,9 @@ function toStoredStore(s: {
   licenseCredits: number;
   isVerified: boolean;
   autoLockDays: number | null;
+  autoNotices: boolean;
+  lastReportDay: string | null;
+  lastPromiseDay: string | null;
   createdAt: Date;
 }): StoredStore {
   return {
@@ -1171,6 +1211,9 @@ function toStoredStore(s: {
     licenseCredits: s.licenseCredits,
     isVerified: s.isVerified,
     autoLockDays: s.autoLockDays,
+    autoNotices: s.autoNotices,
+    lastReportDay: s.lastReportDay,
+    lastPromiseDay: s.lastPromiseDay,
     createdAt: s.createdAt.toISOString(),
   };
 }
@@ -1232,6 +1275,7 @@ export function toStoredSchedule(s: {
   paidAt: Date | null;
   provider: string | null;
   transactionId: string | null;
+  remindedStage?: string | null;
 }): StoredPaymentSchedule {
   return {
     id: s.id,
@@ -1242,6 +1286,7 @@ export function toStoredSchedule(s: {
     paidAt: s.paidAt ? s.paidAt.toISOString() : null,
     provider: s.provider,
     transactionId: s.transactionId,
+    remindedStage: s.remindedStage ?? null,
   };
 }
 
