@@ -1,4 +1,6 @@
 import { notFound } from "next/navigation";
+import { storeAccess } from "@/lib/access";
+import { can } from "@/lib/access-rules";
 import { getMdmSession } from "@/lib/auth";
 import { getContract } from "@/lib/contract";
 import { findDeviceById } from "@/lib/store";
@@ -8,8 +10,8 @@ const when = (iso: string) => new Date(iso).toLocaleString("ru-RU", { timeZone: 
 
 /** The contract on paper: print it, or save it as PDF from the print window. `id` is the device. */
 export default async function ContractPage({ params }: { params: Promise<{ id: string }> }) {
-  const [session, device] = await Promise.all([getMdmSession(), params.then((p) => findDeviceById(p.id))]);
-  if (!session?.storeId || device?.storeId !== session.storeId) notFound();
+  const [session, device] = await Promise.all([getMdmSession().then(storeAccess), params.then((p) => findDeviceById(p.id))]);
+  if (!session || !can(session.role, "SELL") || device?.storeId !== session.storeId) notFound();
   const contract = await getContract(device.id);
   if (!contract) notFound();
 

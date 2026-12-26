@@ -14,7 +14,7 @@ import bcrypt from "bcryptjs";
 import { splitPayment } from "./payment-split";
 import { prisma } from "./prisma";
 import { syncToImeiRegistry } from "./registry-sync";
-import type { NewStoreInput } from "./new-store";
+import { normalizeUzPhone, type NewStoreInput } from "./new-store";
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -22,7 +22,7 @@ export type DeviceStatus = "ACTIVE" | "LOCKED" | "WARNING" | "PAID_OFF";
 export type DevicePlatform = "ANDROID" | "IOS";
 export type PaymentStatus = "PAID" | "PENDING" | "OVERDUE";
 export type MdmCommandType = "LOCK" | "UNLOCK" | "SEND_REMINDER" | "GET_LOCATION";
-export type UserRole = "SUPER_ADMIN" | "STORE_ADMIN";
+export type UserRole = "SUPER_ADMIN" | "STORE_ADMIN" | "STORE_SELLER" | "STORE_COLLECTOR";
 
 export interface StoredStore {
   id: string;
@@ -50,6 +50,9 @@ export interface StoredUser {
   telegramChatId?: string | null;
   telegramLinkToken?: string | null;
   webUserId?: string | null;
+  name?: string | null;
+  branchId?: string | null;
+  disabledAt?: string | null;
   createdAt: string;
 }
 
@@ -69,6 +72,7 @@ export interface StoredDevice {
   status: DeviceStatus;
   totalDebt: number;
   paidAmount: number;
+  downPayment?: number;
   lastSeen: string | null;
   batteryPercent: number | null;
   latitude: number | null;
@@ -258,8 +262,17 @@ export async function authenticateMdmUser(
   emailInput: string,
   password: string
 ): Promise<{ user: StoredUser; store: StoredStore | null } | null> {
+  // Exact login first (the super admin's is a bare number), then a staff phone typed in any form.
   const email = emailInput.trim().toLowerCase();
-  const found = await withDb(
+  const found = (await findLogin(email)) ?? (await findLogin(normalizeUzPhone(email) ?? ""));
+  if (!found || found.user.disabledAt) return null;
+  const ok = await bcrypt.compare(password, found.user.passwordHash);
+  return ok ? found : null;
+}
+
+async function findLogin(email: string): Promise<{ user: StoredUser; store: StoredStore | null } | null> {
+  if (!email) return null;
+  return withDb<{ user: StoredUser; store: StoredStore | null } | null>(
     async () => {
       const user = await prisma.user.findUnique({ where: { email }, include: { store: true } });
       if (!user) return null;
@@ -270,6 +283,7 @@ export async function authenticateMdmUser(
           passwordHash: user.passwordHash,
           role: user.role as UserRole,
           storeId: user.storeId,
+          disabledAt: user.disabledAt?.toISOString() ?? null,
           createdAt: user.createdAt.toISOString(),
         },
         store: user.store ? toStoredStore(user.store) : null,
@@ -282,9 +296,6 @@ export async function authenticateMdmUser(
       return { user, store };
     }
   );
-  if (!found) return null;
-  const ok = await bcrypt.compare(password, found.user.passwordHash);
-  return ok ? found : null;
 }
 
 // ─── Store lookups ────────────────────────────────────────────────────────────
@@ -454,6 +465,7 @@ export async function enrollDevice(data: {
   customerName: string;
   customerPhone: string;
   totalDebt: number;
+  downPayment?: number;
   storeId: string;
   /** Monthly payments agreed at the sale. */
   plan?: PlanEntry[];
@@ -841,6 +853,8 @@ export type ManualScheduleResult =
       /** Device after the change; status is PAID_OFF once the debt is covered, ACTIVE if a revert reopened it. */
       device: StoredDevice;
       previousDeviceStatus: DeviceStatus;
+      /** So'm this call added to (or took back from) the paid sum; 0 when it changed nothing. */
+      paidDelta: number;
     };
 
 /** Device status after a manual change moves paidAmount (lock state is left to UNLOCK). */
@@ -911,6 +925,7 @@ export async function setScheduleStatusManually(data: {
           },
           device: toStoredDevice(updated),
           previousDeviceStatus: device.status as DeviceStatus,
+          paidDelta: delta,
         };
       }),
     (db) => {
@@ -939,7 +954,7 @@ export async function setScheduleStatusManually(data: {
       db.paymentSchedules[si] = schedule;
       db.devices[di] = updated;
       writeDemoDb(db);
-      return { outcome: "UPDATED", schedule, device: updated, previousDeviceStatus: device.status };
+      return { outcome: "UPDATED", schedule, device: updated, previousDeviceStatus: device.status, paidDelta: paidAmountDelta(existing.status, data.status, existing.amount) };
     }
   );
 
@@ -1231,6 +1246,7 @@ export function toStoredDevice(d: {
   status: string;
   totalDebt: number;
   paidAmount: number;
+  downPayment?: number;
   lastSeen: Date | null;
   batteryPercent: number | null;
   latitude: number | null;
@@ -1256,6 +1272,7 @@ export function toStoredDevice(d: {
     status: d.status as DeviceStatus,
     totalDebt: d.totalDebt,
     paidAmount: d.paidAmount,
+    downPayment: d.downPayment ?? 0,
     lastSeen: d.lastSeen ? d.lastSeen.toISOString() : null,
     batteryPercent: d.batteryPercent,
     latitude: d.latitude,

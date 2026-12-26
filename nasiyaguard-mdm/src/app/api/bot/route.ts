@@ -102,6 +102,8 @@ async function handleWebUser(action: string, webUserId: string, body: Record<str
 }
 
 async function handleAction(action: string, who: BotIdentity, body: Record<string, unknown>) {
+  // The bot has no per-role limits, so store staff work in the panel only.
+  if (who.role !== "STORE_ADMIN" && who.role !== "SUPER_ADMIN") return bad("Forbidden", 403);
   const deviceId = typeof body.deviceId === "string" && ID_RE.test(body.deviceId) ? body.deviceId : null;
 
   if (action === "stats") {

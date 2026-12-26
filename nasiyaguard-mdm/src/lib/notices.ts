@@ -100,13 +100,13 @@ async function storesWithAdmins(): Promise<{ store: StoredStore; to: Recipient[]
     u.webUserId ? [{ webUserId: u.webUserId }] : u.telegramChatId ? [{ chatId: u.telegramChatId }] : [];
   const all = await withDb(
     async () =>
-      (await prisma.store.findMany({ where: { isVerified: true, autoNotices: true, devices: { some: {} } }, include: { users: true } })).map((s) => ({
+      (await prisma.store.findMany({ where: { isVerified: true, autoNotices: true, devices: { some: {} } }, include: { users: { where: { role: "STORE_ADMIN" } } } })).map((s) => ({
         store: toStoredStore(s), to: s.users.flatMap(recipient),
       })),
     (db) =>
       db.stores
         .filter((s) => s.isVerified && s.autoNotices !== false && db.devices.some((d) => d.storeId === s.id))
-        .map((store) => ({ store, to: db.users.filter((u) => u.storeId === store.id).flatMap(recipient) }))
+        .map((store) => ({ store, to: db.users.filter((u) => u.storeId === store.id && u.role === "STORE_ADMIN").flatMap(recipient) }))
   );
   return all.filter((s) => s.to.length > 0);
 }

@@ -1,5 +1,6 @@
 import { SignJWT, jwtVerify } from "jose";
 import type { NextRequest, NextResponse } from "next/server";
+import type { UserRole } from "./store";
 
 export const MDM_SESSION_COOKIE = "nasiyaguard_session";
 const SESSION_MAX_AGE_S = 60 * 60 * 24 * 7;
@@ -7,7 +8,7 @@ const SESSION_MAX_AGE_S = 60 * 60 * 24 * 7;
 export interface MdmSession {
   userId: string;
   email: string;
-  role: "STORE_ADMIN" | "SUPER_ADMIN";
+  role: UserRole;
   storeId: string | null;
 }
 

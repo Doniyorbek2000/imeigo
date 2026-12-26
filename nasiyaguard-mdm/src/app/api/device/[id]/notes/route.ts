@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getMdmSession } from "@/lib/auth";
+import { requireStore } from "@/lib/access";
 import { addCollectionNote, COLLECTION_KINDS } from "@/lib/collections";
 import { DAY_MS, parseDay, tashkentDayStart } from "@/lib/payment-due";
 import { findDeviceById, type CollectionKind } from "@/lib/store";
@@ -11,10 +11,8 @@ const MAX_PROMISE_DAYS = 90;
 
 /** POST { kind, text, promiseDate?: "YYYY-MM-DD" } — what was done about a late payer; PROMISE needs the day. */
 export async function POST(req: NextRequest, { params }: Params) {
-  const session = await getMdmSession(req);
-  if (session?.role !== "STORE_ADMIN" || !session.storeId) {
-    return NextResponse.json({ error: "Avtorizatsiya talab qilinadi" }, { status: 401 });
-  }
+  const session = await requireStore(req, "COLLECT");
+  if (session instanceof NextResponse) return session;
   const device = await findDeviceById((await params).id);
   if (!device || device.storeId !== session.storeId) {
     return NextResponse.json({ error: "Qurilma topilmadi" }, { status: 404 });

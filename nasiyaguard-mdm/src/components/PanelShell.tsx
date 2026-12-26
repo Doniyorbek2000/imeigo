@@ -12,7 +12,7 @@ export type PanelNavItem = { href: string; label: string; icon: LucideIcon };
  * account at the bottom; white top bar with the page title and primary actions; padded canvas below.
  * Below lg the sidebar is replaced by the compact AppHeader.
  */
-export function PanelShell({ caption, title, subtitle, email, nav, actions, onLogout, children }: {
+export function PanelShell({ caption, title, subtitle, email, nav, actions, onLogout, showTelegram = true, children }: {
   caption: string;
   title: string;
   subtitle: string;
@@ -20,6 +20,8 @@ export function PanelShell({ caption, title, subtitle, email, nav, actions, onLo
   nav: PanelNavItem[];
   actions?: React.ReactNode;
   onLogout: () => void;
+  /** The bot is for owners; store staff do not get the link. */
+  showTelegram?: boolean;
   children: React.ReactNode;
 }) {
   return (
@@ -61,7 +63,7 @@ export function PanelShell({ caption, title, subtitle, email, nav, actions, onLo
             <p className="mt-0.5 text-sm text-muted">{subtitle}</p>
           </div>
           <div className="flex flex-wrap items-center gap-3">
-            <TelegramLinkButton />
+            {showTelegram && <TelegramLinkButton />}
             {actions}
           </div>
         </div>

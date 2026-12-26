@@ -1,8 +1,9 @@
 "use client";
 
 import { useState, useEffect, useCallback, useRef } from "react";
-import { Bell, Calendar, ClipboardList, Clock, CreditCard, KeyRound, Loader2, Lock, PhoneCall, Plus, QrCode, RefreshCw, Smartphone } from "lucide-react";
+import { Bell, Calendar, ClipboardList, Clock, CreditCard, KeyRound, Loader2, Lock, PhoneCall, Plus, QrCode, RefreshCw, ShoppingCart, Smartphone } from "lucide-react";
 import { BASE_PATH } from "@/lib/base-path";
+import { can } from "@/lib/access-rules";
 import { effectivePaymentStatus } from "@/lib/payment-due";
 import { buildPlan, LEGAL_MAX_MONTHS, LEGAL_MAX_PRICE, MAX_MONTHS } from "@/lib/plan";
 import { StoreAuthCard } from "@/components/StoreAuthCard";
@@ -28,10 +29,12 @@ type QrData = { qrBase64: string; enrollmentCode: string; json: object };
 const DEFAULT_LOCK_MESSAGE = "To'lov muddati o'tdi! Iltimos, do'kon bilan bog'laning.";
 const EMPTY_ENROLL = {
   imei: "", imei2: "", serialNumber: "", model: "", platform: "ANDROID",
-  customerName: "", customerPhone: "", totalDebt: "", months: "6", firstDue: "",
+  customerName: "", customerPhone: "", totalDebt: "", downPayment: "0", months: "6", firstDue: "",
 };
 /** Written by HandoverPanel in the IMEGO web app (same origin). */
 const SALE_IMEI_KEY = "imego-sale-imei";
+/** Written together with the IMEI by the shop page. */
+const SALE_MODEL_KEY = "imego-sale-model";
 const PHONE_POLL_MS = 5000;
 const IMEI_PATTERN = "\\d{15}";
 
@@ -49,6 +52,7 @@ const ENROLL_FIELDS: Array<{
   { key: "customerName", label: "Mijoz ismi", placeholder: "Jasur Toshmatov", props: { autoComplete: "off" } },
   { key: "customerPhone", label: "Mijoz telefoni", placeholder: "+998 90 123 45 67", props: { type: "tel", inputMode: "tel", autoComplete: "off" } },
   { key: "totalDebt", label: "Nasiya summasi (so'm)", placeholder: "4500000", props: { inputMode: "numeric", pattern: "\\d+", title: "Faqat raqam" } },
+  { key: "downPayment", label: "Boshlang'ich to'lov, naqd (so'm)", placeholder: "0", props: { inputMode: "numeric", pattern: "\\d+", title: "Faqat raqam" } },
   { key: "months", label: "Necha oyga", placeholder: "6", props: { type: "number", min: 1, max: MAX_MONTHS, inputMode: "numeric" } },
   { key: "firstDue", label: "Birinchi to'lov sanasi", placeholder: "", props: { type: "date" } },
 ];
@@ -111,7 +115,8 @@ export default function DashboardPage() {
     const imei = sessionStorage.getItem(SALE_IMEI_KEY);
     if (imei === null) return;
     sessionStorage.removeItem(SALE_IMEI_KEY);
-    setEnrollForm({ ...EMPTY_ENROLL, imei });
+    setEnrollForm({ ...EMPTY_ENROLL, imei, model: sessionStorage.getItem(SALE_MODEL_KEY) ?? "" });
+    sessionStorage.removeItem(SALE_MODEL_KEY);
     setShowEnrollForm(true);
   }, [canEnroll]);
 
@@ -216,14 +221,18 @@ export default function DashboardPage() {
       const res = await fetch(`${BASE_PATH}/api/dashboard`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...enrollForm, totalDebt: Number(enrollForm.totalDebt), months: Number(enrollForm.months) }),
+        body: JSON.stringify({ ...enrollForm, totalDebt: Number(enrollForm.totalDebt), downPayment: Number(enrollForm.downPayment), months: Number(enrollForm.months) }),
       });
-      const d = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string; device?: { id: string; platform: string } };
+      const d = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string; device?: { id: string; platform: string }; isBooked?: boolean };
       if (!d.ok || !d.device) {
         setEnrollError(d.error ?? `Qo'shib bo'lmadi (HTTP ${res.status})`);
         return;
       }
-      setNotice({ tone: "ok", text: "Qurilma qo'shildi va IMEI reestrida \"nasiyada\" deb belgilandi." });
+      setNotice(
+        d.isBooked === false
+          ? { tone: "error", text: "Nasiya saqlandi, lekin ombor yoki kassaga yozilmadi. Savdo bo'limida tekshiring." }
+          : { tone: "ok", text: "Qurilma qo'shildi va IMEI reestrida \"nasiyada\" deb belgilandi." }
+      );
       setShowEnrollForm(false);
       setEnrollForm(EMPTY_ENROLL);
       await loadData();
@@ -313,6 +322,8 @@ export default function DashboardPage() {
   }
 
   // Until the dashboard loads, assume verified so the button does not flicker for normal stores.
+  const role = data?.role ?? session.role;
+  const [canSell, canCollect, isOwner] = [can(role, "SELL"), can(role, "COLLECT"), can(role, "OWNER")];
   const isPendingApproval = data?.store ? !data.store.isVerified : false;
   // Each new device uses one license credit; the super admin tops them up.
   const isOutOfCredits = !isPendingApproval && data?.store ? data.store.licenseCredits <= 0 : false;
@@ -335,13 +346,18 @@ export default function DashboardPage() {
     })),
   ];
   const nav: PanelNavItem[] = [
+    ...(canSell ? [{ href: `${BASE_PATH}/shop`, label: "Savdo va ombor", icon: ShoppingCart }] : []),
     { href: "#devices", label: "Qurilmalar", icon: Smartphone },
-    { href: "#collections", label: "Undiruv", icon: PhoneCall },
+    ...(canCollect ? [{ href: "#collections", label: "Undiruv", icon: PhoneCall }] : []),
     { href: "#schedule", label: "To'lov jadvali", icon: Calendar },
     ...(commands.length > 0 ? [{ href: "#commands", label: "So'nggi buyruqlar", icon: ClipboardList }] : []),
-    { href: "#auto-lock", label: "Avtomatik bloklash", icon: Lock },
-    { href: "#notices", label: "Xabarlar", icon: Bell },
-    { href: "#payments", label: "Onlayn to'lov", icon: CreditCard },
+    ...(isOwner
+      ? [
+          { href: "#auto-lock", label: "Avtomatik bloklash", icon: Lock },
+          { href: "#notices", label: "Xabarlar", icon: Bell },
+          { href: "#payments", label: "Onlayn to'lov", icon: CreditCard },
+        ]
+      : []),
   ];
 
   return (
@@ -351,14 +367,21 @@ export default function DashboardPage() {
       subtitle="Nasiya qurilmalari, to'lovlar va buyruqlar"
       email={session.email}
       nav={nav}
+      showTelegram={isOwner}
       onLogout={() => void handleLogout()}
       actions={
         <>
+          {canSell && (
+            <a href={`${BASE_PATH}/shop`} className="btn-secondary">
+              <ShoppingCart aria-hidden className="h-4 w-4" />
+              Savdo
+            </a>
+          )}
           <button type="button" onClick={() => void loadData()} disabled={isRefreshing} className="btn-secondary">
             <RefreshCw aria-hidden className={`h-4 w-4 ${isRefreshing ? "animate-spin" : ""}`} />
             Yangilash
           </button>
-          <button
+          {canSell && <button
             type="button"
             onClick={() => { setEnrollError(""); setShowEnrollForm(true); }}
             disabled={isPendingApproval || isOutOfCredits}
@@ -367,7 +390,7 @@ export default function DashboardPage() {
           >
             <Plus aria-hidden className="h-4 w-4" />
             Yangi qurilma qo&apos;shish
-          </button>
+          </button>}
         </>
       }
     >
@@ -531,6 +554,8 @@ export default function DashboardPage() {
             devices={devices}
             schedules={schedules}
             busyId={busyId}
+            canSell={canSell}
+            canCommand={canCollect}
             onDetail={(d) => void openDetail(d)}
             onQr={(id) => void generateQr(id)}
             onCommand={(d, command) => void sendCommand(d, command)}
@@ -546,15 +571,19 @@ export default function DashboardPage() {
           commands={detailCommands}
           isLoading={isLoadingDetail}
           busyId={busyId}
+          canSell={canSell}
+          canDelete={isOwner}
           onMarkPaid={(p) => void markPaid(detailDevice, p)}
           onDelete={() => void deleteDevice(detailDevice)}
           onClose={() => setDetailDevice(null)}
         />
       )}
 
-      <PanelSection id="collections" title="Undiruv" icon={PhoneCall}>
-        <CollectionsPanel version={data} />
-      </PanelSection>
+      {canCollect && (
+        <PanelSection id="collections" title="Undiruv" icon={PhoneCall}>
+          <CollectionsPanel version={data} />
+        </PanelSection>
+      )}
 
       <PanelSection id="schedule" title="To'lov jadvali" icon={Calendar}>
         {!data ? (
@@ -572,6 +601,7 @@ export default function DashboardPage() {
         </PanelSection>
       )}
 
+      {isOwner && <>
       <PanelSection id="auto-lock" title="Avtomatik bloklash" icon={Lock}>
         <div className="p-5">{data?.store && (
           <AutoLockSettings days={data.store.autoLockDays ?? null} overdueCount={overdueCount} onSaved={loadData} />
@@ -585,6 +615,7 @@ export default function DashboardPage() {
       <PanelSection id="payments" title="Onlayn to'lov (Payme / Click)" icon={CreditCard}>
         <div className="p-5"><GatewaySettings /></div>
       </PanelSection>
+      </>}
     </PanelShell>
   );
 }

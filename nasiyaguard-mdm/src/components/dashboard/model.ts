@@ -12,6 +12,7 @@ export interface Device {
   status: DeviceStatus;
   totalDebt: number;
   paidAmount: number;
+  downPayment?: number;
   lastSeen: string | null;
   batteryPercent: number | null;
   latitude: number | null;
@@ -43,6 +44,8 @@ export interface DashboardData {
   devices: Device[];
   schedules: PaymentSchedule[];
   commands: CommandLog[];
+  /** Role of the signed-in person now (may differ from an old session). */
+  role: string;
   /** The signed-in admin's store; unverified stores cannot add phones yet. */
   store: { name: string; isVerified: boolean; licenseCredits: number; autoLockDays?: number | null; autoNotices?: boolean } | null;
 }

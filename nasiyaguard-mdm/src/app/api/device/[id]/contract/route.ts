@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getMdmSession } from "@/lib/auth";
+import { requireStore } from "@/lib/access";
 import { createContract, getContract } from "@/lib/contract";
 import { normalizeUzPhone } from "@/lib/new-store";
 import { deliver } from "@/lib/notices";
@@ -11,10 +11,8 @@ const MAX_DOWN_PAYMENT = 1_000_000_000;
 const MAX_NAME = 120;
 
 async function ownDevice(req: NextRequest, params: Params["params"]) {
-  const session = await getMdmSession(req);
-  if (session?.role !== "STORE_ADMIN" || !session.storeId) {
-    return NextResponse.json({ error: "Avtorizatsiya talab qilinadi" }, { status: 401 });
-  }
+  const session = await requireStore(req, "SELL");
+  if (session instanceof NextResponse) return session;
   const device = await findDeviceById((await params).id);
   if (!device || device.storeId !== session.storeId) {
     return NextResponse.json({ error: "Qurilma topilmadi" }, { status: 404 });

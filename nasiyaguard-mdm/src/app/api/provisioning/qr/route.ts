@@ -1,16 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { generateProvisioningQr } from "@/lib/provisioning";
 import { agentApkUrl, getAgentRelease } from "@/lib/agent-release";
-import { getMdmSession } from "@/lib/auth";
+import { requireStore } from "@/lib/access";
 import { BASE_PATH } from "@/lib/base-path";
 import { findDeviceById } from "@/lib/store";
 
 /** GET ?deviceId= — QR that carries this device's secret enrollment code. */
 export async function GET(req: NextRequest) {
-  const session = await getMdmSession(req);
-  if (!session || !session.storeId) {
-    return NextResponse.json({ error: "Avtorizatsiya talab qilinadi" }, { status: 401 });
-  }
+  const session = await requireStore(req, "SELL");
+  if (session instanceof NextResponse) return session;
 
   const deviceId = req.nextUrl.searchParams.get("deviceId");
   const device = deviceId ? await findDeviceById(deviceId) : null;

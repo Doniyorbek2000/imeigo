@@ -1,6 +1,7 @@
 import { effectivePaymentStatus } from "./payment-due";
 import { isLinkTokenFresh, newLinkToken } from "./link-token";
 import { prisma } from "./prisma";
+import { bookCounterPayment } from "./shop";
 import {
   getAdminOverview,
   getStoreById,
@@ -180,5 +181,9 @@ export async function payNextDue(storeId: string, deviceId: string): Promise<{ o
     .sort((a, b) => a.dueDate.localeCompare(b.dueDate))[0];
   if (!next) return { ok: false, error: "NOTHING_DUE" };
   const result = await setScheduleStatusManually({ deviceId, scheduleId: next.id, status: "PAID" });
-  return result.outcome === "UPDATED" ? { ok: true, amount: next.amount } : { ok: false, error: result.outcome };
+  if (result.outcome !== "UPDATED") return { ok: false, error: result.outcome };
+  await bookCounterPayment({ storeId, branchId: null }, result.paidDelta, `${result.device.customerName}, ${result.device.model}`, "Telegram bot").catch((err) =>
+    console.error("[bot] till", err)
+  );
+  return { ok: true, amount: next.amount };
 }

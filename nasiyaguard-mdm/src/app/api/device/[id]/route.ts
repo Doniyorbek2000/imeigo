@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getMdmSession } from "@/lib/auth";
+import { requireStore } from "@/lib/access";
 import { findDeviceById, withDb, writeDemoDb } from "@/lib/store";
 import { prisma } from "@/lib/prisma";
 import { withdrawFromImeiRegistry } from "@/lib/registry-sync";
@@ -11,10 +11,8 @@ type Params = { params: Promise<{ id: string }> };
  * DELETE /api/device/[id] — qurilmani o'chirish (faqat store-owner)
  */
 export async function DELETE(req: NextRequest, { params }: Params) {
-  const session = await getMdmSession(req);
-  if (!session || !session.storeId) {
-    return NextResponse.json({ error: "Avtorizatsiya talab qilinadi" }, { status: 401 });
-  }
+  const session = await requireStore(req, "OWNER");
+  if (session instanceof NextResponse) return session;
 
   const device = await findDeviceById((await params).id);
   if (!device || device.storeId !== session.storeId) {

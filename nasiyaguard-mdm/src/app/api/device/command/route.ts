@@ -1,15 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getMdmSession } from "@/lib/auth";
+import { requireStore } from "@/lib/access";
 import { findDeviceById, getStoreById, issueCommand, MdmCommandType } from "@/lib/store";
 import { pushCommand } from "@/lib/push";
 
 const VALID_COMMANDS: MdmCommandType[] = ["LOCK", "UNLOCK", "SEND_REMINDER", "GET_LOCATION"];
 
 export async function POST(req: NextRequest) {
-  const session = await getMdmSession(req);
-  if (!session || !session.storeId) {
-    return NextResponse.json({ error: "Avtorizatsiya talab qilinadi" }, { status: 401 });
-  }
+  const session = await requireStore(req, "COLLECT");
+  if (session instanceof NextResponse) return session;
 
   try {
     const body = (await req.json()) as {

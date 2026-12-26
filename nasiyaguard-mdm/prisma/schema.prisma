@@ -11,6 +11,8 @@ datasource db {
 
 enum UserRole {
   STORE_ADMIN
+  STORE_SELLER
+  STORE_COLLECTOR
   SUPER_ADMIN
 }
 
@@ -64,8 +66,13 @@ model Store {
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
-  users   User[]
-  devices Device[]
+  users     User[]
+  devices   Device[]
+  branches  Branch[]
+  stock     StockItem[]
+  sales     Sale[]
+  shifts    Shift[]
+  cashMoves CashMove[]
 }
 
 model User {
@@ -80,6 +87,10 @@ model User {
   telegramLinkToken String?
   // Single store account: the IMEI web partner (User.id there) this MDM login belongs to; set by /api/auth/sso.
   webUserId    String?
+  // Staff of a store (STORE_SELLER, STORE_COLLECTOR): `email` holds their phone, "+998…".
+  name         String?
+  branchId     String? // null = the main shop
+  disabledAt   DateTime?
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
@@ -102,6 +113,7 @@ model Device {
   status         DeviceStatus   @default(ACTIVE)
   totalDebt      Int
   paidAmount     Int            @default(0)
+  downPayment    Int            @default(0) // paid at the sale, on top of totalDebt
   lastSeen       DateTime?
   batteryPercent Int?
   latitude       Float?
@@ -206,4 +218,94 @@ model CollectionNote {
   createdAt   DateTime  @default(now())
 
   @@index([deviceId, createdAt])
+}
+
+// ─── Shop: branches, stock, sales, till ───────────────────────────────────────
+// `branchId` null means the main shop, so a store with one shop never has to create a branch.
+
+model Branch {
+  id        String   @id @default(cuid())
+  storeId   String
+  store     Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  name      String
+  createdAt DateTime @default(now())
+
+  @@index([storeId])
+}
+
+model StockItem {
+  id        String   @id @default(cuid())
+  storeId   String
+  store     Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  branchId  String?
+  model     String
+  imei      String? // phones; goods counted by quantity have none
+  imei2     String?
+  cost      Int // so'm, one piece
+  price     Int
+  qty       Int
+  supplier  String?
+  // "<storeId>:<imei>" while the phone is in stock, null once sold: the same phone cannot be in stock twice.
+  stockKey  String?  @unique
+  createdAt DateTime @default(now())
+  sales     Sale[]
+
+  @@index([storeId, qty])
+}
+
+model Sale {
+  id            String    @id @default(cuid())
+  storeId       String
+  store         Store     @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  branchId      String?
+  itemId        String
+  item          StockItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  kind          String // CASH | INSTALLMENT
+  model         String
+  imei          String?
+  qty           Int
+  price         Int // one piece
+  cost          Int // one piece, at the time of the sale
+  method        String? // CASH | CARD | TRANSFER, how a CASH sale was paid
+  seller        String
+  returnedAt    DateTime?
+  createdAt     DateTime  @default(now())
+
+  @@index([storeId, createdAt])
+}
+
+model Shift {
+  id          String    @id @default(cuid())
+  storeId     String
+  store       Store     @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  branchId    String?
+  // "<storeId>:<branchId or main>" while open, null once closed: one open shift per shop.
+  openKey     String?   @unique
+  openedBy    String
+  openedAt    DateTime  @default(now())
+  openingCash Int
+  closedBy    String?
+  closedAt    DateTime?
+  countedCash Int? // what was in the drawer
+  expectedCash Int? // what the moves add up to
+  moves       CashMove[]
+
+  @@index([storeId, openedAt])
+}
+
+model CashMove {
+  id        String   @id @default(cuid())
+  storeId   String
+  store     Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  shiftId   String
+  shift     Shift    @relation(fields: [shiftId], references: [id], onDelete: Cascade)
+  kind      String // SALE | RETURN | DOWN_PAYMENT | INSTALLMENT | IN | OUT
+  method    String // CASH | CARD | TRANSFER
+  amount    Int // negative = money out
+  note      String
+  author    String
+  createdAt DateTime @default(now())
+
+  @@index([shiftId])
+  @@index([storeId, createdAt])
 }

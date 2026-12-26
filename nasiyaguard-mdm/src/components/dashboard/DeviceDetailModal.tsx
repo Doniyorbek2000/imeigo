@@ -17,12 +17,14 @@ function LoadingLine() {
   );
 }
 
-export function DeviceDetailModal({ device, payments, commands, isLoading, busyId, onMarkPaid, onDelete, onClose }: {
+export function DeviceDetailModal({ device, payments, commands, isLoading, busyId, canSell, canDelete, onMarkPaid, onDelete, onClose }: {
   device: Device;
   payments: PaymentSchedule[];
   commands: CommandLog[];
   isLoading: boolean;
   busyId: string | null;
+  canSell: boolean;
+  canDelete: boolean;
   onMarkPaid: (schedule: PaymentSchedule) => void;
   onDelete: () => void;
   onClose: () => void;
@@ -76,7 +78,7 @@ export function DeviceDetailModal({ device, payments, commands, isLoading, busyI
           </div>
         )}
 
-        <ContractBlock key={device.id} device={device} />
+        {canSell && <ContractBlock key={device.id} device={device} />}
 
         <div>
           <h3 className="mb-2 text-base font-semibold text-ink">To&apos;lov jadvali</h3>
@@ -142,12 +144,12 @@ export function DeviceDetailModal({ device, payments, commands, isLoading, busyI
           )}
         </div>
 
-        <div className="border-t border-line pt-4">
+        {canDelete && <div className="border-t border-line pt-4">
           <button type="button" disabled={isDeleting} onClick={onDelete} className="btn-danger">
             {isDeleting ? <Loader2 aria-hidden className="h-4 w-4 animate-spin" /> : <Trash2 aria-hidden className="h-4 w-4" />}
             Qurilmani o&apos;chirish
           </button>
-        </div>
+        </div>}
       </div>
     </Modal>
   );

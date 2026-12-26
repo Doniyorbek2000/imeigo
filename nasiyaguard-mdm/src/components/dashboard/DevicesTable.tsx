@@ -7,10 +7,12 @@ import { formatMoney, mapsHref, telHref, timeAgo, type Device, type DeviceComman
 const ACTION = "btn-secondary min-w-11 px-3 text-xs";
 const HEADERS = ["Mijoz", "IMEI / Model", "Nasiya holati", "Batareya", "Oxirgi aloqa", "Status", "Amallar"];
 
-export function DevicesTable({ devices, schedules, busyId, onDetail, onQr, onCommand, onLock }: {
+export function DevicesTable({ devices, schedules, busyId, canSell, canCommand, onDetail, onQr, onCommand, onLock }: {
   devices: Device[];
   schedules: PaymentSchedule[];
   busyId: string | null;
+  canSell: boolean;
+  canCommand: boolean;
   onDetail: (d: Device) => void;
   onQr: (deviceId: string) => void;
   onCommand: (d: Device, command: DeviceCommand) => void;
@@ -69,13 +71,13 @@ export function DevicesTable({ devices, schedules, busyId, onDetail, onQr, onCom
                     <button type="button" onClick={() => onDetail(d)} className={ACTION} title="Batafsil ko'rish" aria-label="Batafsil ko'rish">
                       <Eye aria-hidden className="h-4 w-4" />
                     </button>
-                    {d.platform === "ANDROID" && d.status !== "PAID_OFF" && (
+                    {canSell && d.platform === "ANDROID" && d.status !== "PAID_OFF" && (
                       <button type="button" disabled={isBusy} onClick={() => onQr(d.id)} className={ACTION}>
                         <QrCode aria-hidden className="h-4 w-4" />
                         QR
                       </button>
                     )}
-                    {d.status !== "LOCKED" && d.status !== "PAID_OFF" && (
+                    {canCommand && d.status !== "LOCKED" && d.status !== "PAID_OFF" && (
                       <>
                         <button type="button" disabled={isBusy} onClick={() => onCommand(d, "SEND_REMINDER")} className={ACTION} title="To'lov eslatmasi yuborish" aria-label="To'lov eslatmasi yuborish">
                           <Bell aria-hidden className="h-4 w-4" />
@@ -89,7 +91,7 @@ export function DevicesTable({ devices, schedules, busyId, onDetail, onQr, onCom
                         </button>
                       </>
                     )}
-                    {d.status === "LOCKED" && (
+                    {canCommand && d.status === "LOCKED" && (
                       <button type="button" disabled={isBusy} onClick={() => onCommand(d, "UNLOCK")} className="btn-success px-3 text-xs">
                         {isBusy ? <Loader2 aria-hidden className="h-4 w-4 animate-spin" /> : <LockOpen aria-hidden className="h-4 w-4" />}
                         Ochish

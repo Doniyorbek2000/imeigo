@@ -9,6 +9,7 @@
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
     "test": "tsx --test --test-concurrency=1 --import ./tests/test-env.ts tests/*.test.ts",
+    "test:pg": "tsx --test --test-concurrency=1 tests/pg/*.test.ts",
     "db:generate": "prisma generate",
     "db:push": "prisma db push",
     "db:seed": "tsx prisma/seed.ts"

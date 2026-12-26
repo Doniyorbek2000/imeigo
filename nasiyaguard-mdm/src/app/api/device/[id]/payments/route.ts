@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getMdmSession } from "@/lib/auth";
+import { requireStore } from "@/lib/access";
 import {
   findDeviceById,
   issueCommand,
@@ -9,6 +9,7 @@ import {
   StoredPaymentSchedule,
   PaymentStatus,
 } from "@/lib/store";
+import { bookCounterPayment } from "@/lib/shop";
 import { pushCommand } from "@/lib/push";
 import { prisma } from "@/lib/prisma";
 import * as crypto from "crypto";
@@ -23,10 +24,8 @@ const MAX_AMOUNT = 1_000_000_000;
  * GET /api/device/[id]/payments — qurilma to'lov jadvalini olish
  */
 export async function GET(req: NextRequest, { params }: Params) {
-  const session = await getMdmSession(req);
-  if (!session || !session.storeId) {
-    return NextResponse.json({ error: "Avtorizatsiya talab qilinadi" }, { status: 401 });
-  }
+  const session = await requireStore(req, "VIEW");
+  if (session instanceof NextResponse) return session;
 
   const device = await findDeviceById((await params).id);
   if (!device || device.storeId !== session.storeId) {
@@ -65,10 +64,8 @@ export async function GET(req: NextRequest, { params }: Params) {
  * Body: { dueDate: string (ISO), amount: number, status?: PaymentStatus }
  */
 export async function POST(req: NextRequest, { params }: Params) {
-  const session = await getMdmSession(req);
-  if (!session || !session.storeId) {
-    return NextResponse.json({ error: "Avtorizatsiya talab qilinadi" }, { status: 401 });
-  }
+  const session = await requireStore(req, "OWNER");
+  if (session instanceof NextResponse) return session;
 
   const device = await findDeviceById((await params).id);
   if (!device || device.storeId !== session.storeId) {
@@ -146,10 +143,8 @@ export async function POST(req: NextRequest, { params }: Params) {
  * at once (same rule as a Click/Payme payment), and PAID_OFF follows when the debt is covered.
  */
 export async function PATCH(req: NextRequest, { params }: Params) {
-  const session = await getMdmSession(req);
-  if (!session || !session.storeId) {
-    return NextResponse.json({ error: "Avtorizatsiya talab qilinadi" }, { status: 401 });
-  }
+  const session = await requireStore(req, "PAY");
+  if (session instanceof NextResponse) return session;
 
   const device = await findDeviceById((await params).id);
   if (!device || device.storeId !== session.storeId) {
@@ -176,6 +171,11 @@ export async function PATCH(req: NextRequest, { params }: Params) {
       { status: 409 }
     );
   }
+
+  // The payment is recorded already; a till entry that failed must not make the seller take the money twice.
+  await bookCounterPayment(
+    { storeId: device.storeId, branchId: session.branchId }, result.paidDelta, `${device.customerName}, ${device.model}`, session.author
+  ).catch((err) => console.error("[device/payments] till", err));
 
   let unlocked = false;
   if (status === "PAID" && result.previousDeviceStatus === "LOCKED") {

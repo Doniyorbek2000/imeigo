@@ -1,19 +1,18 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getMdmSession } from "@/lib/auth";
+import { requireStore } from "@/lib/access";
 import { getStoreById, getStoreDevices, enrollDevice } from "@/lib/store";
 import { normalizeImei } from "@/lib/imei";
 import { normalizeUzPhone } from "@/lib/new-store";
 import { effectivePaymentStatus } from "@/lib/payment-due";
+import { bookInstallmentSale } from "@/lib/shop";
 import { buildPlan, MAX_MONTHS } from "@/lib/plan";
 
 export async function GET(req: NextRequest) {
-  const session = await getMdmSession(req);
-  if (!session || !session.storeId) {
-    return NextResponse.json({ error: "Avtorizatsiya talab qilinadi" }, { status: 401 });
-  }
+  const session = await requireStore(req, "VIEW");
+  if (session instanceof NextResponse) return session;
   try {
     const [data, store] = await Promise.all([getStoreDevices(session.storeId), getStoreById(session.storeId)]);
-    return NextResponse.json({ ...data, store });
+    return NextResponse.json({ ...data, store, role: session.role });
   } catch (err) {
     console.error("[dashboard GET]", err);
     return NextResponse.json({ error: "Server xatosi" }, { status: 500 });
@@ -28,10 +27,8 @@ function str(v: unknown): string {
 }
 
 export async function POST(req: NextRequest) {
-  const session = await getMdmSession(req);
-  if (!session || !session.storeId) {
-    return NextResponse.json({ error: "Avtorizatsiya talab qilinadi" }, { status: 401 });
-  }
+  const session = await requireStore(req, "SELL");
+  if (session instanceof NextResponse) return session;
   try {
     // Only verified stores may put phones into the public registry as "on installment".
     const store = await getStoreById(session.storeId);
@@ -79,6 +76,11 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Qarz summasi 1 dan 1 000 000 000 so'mgacha butun son bo'lishi kerak" }, { status: 400 });
     }
 
+    const downPayment = Number(body.downPayment ?? 0);
+    if (!Number.isInteger(downPayment) || downPayment < 0 || downPayment > MAX_DEBT) {
+      return NextResponse.json({ error: "Boshlang'ich to'lovni tekshiring" }, { status: 400 });
+    }
+
     const plan = buildPlan(totalDebt, Number(body.months), str(body.firstDue));
     if (!plan) {
       return NextResponse.json({ error: `Muddat (1–${MAX_MONTHS} oy) va birinchi to'lov sanasini tekshiring` }, { status: 400 });
@@ -96,6 +98,7 @@ export async function POST(req: NextRequest) {
       ...fields,
       platform: body.platform === "IOS" ? "IOS" : "ANDROID",
       totalDebt,
+      downPayment,
       storeId: session.storeId,
     });
     if (device === "NO_CREDITS") {
@@ -108,7 +111,12 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Bu IMEI allaqachon ro'yxatga olingan" }, { status: 409 });
     }
 
-    return NextResponse.json({ ok: true, device }, { status: 201 });
+    // The phone is sold either way; a stock or till entry that failed is reported, not rolled back.
+    const isBooked = await bookInstallmentSale(
+      { storeId: session.storeId, branchId: session.branchId },
+      { imei, model: device.model, debt: totalDebt, downPayment, seller: session.author }
+    ).then(() => true, (err) => (console.error("[dashboard POST] shop booking", err), false));
+    return NextResponse.json({ ok: true, device, isBooked }, { status: 201 });
   } catch (err) {
     console.error("[dashboard POST]", err);
     return NextResponse.json({ error: "Server xatosi" }, { status: 500 });

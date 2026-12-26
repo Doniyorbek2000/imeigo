@@ -1,13 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { generateMobileconfig, getIosMdmSetupGuide } from "@/lib/ios-mdm";
-import { getMdmSession } from "@/lib/auth";
+import { requireStore } from "@/lib/access";
 import { findDeviceById, getStoreById } from "@/lib/store";
 
 export async function GET(req: NextRequest) {
-  const session = await getMdmSession(req);
-  if (!session || !session.storeId) {
-    return NextResponse.json({ error: "Avtorizatsiya talab qilinadi" }, { status: 401 });
-  }
+  const session = await requireStore(req, "SELL");
+  if (session instanceof NextResponse) return session;
 
   if (req.nextUrl.searchParams.get("format") === "guide") {
     return NextResponse.json({ guide: getIosMdmSetupGuide() });

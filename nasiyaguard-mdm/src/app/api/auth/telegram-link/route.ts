@@ -6,6 +6,9 @@ import { createMdmLinkToken } from "@/lib/bot-bridge";
 export async function POST(req: NextRequest) {
   const session = await getMdmSession(req);
   if (!session) return NextResponse.json({ error: "Avtorizatsiya talab qilinadi" }, { status: 401 });
+  if (session.role !== "STORE_ADMIN" && session.role !== "SUPER_ADMIN") {
+    return NextResponse.json({ error: "Bot faqat do'kon egasi uchun" }, { status: 403 });
+  }
   if (!process.env.MDM_BOT_SECRET?.trim()) {
     return NextResponse.json({ error: "Telegram bot hali ulanmagan" }, { status: 503 });
   }

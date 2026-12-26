@@ -28,7 +28,7 @@ function Signature({ who, at }: { who: string; at: string | null }) {
 /** Contract of one sale: write it, see who signed, print it. */
 export function ContractBlock({ device }: { device: Device }) {
   const [contract, setContract] = useState<Contract | null | undefined>(undefined);
-  const [form, setForm] = useState({ downPayment: "", guarantorName: "", guarantorPhone: "" });
+  const [form, setForm] = useState({ downPayment: device.downPayment ? String(device.downPayment) : "", guarantorName: "", guarantorPhone: "" });
   const [isEditing, setIsEditing] = useState(false);
   const [isBusy, setIsBusy] = useState(false);
   const [error, setError] = useState("");
