@@ -21,7 +21,7 @@ export async function GET(req: NextRequest) {
   const release = await getAgentRelease();
   if (!release) {
     // Android would reject such a QR only after the phone had already been reset.
-    return NextResponse.json({ error: "Android agent hali serverga joylanmagan" }, { status: 503 });
+    return NextResponse.json({ error: "masofadan bloklash ilovasi hali tayyor emas. Nasiya, to'lov va shartnoma usiz ham ishlaydi" }, { status: 503 });
   }
 
   try {

@@ -177,6 +177,11 @@ export default function DashboardPage() {
         setNotice({ tone: "error", text: `Buyruq yuborilmadi: ${await errorText(res)}` });
         return;
       }
+      if (!device.lastSeen && (command === "LOCK" || command === "GET_LOCATION")) {
+        setNotice({ tone: "error", text: `${device.customerName} telefoni panelga ulanmagan. Buyruq saqlandi, lekin telefon ulanmaguncha bajarilmaydi.` });
+        await loadData();
+        return;
+      }
       setNotice({
         tone: "ok",
         text:
@@ -196,10 +201,12 @@ export default function DashboardPage() {
     }
   }
 
-  async function generateQr(deviceId: string) {
+  async function generateQr(deviceId: string, isAfterSale = false) {
     setBusyId(deviceId);
     try {
       const res = await fetch(`${BASE_PATH}/api/provisioning/qr?deviceId=${encodeURIComponent(deviceId)}`);
+      // 503 = no agent to install yet: the sale itself is saved, so its success message must stay.
+      if (isAfterSale && res.status === 503) return;
       const d = (await res.json().catch(() => ({}))) as Partial<QrData> & { error?: string };
       if (!res.ok || !d.qrBase64 || !d.enrollmentCode || !d.json) {
         setNotice({ tone: "error", text: `QR yaratib bo'lmadi: ${d.error ?? `HTTP ${res.status}`}` });
@@ -236,7 +243,7 @@ export default function DashboardPage() {
       setShowEnrollForm(false);
       setEnrollForm(EMPTY_ENROLL);
       await loadData();
-      if (d.device.platform === "ANDROID") await generateQr(d.device.id);
+      if (d.device.platform === "ANDROID") await generateQr(d.device.id, true);
     } catch {
       setEnrollError("Server bilan aloqa yo'q. Qayta urinib ko'ring.");
     } finally {
