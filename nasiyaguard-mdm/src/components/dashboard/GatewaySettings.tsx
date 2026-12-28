@@ -89,7 +89,8 @@ export function GatewaySettings() {
               id={`gw-${f.key}`}
               className="input-field"
               type={f.secret ? "password" : "text"}
-              autoComplete="off"
+              // Chrome ignores "off" on a password field and fills in the saved panel login; "new-password" stops it.
+              autoComplete={f.secret ? "new-password" : "off"}
               placeholder={f.secret && (f.key === "paymeKey" ? view.payme : view.click) ? "Saqlangan (o'zgartirish uchun yozing)" : ""}
               value={form[f.key] ?? ""}
               onChange={(e) => setForm((prev) => ({ ...prev, [f.key]: e.target.value }))}
