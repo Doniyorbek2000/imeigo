@@ -13,9 +13,6 @@ import uz.nasiyaguard.agent.data.model.DeviceStatus
 import uz.nasiyaguard.agent.data.network.ApiClient
 import uz.nasiyaguard.agent.data.repository.AgentRepository
 import uz.nasiyaguard.agent.data.repository.EnrollException
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 private const val TAG = "EnrollViewModel"
 
@@ -32,15 +29,15 @@ class EnrollViewModel(context: Context) : ViewModel() {
     private val _errorMessage = MutableStateFlow<String?>(null)
     val errorMessage: StateFlow<String?> = _errorMessage.asStateFlow()
 
-    private val _lastSyncTime = MutableStateFlow("—")
-    val lastSyncTime: StateFlow<String> = _lastSyncTime.asStateFlow()
-
     val isEnrolled:   StateFlow<Boolean>      = dataStore.isEnrolledFlow.stateIn(
         viewModelScope, SharingStarted.Eagerly, false
     )
     val deviceStatus: StateFlow<DeviceStatus> = dataStore.deviceStatusFlow.stateIn(
         viewModelScope, SharingStarted.Eagerly, DeviceStatus.ACTIVE
     )
+
+    val installment = dataStore.installmentFlow
+    val lastSync = dataStore.lastSyncFlow
 
     // ── Action held until Device Admin is granted ─────────────────────────────
     var pendingEnrollAction: (() -> Unit)? = null
@@ -85,7 +82,6 @@ class EnrollViewModel(context: Context) : ViewModel() {
             val fcmToken = dataStore.getFcmToken()
             repository.enroll(enrollmentCode, imei, fcmToken)
                 .onSuccess {
-                    _lastSyncTime.value = now()
                     Log.i(TAG, "Enrollment successful, device: ${it.deviceId}")
                 }
                 .onFailure { error ->
@@ -106,11 +102,6 @@ class EnrollViewModel(context: Context) : ViewModel() {
         pendingEnrollAction?.invoke()
         pendingEnrollAction = null
     }
-
-    // ── Helpers ───────────────────────────────────────────────────────────────
-
-    private fun now(): String =
-        SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date())
 }
 
 // ── Factory ───────────────────────────────────────────────────────────────────

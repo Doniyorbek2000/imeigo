@@ -72,11 +72,15 @@ export interface BuyerInstallment {
   storeName: string;
   storePhone: string;
   status: "ACTIVE" | "WARNING" | "LOCKED" | "PAID_OFF";
+  soldAt: string;
+  /** Down payment plus the debt. */
+  price: number;
+  downPayment: number;
   totalDebt: number;
   paidAmount: number;
   remaining: number;
   next: { dueDate: string; amount: number; overdue: boolean } | null;
-  schedule: { dueDate: string; amount: number; status: string }[];
+  schedule: { dueDate: string; amount: number; status: string; paidAt: string | null }[];
   pay: { payme: string | null; click: string | null };
 }
 

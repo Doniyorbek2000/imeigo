@@ -51,6 +51,7 @@ data class DeviceStatusResponse(
     /** ISO time after which an unpaid phone locks by itself; null when the store locks by hand. */
     @SerializedName("lockAt")          val lockAt: String? = null,
     @SerializedName("nextPayment")     val nextPayment: NextPayment? = null,
+    @SerializedName("installment")     val installment: Installment? = null,
     /** Newest published agent; higher than ours means "update yourself". */
     @SerializedName("agentVersion")    val agentVersion: Int? = null
 )
@@ -58,6 +59,27 @@ data class DeviceStatusResponse(
 data class NextPayment(
     @SerializedName("dueDate") val dueDate: String,
     @SerializedName("amount")  val amount: Long
+)
+
+/** What the buyer bought on this phone and how it is being paid. Sums are so'm, dates are ISO times. */
+data class Installment(
+    @SerializedName("model")       val model: String,
+    @SerializedName("storeName")   val storeName: String,
+    @SerializedName("storePhone")  val storePhone: String,
+    @SerializedName("soldAt")      val soldAt: String,
+    @SerializedName("price")       val price: Long,
+    @SerializedName("downPayment") val downPayment: Long,
+    @SerializedName("totalDebt")   val totalDebt: Long,
+    @SerializedName("paidAmount")  val paidAmount: Long,
+    @SerializedName("remaining")   val remaining: Long,
+    @SerializedName("schedule")    val schedule: List<ScheduledPayment>
+)
+
+data class ScheduledPayment(
+    @SerializedName("dueDate") val dueDate: String,
+    @SerializedName("amount")  val amount: Long,
+    @SerializedName("status")  val status: String,
+    @SerializedName("paidAt")  val paidAt: String?
 )
 
 data class PendingCommand(

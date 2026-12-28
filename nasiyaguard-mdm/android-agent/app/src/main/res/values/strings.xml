@@ -11,6 +11,26 @@
     <string name="enrollment_button_scan_qr">QR Kod Skanerlash</string>
     <string name="enrollment_instructions">Do\'kon xodimi tomonidan taqdim etilgan QR kodni skanerlang yoki ro\'yxatdan o\'tkazish kodini kiriting.</string>
     
+    <!-- Enrolled screen: the buyer's installment -->
+    <string name="status_line">Holat: %s</string>
+    <string name="last_sync">Oxirgi yangilanish: %s</string>
+    <string name="enrolled_note">Ma\'lumotlar do\'kon bazasidan olinadi va o\'zi yangilanadi.</string>
+    <string name="installment_title">Mening nasiyam</string>
+    <string name="installment_remaining">Qolgan qarz</string>
+    <string name="installment_next">Keyingi to\'lov: %s</string>
+    <string name="installment_overdue">Muddati o\'tgan: %s</string>
+    <string name="installment_paid">To\'langan</string>
+    <string name="installment_debt">Umumiy nasiya</string>
+    <string name="installment_down_payment">Boshlang\'ich to\'lov</string>
+    <string name="installment_price">Telefon narxi (jami)</string>
+    <string name="installment_sold_at">Olingan sana</string>
+    <string name="installment_store">Do\'kon</string>
+    <string name="schedule_title">To\'lov jadvali</string>
+    <string name="schedule_paid">To\'langan</string>
+    <string name="schedule_paid_on">To\'langan: %s</string>
+    <string name="schedule_overdue">Muddati o\'tgan</string>
+    <string name="schedule_waiting">Kutilmoqda</string>
+
     <!-- Lock Screen -->
     <string name="lock_title">Telefon bloklangan</string>
     <string name="lock_default_message">Hurmatli mijoz!\n\nTelefoningiz to\'lov muddati o\'tganligi sababli vaqtincha bloklangan.\n\nTo\'lovni amalga oshirish uchun do\'kon bilan bog\'laning:\n%s\n\nTo\'lov qilganingizdan keyin telefon avtomatik ochilib qoladi.</string>

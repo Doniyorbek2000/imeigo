@@ -175,83 +175,181 @@
         </LinearLayout>
     </ScrollView>
 
-    <!-- ── Enrolled / status screen ── -->
-    <LinearLayout
+    <!-- ── Enrolled: the buyer's own installment ── -->
+    <ScrollView
         android:id="@+id/layoutEnrolled"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:orientation="vertical"
-        android:gravity="center"
-        android:padding="32dp"
+        android:fillViewport="true"
+        android:fitsSystemWindows="true"
         android:visibility="gone">
 
-        <ImageView
-            android:layout_width="80dp"
-            android:layout_height="80dp"
-            android:src="@drawable/mdm_logo"
-            android:contentDescription="@string/app_name"
-            android:backgroundTint="@android:color/white"
-            android:background="@drawable/bg_circle"
-            android:padding="12dp"
-            android:layout_marginBottom="24dp"/>
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="@string/app_name"
-            android:textSize="24sp"
-            android:textStyle="bold"
-            android:textColor="@color/md_theme_primary"
-            android:layout_marginBottom="8dp"/>
-
-        <TextView
-            android:id="@+id/tvEnrolledStatus"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:textSize="16sp"
-            android:textColor="@color/md_theme_onBackground"
-            android:layout_marginBottom="24dp"
-            tools:text="Holat: Faol"/>
-
-        <com.google.android.material.card.MaterialCardView
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            app:cardCornerRadius="16dp"
-            app:cardElevation="2dp">
+            android:orientation="vertical"
+            android:gravity="center_horizontal"
+            android:padding="20dp">
 
-            <LinearLayout
+            <ImageView
+                android:layout_width="64dp"
+                android:layout_height="64dp"
+                android:src="@drawable/mdm_logo"
+                android:importantForAccessibility="no"
+                android:backgroundTint="@android:color/white"
+                android:background="@drawable/bg_circle"
+                android:padding="10dp"
+                android:layout_marginBottom="8dp"/>
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/app_name"
+                android:textSize="22sp"
+                android:textStyle="bold"
+                android:textColor="@color/md_theme_primary"/>
+
+            <TextView
+                android:id="@+id/tvEnrolledStatus"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:gravity="center"
+                android:textSize="15sp"
+                android:textColor="@color/md_theme_onBackground"
+                android:layout_marginBottom="16dp"
+                tools:text="Holat: Faol"/>
+
+            <com.google.android.material.card.MaterialCardView
+                android:id="@+id/cardInstallment"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:padding="20dp">
+                android:layout_marginBottom="12dp"
+                android:visibility="gone"
+                app:cardBackgroundColor="@android:color/white"
+                app:cardCornerRadius="16dp"
+                app:cardElevation="2dp">
 
-                <TextView
-                    android:id="@+id/tvDeviceId"
-                    android:layout_width="wrap_content"
+                <LinearLayout
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:textSize="12sp"
-                    android:textColor="@color/md_theme_onSurfaceVariant"
-                    android:layout_marginBottom="8dp"
-                    tools:text="Qurilma ID: clu1234..."/>
+                    android:orientation="vertical"
+                    android:padding="20dp">
 
-                <TextView
-                    android:id="@+id/tvLastSync"
-                    android:layout_width="wrap_content"
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/installment_title"
+                        android:accessibilityHeading="true"
+                        android:textSize="18sp"
+                        android:textStyle="bold"
+                        android:textColor="@color/md_theme_onSurface"/>
+
+                    <TextView
+                        android:id="@+id/tvModel"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:textSize="14sp"
+                        android:textColor="@color/md_theme_onSurfaceVariant"
+                        android:layout_marginBottom="16dp"
+                        tools:text="Redmi Note 12"/>
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/installment_remaining"
+                        android:textSize="14sp"
+                        android:textColor="@color/md_theme_onSurfaceVariant"/>
+
+                    <TextView
+                        android:id="@+id/tvRemaining"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:textSize="28sp"
+                        android:textStyle="bold"
+                        android:textColor="@color/md_theme_primary"
+                        tools:text="1 000 000 so\'m"/>
+
+                    <com.google.android.material.progressindicator.LinearProgressIndicator
+                        android:id="@+id/progressPaid"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:importantForAccessibility="no"
+                        android:layout_marginTop="8dp"
+                        android:layout_marginBottom="8dp"
+                        app:trackThickness="8dp"
+                        app:trackCornerRadius="4dp"
+                        app:trackColor="@color/md_theme_surfaceVariant"/>
+
+                    <LinearLayout
+                        android:id="@+id/listTerms"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"/>
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnCallStoreMain"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="52dp"
+                android:layout_marginBottom="12dp"
+                android:text="@string/lock_contact_button"
+                android:textSize="16sp"
+                android:visibility="gone"
+                app:cornerRadius="12dp"/>
+
+            <com.google.android.material.card.MaterialCardView
+                android:id="@+id/cardSchedule"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="12dp"
+                android:visibility="gone"
+                app:cardBackgroundColor="@android:color/white"
+                app:cardCornerRadius="16dp"
+                app:cardElevation="2dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:textSize="12sp"
-                    android:textColor="@color/md_theme_onSurfaceVariant"
-                    tools:text="Oxirgi sinxronizatsiya: hozir"/>
-            </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
+                    android:orientation="vertical"
+                    android:padding="20dp">
 
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="Ushbu ilova orqa fonda ishlaydi va to'lov monitoring qiladi."
-            android:textSize="13sp"
-            android:textColor="@color/md_theme_onSurfaceVariant"
-            android:gravity="center"
-            android:layout_marginTop="32dp"/>
-    </LinearLayout>
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/schedule_title"
+                        android:accessibilityHeading="true"
+                        android:textSize="18sp"
+                        android:textStyle="bold"
+                        android:textColor="@color/md_theme_onSurface"
+                        android:layout_marginBottom="8dp"/>
+
+                    <LinearLayout
+                        android:id="@+id/listSchedule"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"/>
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <TextView
+                android:id="@+id/tvLastSync"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textSize="13sp"
+                android:textColor="@color/md_theme_onSurfaceVariant"
+                tools:text="Oxirgi yangilanish: 28.12.2026 15:30"/>
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/enrolled_note"
+                android:textSize="13sp"
+                android:textColor="@color/md_theme_onSurfaceVariant"
+                android:gravity="center"
+                android:layout_marginTop="8dp"/>
+        </LinearLayout>
+    </ScrollView>
 
 </androidx.coordinatorlayout.widget.CoordinatorLayout>

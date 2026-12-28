@@ -13,6 +13,7 @@ export interface Device {
   totalDebt: number;
   paidAmount: number;
   downPayment?: number;
+  createdAt: string;
   lastSeen: string | null;
   batteryPercent: number | null;
   latitude: number | null;

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAgentRelease } from "@/lib/agent-release";
 import { phoneTerms } from "@/lib/auto-lock";
+import { phoneInstallment } from "@/lib/buyer";
 import {
   findDeviceByEnrollmentCode,
   getPendingCommands,
@@ -16,7 +17,7 @@ function optionalNumber(v: string | null): number | undefined {
 
 /**
  * GET /api/device/status?code=ENC-...&battery=72&lat=41.3&lon=69.2
- * Agent heartbeat (every 5 min). Returns device status + pending commands.
+ * Agent heartbeat (every 5 min). Returns device status, the buyer's installment and pending commands.
  */
 export async function GET(req: NextRequest) {
   const params = req.nextUrl.searchParams;
@@ -41,16 +42,18 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "Device not found", released: true }, { status: 404 });
   }
 
-  const [pendingCommands, terms, release] = await Promise.all([
+  const [pendingCommands, terms, release, installment] = await Promise.all([
     getPendingCommands(device.id),
     phoneTerms(device),
     getAgentRelease(),
+    phoneInstallment(device),
   ]);
 
   return NextResponse.json({
     status: device.status,
     lockMessage: device.lockMessage,
     ...terms,
+    installment,
     agentVersion: release?.versionCode ?? null,
     pendingCommands: pendingCommands.map((c) => ({ id: c.id, command: c.command })),
   });

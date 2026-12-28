@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { CalendarClock, ChevronDown, Lock, Phone, Wallet } from "lucide-react";
 import { useApp } from "@/components/AppProvider";
 import { ClickLogo, PaymeLogo } from "@/components/app/PaymentLogos";
@@ -115,6 +115,19 @@ function InstallmentCard({ it }: { it: BuyerInstallment }) {
         </p>
       </div>
 
+      <dl className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1.5 text-xs text-slate-600 dark:text-slate-400">
+        {[
+          [m.soldAt, day(it.soldAt)],
+          [m.price, som(it.price)],
+          [m.downPayment, som(it.downPayment)],
+        ].map(([label, value]) => (
+          <Fragment key={label}>
+            <dt>{label}</dt>
+            <dd className="text-right font-semibold tabular-nums text-slate-900 dark:text-slate-100">{value}</dd>
+          </Fragment>
+        ))}
+      </dl>
+
       {it.status === "LOCKED" && (
         <p role="alert" className="flex items-start gap-2 rounded-xl bg-rose-100 px-3 py-2 text-xs font-semibold text-rose-900 dark:bg-rose-500/15 dark:text-rose-300">
           <Lock aria-hidden className="mt-0.5 h-3.5 w-3.5 shrink-0" />
@@ -164,8 +177,8 @@ function InstallmentCard({ it }: { it: BuyerInstallment }) {
             {m.schedule}
           </summary>
           <ol className="divide-y divide-slate-100 dark:divide-slate-800">
-            {it.schedule.map((s) => (
-              <li key={s.dueDate} className="grid grid-cols-[1fr_auto_6.5rem] items-center gap-3 py-1.5">
+            {it.schedule.map((s, i) => (
+              <li key={i} className="grid grid-cols-[1fr_auto_6.5rem] items-center gap-3 py-1.5">
                 <span className="tabular-nums">{day(s.dueDate)}</span>
                 <span className="whitespace-nowrap text-right tabular-nums">{som(s.amount)}</span>
                 <span
@@ -173,7 +186,12 @@ function InstallmentCard({ it }: { it: BuyerInstallment }) {
                     s.status === "PAID" ? "text-emerald-700 dark:text-emerald-300" : s.status === "OVERDUE" ? "text-rose-700 dark:text-rose-300" : ""
                   }`}
                 >
-                  {s.status === "PAID" ? m.paid : s.status === "OVERDUE" ? m.overdue : "—"}
+                  {s.status === "PAID" ? (
+                    <>
+                      {m.paid}
+                      {s.paidAt && <span className="block font-normal tabular-nums">{day(s.paidAt)}</span>}
+                    </>
+                  ) : s.status === "OVERDUE" ? m.overdue : "—"}
                 </span>
               </li>
             ))}

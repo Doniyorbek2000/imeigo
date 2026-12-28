@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import org.json.JSONException
 import org.json.JSONObject
+import uz.nasiyaguard.agent.R
 import uz.nasiyaguard.agent.databinding.ActivityMainBinding
 import uz.nasiyaguard.agent.data.local.AgentDataStore
 import uz.nasiyaguard.agent.data.model.DeviceStatus
@@ -25,6 +26,7 @@ import uz.nasiyaguard.agent.service.HeartbeatService
 import uz.nasiyaguard.agent.ui.viewmodel.EnrollViewModel
 import uz.nasiyaguard.agent.ui.viewmodel.EnrollViewModelFactory
 import uz.nasiyaguard.agent.util.ImeiUtil
+import uz.nasiyaguard.agent.util.formatDateTime
 
 class MainActivity : AppCompatActivity() {
 
@@ -88,10 +90,14 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    /** Opened from Recents or the launcher while locked: the lock screen goes back on top. */
+    /** Opened from Recents or the launcher while locked: the lock screen goes back on top. The debt shown is asked for anew. */
     override fun onResume() {
         super.onResume()
-        lifecycleScope.launch { AgentPolicy(applicationContext).enforce(AgentDataStore(applicationContext)) }
+        lifecycleScope.launch {
+            val dataStore = AgentDataStore(applicationContext)
+            AgentPolicy(applicationContext).enforce(dataStore)
+            if (dataStore.isEnrolled()) HeartbeatService.triggerImmediateHeartbeat(applicationContext)
+        }
     }
 
     // ── UI setup ──────────────────────────────────────────────────────────────
@@ -164,9 +170,13 @@ class MainActivity : AppCompatActivity() {
 
         // Last sync time for the enrolled status screen
         lifecycleScope.launch {
-            viewModel.lastSyncTime.collectLatest { time ->
-                binding.tvLastSync.text = "Oxirgi sinxronizatsiya: $time"
+            viewModel.lastSync.collectLatest { at ->
+                binding.tvLastSync.text = getString(R.string.last_sync, at?.let(::formatDateTime) ?: "—")
             }
+        }
+
+        lifecycleScope.launch {
+            viewModel.installment.collectLatest { binding.showInstallment(it) }
         }
     }
 
@@ -202,7 +212,7 @@ class MainActivity : AppCompatActivity() {
                 putExtra(DevicePolicyManager.EXTRA_DEVICE_ADMIN, adminComponent)
                 putExtra(
                     DevicePolicyManager.EXTRA_ADD_EXPLANATION,
-                    getString(uz.nasiyaguard.agent.R.string.device_admin_description)
+                    getString(R.string.device_admin_description)
                 )
             }
             requestDeviceAdmin.launch(intent)
@@ -213,12 +223,12 @@ class MainActivity : AppCompatActivity() {
 
     private fun updateStatusUi(status: DeviceStatus) {
         val label = when (status) {
-            DeviceStatus.ACTIVE  -> getString(uz.nasiyaguard.agent.R.string.status_active)
-            DeviceStatus.WARNING -> getString(uz.nasiyaguard.agent.R.string.status_warning)
-            DeviceStatus.PAID_OFF -> getString(uz.nasiyaguard.agent.R.string.status_paid_off)
-            DeviceStatus.LOCKED  -> getString(uz.nasiyaguard.agent.R.string.status_locked)
+            DeviceStatus.ACTIVE  -> getString(R.string.status_active)
+            DeviceStatus.WARNING -> getString(R.string.status_warning)
+            DeviceStatus.PAID_OFF -> getString(R.string.status_paid_off)
+            DeviceStatus.LOCKED  -> getString(R.string.status_locked)
         }
-        binding.tvEnrolledStatus.text = "Holat: $label"
+        binding.tvEnrolledStatus.text = getString(R.string.status_line, label)
     }
 
     private fun showError(msg: String) {

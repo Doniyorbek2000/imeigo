@@ -51,6 +51,12 @@ object PrefsKeys {
     val NEXT_DUE_AT = longPreferencesKey("next_due_at")
     val NEXT_DUE_AMOUNT = longPreferencesKey("next_due_amount")
 
+    /** The buyer's installment as the server sent it (JSON), so the screen also works offline */
+    val INSTALLMENT = stringPreferencesKey("installment")
+
+    /** Epoch ms of the last answer from the server */
+    val LAST_SYNC_AT = longPreferencesKey("last_sync_at")
+
     /** Epoch day of the last payment reminder, so there is one a day */
     val LAST_REMINDER_DAY = longPreferencesKey("last_reminder_day")
 

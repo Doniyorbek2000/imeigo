@@ -3,7 +3,6 @@ package uz.nasiyaguard.agent.ui
 import android.app.ActivityManager
 import android.app.admin.DevicePolicyManager
 import android.content.Intent
-import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
 import android.util.Log
@@ -132,9 +131,6 @@ class LockActivity : AppCompatActivity() {
         binding.btnNetwork.setOnClickListener { openOutside(Intent(Settings.ACTION_WIRELESS_SETTINGS)) }
         binding.btnEmergency.setOnClickListener { openOutside(dialIntent(EMERGENCY_NUMBER)) }
     }
-
-    private fun dialIntent(phone: String) =
-        Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", phone.replace(" ", ""), null))
 
     private fun openOutside(intent: Intent) {
         isLeavingOnPurpose = true

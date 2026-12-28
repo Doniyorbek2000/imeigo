@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { NextRequest } from "next/server";
 import { normalizeImei } from "../src/lib/imei";
-import { buyerInstallments } from "../src/lib/buyer";
+import { buyerInstallments, phoneInstallment } from "../src/lib/buyer";
 import { enrollDevice, findDeviceById, issueCommand, markPaymentPaid, transitionGatewayTx, withDb, writeDemoDb } from "../src/lib/store";
 import { setStoreGateway } from "../src/lib/store-gateway";
 import { POST as storePayme } from "../src/app/api/webhooks/payme/[storeId]/route";
@@ -63,6 +63,32 @@ test("a buyer sees only their own debts, the overdue entry next, and the store's
   const decoded = Buffer.from(mine.pay.payme!.replace("https://checkout.paycom.uz/", ""), "base64").toString();
   assert.match(decoded, new RegExp(`^m=a{24};ac\\.imei=${device.imei};a=30000000;`), "pays the next sum, in tiyin, to the store's merchant");
   assert.equal(mine.pay.click, null);
+});
+
+test("the buyer and the phone itself see the price, the down payment and the day each sum was paid", async () => {
+  const phone = "+998907770099";
+  const device = await enrollWithPlan("store-001", phone);
+  await withDb(gone, (db) => {
+    db.devices = db.devices.map((d) => (d.id === device.id ? { ...d, downPayment: 150_000 } : d));
+    writeDemoDb(db);
+  });
+  await markPaymentPaid({ transactionId: `terms-${device.id}`, deviceId: device.id, amount: 100_000, provider: "MANUAL" });
+
+  const [mine] = await buyerInstallments(phone);
+  assert.deepEqual([mine.price, mine.downPayment, mine.paidAmount, mine.remaining], [650_000, 150_000, 100_000, 400_000]);
+  assert.equal(mine.soldAt, device.createdAt);
+  const paid = mine.schedule.filter((s) => s.status === "PAID");
+  assert.deepEqual(paid.map((s) => s.amount), [100_000], "a part payment is its own paid row");
+  assert.ok(paid[0].paidAt);
+  assert.ok(mine.schedule.filter((s) => s.status !== "PAID").every((s) => s.paidAt === null));
+
+  const { GET } = await import("../src/app/api/device/status/route");
+  const body = await (await GET(new NextRequest(`http://localhost/api/device/status?code=${device.enrollmentCode}`))).json();
+  const stored = await findDeviceById(device.id);
+  assert.ok(stored);
+  assert.deepEqual(body.installment, await phoneInstallment(stored));
+  assert.deepEqual(body.installment.schedule, mine.schedule);
+  assert.ok(!JSON.stringify(body.installment).includes(phone), "the buyer's number stays on the server");
 });
 
 test("a store's Payme endpoint takes its own key and only its own devices", async () => {

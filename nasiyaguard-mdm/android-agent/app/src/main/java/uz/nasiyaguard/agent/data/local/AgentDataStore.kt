@@ -6,12 +6,16 @@ import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.preferencesDataStore
+import com.google.gson.Gson
+import com.google.gson.JsonSyntaxException
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import uz.nasiyaguard.agent.data.model.AgentPrefs
 import uz.nasiyaguard.agent.data.model.DeviceStatus
 import uz.nasiyaguard.agent.data.model.DeviceStatusResponse
+import uz.nasiyaguard.agent.data.model.Installment
 import java.time.Instant
 import java.time.format.DateTimeParseException
 
@@ -58,6 +62,20 @@ class AgentDataStore(private val context: Context) {
 
     val isEnrolledFlow: Flow<Boolean> = context.agentDataStore.data
         .map { it[PrefsKeys.IS_ENROLLED] ?: false }
+
+    val installmentFlow: Flow<Installment?> = context.agentDataStore.data
+        .map { it[PrefsKeys.INSTALLMENT] }
+        .distinctUntilChanged()
+        .map { json ->
+            try {
+                Gson().fromJson(json, Installment::class.java)
+            } catch (e: JsonSyntaxException) {
+                null // written by another version; the next heartbeat replaces it
+            }
+        }
+
+    val lastSyncFlow: Flow<Long?> = context.agentDataStore.data
+        .map { it[PrefsKeys.LAST_SYNC_AT] }
 
     // ─── One-shot reads ───────────────────────────────────────────────────────
 
@@ -145,6 +163,8 @@ class AgentDataStore(private val context: Context) {
             prefs.setOrRemove(PrefsKeys.LOCK_AT, response.lockAt?.toEpochMs())
             prefs.setOrRemove(PrefsKeys.NEXT_DUE_AT, response.nextPayment?.dueDate?.toEpochMs())
             prefs.setOrRemove(PrefsKeys.NEXT_DUE_AMOUNT, response.nextPayment?.amount)
+            prefs.setOrRemove(PrefsKeys.INSTALLMENT, response.installment?.let { Gson().toJson(it) })
+            prefs[PrefsKeys.LAST_SYNC_AT] = System.currentTimeMillis()
             if (lockMessage != null) {
                 prefs[PrefsKeys.LOCK_MESSAGE] = lockMessage
             } else {
