@@ -8,12 +8,14 @@ export interface Field {
   key: string;
   label: string;
   /** "money" and "count" send whole numbers. */
-  kind?: "text" | "money" | "count" | "tel" | "imei" | "date";
+  kind?: "text" | "money" | "count" | "tel" | "imei" | "date" | "time";
   options?: [value: string, label: string][];
   initial?: string;
   optional?: boolean;
   min?: number;
   max?: number;
+  /** For numbers with a fraction. */
+  step?: number;
   isHidden?: (values: Record<string, string>) => boolean;
 }
 
@@ -58,11 +60,11 @@ export function FormDialog({ title, icon, submit, fields, hint, onSubmit, onClos
                 // "" is a real choice (the main shop), so a select is never "required".
                 <select {...common} required={false}>{f.options.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
               ) : isNumber(f) ? (
-                <input {...common} type="number" inputMode="numeric" step={1} min={f.min ?? 0} max={f.max ?? 1_000_000_000} />
+                <input {...common} type="number" inputMode="numeric" step={f.step ?? 1} min={f.min ?? 0} max={f.max ?? 1_000_000_000} />
               ) : f.kind === "imei" ? (
                 <input {...common} inputMode="numeric" pattern="\d{15}" maxLength={15} title="15 ta raqam" />
               ) : (
-                <input {...common} type={f.kind === "tel" || f.kind === "date" ? f.kind : "text"} maxLength={200} autoComplete="off" />
+                <input {...common} type={f.kind === "tel" || f.kind === "date" || f.kind === "time" ? f.kind : "text"} maxLength={200} autoComplete="off" />
               )}
             </div>
           );

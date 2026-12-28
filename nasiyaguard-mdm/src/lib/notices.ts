@@ -95,18 +95,20 @@ async function remindBuyers(now: number): Promise<number> {
   return sent;
 }
 
+function recipientOf(u: { webUserId?: string | null; telegramChatId?: string | null }): Recipient[] {
+  return u.webUserId ? [{ webUserId: u.webUserId }] : u.telegramChatId ? [{ chatId: u.telegramChatId }] : [];
+}
+
 async function storesWithAdmins(): Promise<{ store: StoredStore; to: Recipient[] }[]> {
-  const recipient = (u: { webUserId?: string | null; telegramChatId?: string | null }): Recipient[] =>
-    u.webUserId ? [{ webUserId: u.webUserId }] : u.telegramChatId ? [{ chatId: u.telegramChatId }] : [];
   const all = await withDb(
     async () =>
       (await prisma.store.findMany({ where: { isVerified: true, autoNotices: true, devices: { some: {} } }, include: { users: { where: { role: "STORE_ADMIN" } } } })).map((s) => ({
-        store: toStoredStore(s), to: s.users.flatMap(recipient),
+        store: toStoredStore(s), to: s.users.flatMap(recipientOf),
       })),
     (db) =>
       db.stores
         .filter((s) => s.isVerified && s.autoNotices !== false && db.devices.some((d) => d.storeId === s.id))
-        .map((store) => ({ store, to: db.users.filter((u) => u.storeId === store.id && u.role === "STORE_ADMIN").flatMap(recipient) }))
+        .map((store) => ({ store, to: db.users.filter((u) => u.storeId === store.id && u.role === "STORE_ADMIN").flatMap(recipientOf) }))
   );
   return all.filter((s) => s.to.length > 0);
 }
@@ -133,6 +135,12 @@ async function reportText(store: StoredStore, now: number): Promise<string> {
     `📅 Ertaga kutilmoqda: ${r.tomorrow.count} ta, ${money(r.tomorrow.sum)}`,
     `🤝 Bugungi va'dalar: ${r.promises.total} ta, bajarildi ${r.promises.kept} ta`,
   ].join("\n");
+}
+
+/** A message to the store's owner logins right now (Telegram and app). */
+export async function notifyStoreOwners(storeId: string, text: string): Promise<void> {
+  const owners = await prisma.user.findMany({ where: { storeId, role: "STORE_ADMIN" } });
+  await sendToStore(owners.flatMap(recipientOf), text);
 }
 
 async function sendToStore(to: Recipient[], text: string): Promise<boolean> {

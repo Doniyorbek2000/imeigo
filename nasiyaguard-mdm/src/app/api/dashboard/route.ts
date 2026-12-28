@@ -114,7 +114,7 @@ export async function POST(req: NextRequest) {
     // The phone is sold either way; a stock or till entry that failed is reported, not rolled back.
     const isBooked = await bookInstallmentSale(
       { storeId: session.storeId, branchId: session.branchId },
-      { deviceId: device.id, imei, model: device.model, debt: totalDebt, downPayment, seller: session.author }
+      { deviceId: device.id, imei, model: device.model, debt: totalDebt, downPayment, seller: session.author, sellerId: session.userId }
     ).then(() => true, (err) => (console.error("[dashboard POST] shop booking", err), false));
     return NextResponse.json({ ok: true, device, isBooked }, { status: 201 });
   } catch (err) {

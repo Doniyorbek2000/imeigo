@@ -46,7 +46,7 @@ export async function GET(req: NextRequest) {
     const place = await placeOf(access, req.nextUrl.searchParams.get("branchId"));
     const isOwner = can(access.role, "OWNER");
     const [state, store] = await Promise.all([shopState(place, isOwner), getStoreById(access.storeId)]);
-    return NextResponse.json({ ...state, branchId: place.branchId, isOwner, email: access.email, storeName: store?.name ?? "" });
+    return NextResponse.json({ ...state, branchId: place.branchId, isOwner, role: access.role, email: access.email, storeName: store?.name ?? "" });
   } catch (err) {
     return failure(err);
   }
@@ -93,7 +93,7 @@ async function run(action: string, access: StoreAccess, body: Record<string, unk
       const qty = whole(body.qty, "Soni", 1, MAX_QTY);
       const price = whole(body.price, "Narx", 1);
       if (qty * price > MAX_SUM) throw new ShopError("Summa juda katta");
-      return sellForCash(place, { itemId: text(body.itemId), qty, price, method, seller: author, canDiscount: can(access.role, "OWNER") });
+      return sellForCash(place, { itemId: text(body.itemId), qty, price, method, seller: author, sellerId: access.userId, canDiscount: can(access.role, "OWNER") });
     }
     case "return":
       return returnSale(storeId, text(body.saleId), author);

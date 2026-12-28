@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { ArrowRight, Banknote, Boxes, Pencil, Plus, Receipt, RefreshCw, Search, ShoppingCart, Smartphone, Store, Trash2, TrendingUp, Truck, Users } from "lucide-react";
+import { ArrowRight, Banknote, Boxes, Pencil, Plus, Receipt, RefreshCw, Search, ShoppingCart, Store, Trash2, Truck, Users } from "lucide-react";
 import { errorText, FullScreenLoader, logout, NoticeBar, type Notice } from "@/components/ui";
 import { PanelSection, PanelShell, SectionMessage, StatTiles, TBODY, TD, TH, THEAD_ROW } from "@/components/PanelShell";
 import { StoreAuthCard } from "@/components/StoreAuthCard";
@@ -12,7 +12,7 @@ import { BASE_PATH } from "@/lib/base-path";
 import { EXPENSE_CATEGORIES } from "@/lib/expense-categories";
 import type { ShopState } from "@/lib/shop";
 
-type State = ShopState & { branchId: string | null; isOwner: boolean; email: string; storeName: string };
+type State = ShopState & { branchId: string | null; isOwner: boolean; role: string; email: string; storeName: string };
 type Item = State["stock"][number];
 type Dialog = { kind: "open" | "close" | "in" | "out" | "stock" | "branch" } | { kind: "sell" | "price" | "move"; item: Item } | null;
 
@@ -96,13 +96,12 @@ export default function ShopPage() {
   return (
     <PanelShell
       caption="Savdo" title="Savdo" subtitle={state ? `${state.storeName}, ${branches.find(([id]) => id === (state.branchId ?? ""))?.[1]}` : ""}
-      email={state?.email ?? ""} showTelegram={isOwner}
+      email={state?.email ?? ""} role={state?.role}
       nav={[
-        { href: `${BASE_PATH}/dashboard`, label: "Nasiya paneli", icon: Smartphone },
         { href: "#till", label: "Kassa", icon: Banknote },
         { href: "#stock", label: "Ombor", icon: Boxes },
         { href: "#sales", label: "Sotuvlar", icon: Receipt },
-        ...(isOwner ? [{ href: `${BASE_PATH}/finance`, label: "Moliya", icon: TrendingUp }, { href: "#staff", label: "Xodimlar", icon: Users }] : []),
+        ...(isOwner ? [{ href: "#staff", label: "Xodimlar", icon: Users }] : []),
       ]}
       onLogout={() => void logout().then(() => setStatus("signed-out"))}
       actions={
@@ -113,8 +112,6 @@ export default function ShopPage() {
             </select>
           )}
           {isOwner && <button type="button" onClick={() => setDialog({ kind: "branch" })} className="btn-secondary"><Store aria-hidden className="h-4 w-4" />Filial qo&apos;shish</button>}
-          <a href={`${BASE_PATH}/dashboard`} className="btn-secondary"><Smartphone aria-hidden className="h-4 w-4" />Nasiya</a>
-          {isOwner && <a href={`${BASE_PATH}/finance`} className="btn-secondary"><TrendingUp aria-hidden className="h-4 w-4" />Moliya</a>}
           <button type="button" onClick={() => void load()} className="btn-secondary"><RefreshCw aria-hidden className="h-4 w-4" />Yangilash</button>
         </>
       }

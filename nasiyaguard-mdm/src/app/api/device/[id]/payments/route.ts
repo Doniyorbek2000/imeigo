@@ -161,7 +161,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   }
   const status = body.status as PaymentStatus;
 
-  const result = await setScheduleStatusManually({ deviceId: device.id, scheduleId: body.scheduleId, status });
+  const result = await setScheduleStatusManually({ deviceId: device.id, scheduleId: body.scheduleId, status, takenById: session.userId });
   if (result.outcome === "NOT_FOUND") {
     return NextResponse.json({ error: "Jadval yozuvi topilmadi" }, { status: 404 });
   }

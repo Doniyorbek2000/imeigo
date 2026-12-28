@@ -19,7 +19,7 @@ interface Place {
   branchId: string | null;
 }
 
-const NO_SHIFT = "Kassa smenasi ochilmagan. Avval smenani oching.";
+export const NO_SHIFT = "Kassa smenasi ochilmagan. Avval smenani oching.";
 // shortcut: the page gets this many rows and searches them in the browser; add server search when a store holds more.
 const MAX_STOCK = 1000;
 const MAX_SALES = 200;
@@ -34,7 +34,7 @@ async function lockShift(tx: Tx, place: Place): Promise<string | null> {
   return rows[0]?.id ?? null;
 }
 
-async function addMove(tx: Tx, place: Place, move: Pick<CashMove, "kind" | "method" | "amount" | "note" | "author">): Promise<boolean> {
+export async function addMove(tx: Tx, place: Place, move: Pick<CashMove, "kind" | "method" | "amount" | "note" | "author">): Promise<boolean> {
   const shiftId = await lockShift(tx, place);
   if (!shiftId) return false;
   await tx.cashMove.create({ data: { ...move, storeId: place.storeId, shiftId } });
@@ -101,7 +101,7 @@ async function takeStock(tx: Tx, storeId: string, itemId: string, qty: number): 
 
 export async function sellForCash(
   place: Place,
-  sale: { itemId: string; qty: number; price: number; method: PayMethod; seller: string; canDiscount: boolean }
+  sale: { itemId: string; qty: number; price: number; method: PayMethod; seller: string; sellerId?: string; canDiscount: boolean }
 ): Promise<void> {
   await prisma.$transaction(async (tx) => {
     const item = await tx.stockItem.findFirst({ where: { id: sale.itemId, storeId: place.storeId, branchId: place.branchId } });
@@ -112,7 +112,7 @@ export async function sellForCash(
     if (!(await addMove(tx, place, { kind: "SALE", method: sale.method, amount: total, note, author: sale.seller }))) throw new ShopError(NO_SHIFT);
     await takeStock(tx, place.storeId, item.id, sale.qty);
     await tx.sale.create({
-      data: { ...place, itemId: item.id, kind: "CASH", model: item.model, imei: item.imei, qty: sale.qty, price: sale.price, cost: item.cost, method: sale.method, seller: sale.seller },
+      data: { ...place, itemId: item.id, kind: "CASH", model: item.model, imei: item.imei, qty: sale.qty, price: sale.price, cost: item.cost, method: sale.method, seller: sale.seller, sellerId: sale.sellerId },
     });
   });
 }
@@ -138,7 +138,7 @@ export async function returnSale(storeId: string, saleId: string, author: string
 /** An installment sale: takes the phone off the shelf (when it was in stock) and the down payment into the open till. */
 export async function bookInstallmentSale(
   place: Place,
-  sale: { deviceId: string; imei: string; model: string; debt: number; downPayment: number; seller: string }
+  sale: { deviceId: string; imei: string; model: string; debt: number; downPayment: number; seller: string; sellerId?: string }
 ): Promise<void> {
   await prisma.$transaction(async (tx) => {
     if (sale.downPayment > 0) {
@@ -150,7 +150,7 @@ export async function bookInstallmentSale(
     await tx.sale.create({
       data: {
         storeId: place.storeId, branchId: item.branchId, itemId: item.id, kind: "INSTALLMENT", model: item.model, imei: item.imei,
-        deviceId: sale.deviceId, qty: 1, price: sale.debt + sale.downPayment, cost: item.cost, seller: sale.seller,
+        deviceId: sale.deviceId, qty: 1, price: sale.debt + sale.downPayment, cost: item.cost, seller: sale.seller, sellerId: sale.sellerId,
       },
     });
   });

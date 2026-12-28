@@ -92,6 +92,7 @@ export async function addExpense(e: { storeId: string; category: string; amount:
 }
 
 export async function removeExpense(storeId: string, id: string): Promise<void> {
+  if (await prisma.salaryEntry.count({ where: { expenseId: id } })) throw new ShopError("Bu oylik to'lovi. Uni \"Jamoa\" sahifasida o'chiring.");
   const { count } = await prisma.expense.deleteMany({ where: { id, storeId, isFromTill: false } });
   if (count === 0) throw new ShopError("Kassadan qilingan chiqimni o'chirib bo'lmaydi. Xato bo'lsa, kassaga kirim qiling.");
 }

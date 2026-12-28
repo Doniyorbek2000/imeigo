@@ -56,6 +56,11 @@ model Store {
   // Tashkent days ("2027-01-05") these were last sent, so a restart does not repeat them.
   lastReportDay  String?
   lastPromiseDay String?
+  // Attendance: the main shop's place, when work starts ("09:00") and the fine for a late day.
+  latitude       Float?
+  longitude      Float?
+  workStart      String?
+  lateFine       Int      @default(0)
   // The store's own Payme/Click merchant: buyers pay the store directly, the platform never holds their money.
   // shortcut: keys are stored as plain text like the env ones; encrypt at rest if the DB ever leaves this server.
   paymeMerchantId String?
@@ -74,6 +79,7 @@ model Store {
   shifts    Shift[]
   cashMoves CashMove[]
   expenses  Expense[]
+  leads     Lead[]
 }
 
 model User {
@@ -92,6 +98,12 @@ model User {
   name         String?
   branchId     String? // null = the main shop
   disabledAt   DateTime?
+  // Pay: so'm a month, so'm a worked day, and a share (1% = 100) of own sales or of payments taken.
+  monthPay     Int       @default(0)
+  dayPay       Int       @default(0)
+  bonusBps     Int       @default(0)
+  workDays      WorkDay[]
+  salaryEntries SalaryEntry[]
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
@@ -149,6 +161,7 @@ model PaymentSchedule {
   transactionId String?       @unique
   // The last reminder stage sent to the buyer (see lib/notices.ts).
   remindedStage String?
+  takenById     String? // User.id of who took it at the counter
   createdAt     DateTime      @default(now())
 
   @@index([deviceId])
@@ -229,6 +242,8 @@ model Branch {
   storeId   String
   store     Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
   name      String
+  latitude  Float?
+  longitude Float?
   createdAt DateTime @default(now())
 
   @@index([storeId])
@@ -270,6 +285,7 @@ model Sale {
   cost          Int // one piece, at the time of the sale
   method        String? // CASH | CARD | TRANSFER, how a CASH sale was paid
   seller        String
+  sellerId      String? // User.id
   returnedAt    DateTime?
   createdAt     DateTime  @default(now())
 
@@ -325,4 +341,54 @@ model Expense {
   createdAt  DateTime @default(now())
 
   @@index([storeId, spentOn])
+}
+
+// ─── Staff and customers ──────────────────────────────────────────────────────
+
+model WorkDay {
+  id          String    @id @default(cuid())
+  storeId     String
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  branchId    String?
+  day         String // Tashkent "2027-01-05"
+  startedAt   DateTime
+  endedAt     DateTime?
+  lateMinutes Int       @default(0)
+  fine        Int       @default(0) // the store's rule on that day
+
+  @@unique([userId, day])
+  @@index([storeId, day])
+}
+
+model SalaryEntry {
+  id        String   @id @default(cuid())
+  storeId   String
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  month     String // "2027-01"
+  kind      String // BONUS | FINE | PAYOUT
+  amount    Int
+  note      String
+  author    String
+  expenseId String? // the Expense a PAYOUT made
+  createdAt DateTime @default(now())
+
+  @@index([storeId, month])
+}
+
+model Lead {
+  id        String   @id @default(cuid())
+  storeId   String
+  store     Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  name      String
+  phone     String
+  source    String // lib/leads.ts LEAD_SOURCES
+  stage     String   @default("NEW") // lib/leads.ts LEAD_STAGES
+  note      String   @default("")
+  author    String? // who changed it last
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([storeId, stage])
 }

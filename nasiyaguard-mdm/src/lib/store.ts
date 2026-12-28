@@ -873,6 +873,8 @@ export async function setScheduleStatusManually(data: {
   deviceId: string;
   scheduleId: string;
   status: PaymentStatus;
+  /** Who took the money at the counter; their pay may depend on it. */
+  takenById?: string;
 }): Promise<ManualScheduleResult> {
   const paidAmountDelta = (from: PaymentStatus, to: PaymentStatus, amount: number) =>
     (to === "PAID" ? amount : 0) - (from === "PAID" ? amount : 0);
@@ -896,6 +898,7 @@ export async function setScheduleStatusManually(data: {
             status: data.status,
             paidAt: toPaid ? (existing.paidAt ?? new Date()) : null,
             provider: toPaid ? (existing.provider ?? "MANUAL") : null,
+            takenById: existing.status === "PAID" && toPaid ? existing.takenById : toPaid ? (data.takenById ?? null) : null,
           },
         });
         const delta = count === 1 ? paidAmountDelta(existing.status as PaymentStatus, data.status, existing.amount) : 0;

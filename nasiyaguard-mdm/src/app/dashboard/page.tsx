@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback, useRef } from "react";
-import { Bell, Calendar, ClipboardList, Clock, CreditCard, KeyRound, Loader2, Lock, PhoneCall, Plus, QrCode, RefreshCw, ShoppingCart, Smartphone, TrendingUp } from "lucide-react";
+import { Bell, Calendar, ClipboardList, Clock, CreditCard, KeyRound, Loader2, Lock, PhoneCall, Plus, QrCode, RefreshCw, Smartphone } from "lucide-react";
 import { BASE_PATH } from "@/lib/base-path";
 import { can } from "@/lib/access-rules";
 import { effectivePaymentStatus } from "@/lib/payment-due";
@@ -346,8 +346,6 @@ export default function DashboardPage() {
     })),
   ];
   const nav: PanelNavItem[] = [
-    ...(canSell ? [{ href: `${BASE_PATH}/shop`, label: "Savdo va ombor", icon: ShoppingCart }] : []),
-    ...(isOwner ? [{ href: `${BASE_PATH}/finance`, label: "Moliya", icon: TrendingUp }] : []),
     { href: "#devices", label: "Qurilmalar", icon: Smartphone },
     ...(canCollect ? [{ href: "#collections", label: "Undiruv", icon: PhoneCall }] : []),
     { href: "#schedule", label: "To'lov jadvali", icon: Calendar },
@@ -368,16 +366,10 @@ export default function DashboardPage() {
       subtitle="Nasiya qurilmalari, to'lovlar va buyruqlar"
       email={session.email}
       nav={nav}
-      showTelegram={isOwner}
+      role={role}
       onLogout={() => void handleLogout()}
       actions={
         <>
-          {canSell && (
-            <a href={`${BASE_PATH}/shop`} className="btn-secondary">
-              <ShoppingCart aria-hidden className="h-4 w-4" />
-              Savdo
-            </a>
-          )}
           <button type="button" onClick={() => void loadData()} disabled={isRefreshing} className="btn-secondary">
             <RefreshCw aria-hidden className={`h-4 w-4 ${isRefreshing ? "animate-spin" : ""}`} />
             Yangilash

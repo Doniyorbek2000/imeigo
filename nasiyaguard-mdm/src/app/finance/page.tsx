@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Banknote, FileSpreadsheet, Plus, Scale, ShoppingCart, Smartphone, Trash2, TrendingUp, Users, Wallet } from "lucide-react";
+import { Banknote, FileSpreadsheet, Plus, Scale, Trash2, TrendingUp, Users, Wallet } from "lucide-react";
 import { errorText, FullScreenLoader, logout, NoticeBar, type Notice } from "@/components/ui";
 import { PanelSection, PanelShell, SectionMessage, TBODY, TD, TH, THEAD_ROW } from "@/components/PanelShell";
 import { StoreAuthCard } from "@/components/StoreAuthCard";
@@ -85,10 +85,8 @@ export default function FinancePage() {
 
   return (
     <PanelShell
-      caption="Moliya" title="Moliya" subtitle={report?.storeName ?? ""} email={report?.email ?? ""}
+      caption="Moliya" title="Moliya" subtitle={report?.storeName ?? ""} email={report?.email ?? ""} role={report ? "STORE_ADMIN" : undefined}
       nav={[
-        { href: `${BASE_PATH}/dashboard`, label: "Nasiya paneli", icon: Smartphone },
-        { href: `${BASE_PATH}/shop`, label: "Savdo va ombor", icon: ShoppingCart },
         { href: "#profit", label: "Foyda va zarar", icon: TrendingUp },
         { href: "#collected", label: "Yig'ilgan pul", icon: Wallet },
         { href: "#expenses", label: "Xarajatlar", icon: Banknote },
@@ -98,7 +96,6 @@ export default function FinancePage() {
       actions={
         <>
           <input type="month" aria-label="Oy" className="input-field w-auto" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} />
-          <a href={`${BASE_PATH}/shop`} className="btn-secondary"><ShoppingCart aria-hidden className="h-4 w-4" />Savdo</a>
           <a href={`${BASE_PATH}/api/finance/export?month=${month}`} className="btn-primary"><FileSpreadsheet aria-hidden className="h-4 w-4" />Excel</a>
         </>
       }

@@ -1,9 +1,23 @@
-import { Loader2, LogOut, type LucideIcon } from "lucide-react";
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { Contact, Loader2, LogOut, ShoppingCart, Smartphone, TrendingUp, Users, type LucideIcon } from "lucide-react";
 import { AppHeader, BrandMark } from "@/components/ui";
+import { can, type Permission } from "@/lib/access-rules";
 import { TelegramLinkButton } from "@/components/TelegramLinkButton";
 
 /** Teal-kit surface: white card, white edge, soft teal shadow (same as the main IMEGO app). */
 const SURFACE = "rounded-[1.75rem] border border-card-edge bg-surface shadow-[0_10px_30px_-12px_rgba(13,148,136,0.25)]";
+
+/** The store's pages, each shown to the roles that may open it. */
+const PAGES: { path: string; label: string; icon: LucideIcon; permission: Permission }[] = [
+  { path: "/dashboard", label: "Nasiya", icon: Smartphone, permission: "VIEW" },
+  { path: "/shop", label: "Savdo", icon: ShoppingCart, permission: "SELL" },
+  { path: "/customers", label: "Mijozlar", icon: Contact, permission: "SELL" },
+  { path: "/team", label: "Jamoa", icon: Users, permission: "VIEW" },
+  { path: "/finance", label: "Moliya", icon: TrendingUp, permission: "OWNER" },
+];
 
 export type PanelNavItem = { href: string; label: string; icon: LucideIcon };
 
@@ -12,7 +26,7 @@ export type PanelNavItem = { href: string; label: string; icon: LucideIcon };
  * account at the bottom; white top bar with the page title and primary actions; padded canvas below.
  * Below lg the sidebar is replaced by the compact AppHeader.
  */
-export function PanelShell({ caption, title, subtitle, email, nav, actions, onLogout, showTelegram = true, children }: {
+export function PanelShell({ caption, title, subtitle, email, nav, actions, onLogout, role, children }: {
   caption: string;
   title: string;
   subtitle: string;
@@ -20,16 +34,30 @@ export function PanelShell({ caption, title, subtitle, email, nav, actions, onLo
   nav: PanelNavItem[];
   actions?: React.ReactNode;
   onLogout: () => void;
-  /** The bot is for owners; store staff do not get the link. */
-  showTelegram?: boolean;
+  /** Role in a store panel: shows the pages it may open. The super admin panel leaves it out. */
+  role?: string;
   children: React.ReactNode;
 }) {
+  const path = usePathname();
+  const pages = role ? PAGES.filter((p) => can(role, p.permission)) : [];
   return (
     <div className="min-h-screen lg:flex">
       <aside className="hidden w-64 shrink-0 flex-col justify-between gap-6 bg-gradient-to-b from-teal-600 via-teal-800 to-teal-950 p-6 text-white lg:sticky lg:top-0 lg:flex lg:h-screen">
         <div className="flex flex-col gap-6">
           <BrandMark caption={caption} />
           <nav aria-label="Panel bo'limlari" className="flex flex-col gap-1">
+            {pages.map(({ path: to, label, icon: Icon }) => (
+              <Link
+                key={to}
+                href={to}
+                aria-current={path === to ? "page" : undefined}
+                className={`flex min-h-11 items-center gap-3 rounded-2xl px-4 text-sm font-semibold transition-colors hover:bg-white/15 hover:text-white ${path === to ? "bg-white/20 text-white" : "text-white/85"}`}
+              >
+                <Icon aria-hidden className="h-5 w-5" />
+                {label}
+              </Link>
+            ))}
+            {pages.length > 0 && nav.length > 0 && <hr className="my-2 border-white/20" />}
             {nav.map(({ href, label, icon: Icon }) => (
               <a
                 key={href}
@@ -57,13 +85,24 @@ export function PanelShell({ caption, title, subtitle, email, nav, actions, onLo
 
       <div className="flex min-w-0 flex-1 flex-col">
         <AppHeader subtitle={caption} email={email} onLogout={onLogout} className="lg:hidden" />
+        {pages.length > 0 && (
+          <nav aria-label="Sahifalar" className="flex gap-2 overflow-x-auto px-4 pt-4 lg:hidden">
+            {pages.map(({ path: to, label, icon: Icon }) => (
+              <Link key={to} href={to} aria-current={path === to ? "page" : undefined} className={`${path === to ? "btn-primary" : "btn-secondary"} shrink-0 px-3 text-xs`}>
+                <Icon aria-hidden className="h-4 w-4" />
+                {label}
+              </Link>
+            ))}
+          </nav>
+        )}
         <div className="flex flex-wrap items-center justify-between gap-4 px-4 pt-5 sm:px-6 sm:pt-6">
           <div className="min-w-0">
             <h1 className="font-display text-2xl font-extrabold tracking-tight text-ink sm:text-[1.7rem]">{title}</h1>
             <p className="mt-0.5 text-sm text-muted">{subtitle}</p>
           </div>
           <div className="flex flex-wrap items-center gap-3">
-            {showTelegram && <TelegramLinkButton />}
+            {/* The bot is for owners; store staff do not get the link. */}
+            {(!role || can(role, "OWNER")) && <TelegramLinkButton />}
             {actions}
           </div>
         </div>
