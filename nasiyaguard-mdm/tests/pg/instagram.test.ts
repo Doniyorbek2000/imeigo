@@ -3,10 +3,10 @@ import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import { NextRequest } from "next/server";
 
-Object.assign(process.env, { ENABLE_DEMO_FALLBACK: "false", INSTAGRAM_APP_ID: "app1", INSTAGRAM_APP_SECRET: "s3cret", INSTAGRAM_VERIFY_TOKEN: "verify-me", MDM_BOT_SECRET: "", NEXT_PUBLIC_SERVER_URL: "https://x.test/mdm" });
+Object.assign(process.env, { ENABLE_DEMO_FALLBACK: "false", INSTAGRAM_APP_ID: "app1", INSTAGRAM_APP_SECRET: "s3cret", INSTAGRAM_CONFIG_ID: "cfg1", INSTAGRAM_VERIFY_TOKEN: "verify-me", MDM_BOT_SECRET: "", NEXT_PUBLIC_SERVER_URL: "https://x.test/mdm" });
 
 import { MDM_SESSION_COOKIE, signMdmJwt } from "../../src/lib/auth";
-import { connectAccount, disconnectAccount, inboxState, openThread, openToken, refreshInstagramTokens, reply } from "../../src/lib/instagram";
+import { connectAccount, disconnectAccount, inboxState, openThread, openToken, reply } from "../../src/lib/instagram";
 import { prisma } from "../../src/lib/prisma";
 import { GET as callback } from "../../src/app/api/instagram/callback/route";
 import { GET as connect } from "../../src/app/api/instagram/connect/route";
@@ -17,17 +17,16 @@ after(() => prisma.$disconnect());
 // A stand-in for Instagram: answers by address and keeps what it was asked.
 let calls: { url: URL; init?: RequestInit }[] = [];
 let sendResult: () => Response = () => Response.json({ recipient_id: "c", message_id: "sent-1" });
-let account = { user_id: "", username: "shop" };
+let shared: { id: string; username: string }[] = [];
 beforeEach(() => {
   calls = [];
 });
 mock.method(globalThis, "fetch", async (input: string, init?: RequestInit) => {
   const url = new URL(input);
   calls.push({ url, init });
-  if (url.pathname === "/oauth/access_token") return Response.json({ data: [{ access_token: "short", user_id: "app-scoped" }] });
-  if (url.pathname === "/access_token") return Response.json({ access_token: "long", expires_in: 5_183_944 });
-  if (url.pathname === "/refresh_access_token") return Response.json({ access_token: "longer", expires_in: 5_183_944 });
-  if (url.pathname.endsWith("/me")) return Response.json({ data: [account] });
+  assert.equal(url.host, "graph.facebook.com");
+  if (url.pathname.endsWith("/oauth/access_token")) return Response.json({ access_token: "client-token", token_type: "bearer" });
+  if (url.pathname.endsWith("/me/assigned_instagram_accounts")) return Response.json({ data: shared, paging: {} });
   if (url.pathname.endsWith("/subscribed_apps")) return Response.json({ success: true });
   if (url.pathname.endsWith("/messages")) return sendResult();
   return Response.json({ name: "Nilufar", username: "nilu" });
@@ -41,9 +40,10 @@ async function newStore() {
 }
 async function connected() {
   const made = await newStore();
-  account = { user_id: `ig-${n}`, username: `shop${n}` };
+  const ig = `ig-${n}`;
+  shared = [{ id: ig, username: `shop${n}` }];
   await connectAccount(made.store.id, "code", "https://x.test/cb");
-  return { ...made, ig: account.user_id };
+  return { ...made, ig };
 }
 const event = (ig: string, mid: string, text: string, over: { at?: number; isOut?: boolean; extra?: object } = {}) => ({
   sender: { id: over.isOut ? ig : "c1" }, recipient: { id: over.isOut ? "c1" : ig }, timestamp: over.at ?? Date.now(),
@@ -71,19 +71,30 @@ test("an account is connected through its own owner's browser only and its token
     return handler(new NextRequest(url, { headers: { cookie: `${MDM_SESSION_COOKIE}=${token}` } }));
   };
   const go = new URL((await as(owner, connect, "http://localhost/x")).headers.get("location")!);
-  assert.deepEqual([go.origin, go.searchParams.get("redirect_uri")], ["https://www.instagram.com", "https://x.test/mdm/api/instagram/callback"]);
+  assert.deepEqual(
+    [go.origin + go.pathname, ...["client_id", "config_id", "redirect_uri"].map((k) => go.searchParams.get(k))],
+    ["https://www.facebook.com/dialog/oauth", "app1", "cfg1", "https://x.test/mdm/api/instagram/callback"]
+  );
   const back = `http://localhost/x?code=abc&state=${go.searchParams.get("state")}`;
-  account = { user_id: "ig-owner", username: "shop" };
+  shared = [{ id: "ig-owner", username: "shop" }];
   assert.match((await as(stranger.owner, callback, back)).headers.get("location")!, /instagram=error/);
   assert.equal(calls.length, 0);
   assert.match((await as(owner, callback, back)).headers.get("location")!, /instagram=ok/);
   const saved = await prisma.instagramAccount.findUniqueOrThrow({ where: { storeId: store.id } });
   assert.equal(saved.igUserId, "ig-owner");
-  assert.ok(!saved.token.includes("long"));
-  assert.equal(openToken(saved.token), "long");
-  await assert.rejects(connectAccount(stranger.store.id, "code", "u"), /boshqa do'konga/);
-  account = { user_id: "ig-second", username: "x" };
-  await assert.rejects(connectAccount(store.id, "code", "u"), /uzing/);
+  assert.ok(!saved.token.includes("client-token"));
+  assert.equal(openToken(saved.token), "client-token");
+  await assert.rejects(connectAccount(stranger.store.id, "code", "u"), /taken/);
+  const second = { id: "ig-second", username: "x" };
+  shared = [second];
+  await assert.rejects(connectAccount(store.id, "code", "u"), /taken/);
+  shared = [second, { id: "ig-third", username: "y" }];
+  await assert.rejects(connectAccount(stranger.store.id, "code", "u"), /many/);
+  shared = [];
+  await assert.rejects(connectAccount(stranger.store.id, "code", "u"), /none/);
+  shared = [second, { id: "ig-owner", username: "renamed" }];
+  await connectAccount(store.id, "code", "u");
+  assert.equal((await prisma.instagramAccount.findUniqueOrThrow({ where: { storeId: store.id } })).username, "renamed");
 });
 
 test("repeated and out-of-order calls store each message once", async () => {
@@ -121,23 +132,24 @@ test("replies go only to own conversations, within 24 hours, and are not doubled
   assert.deepEqual(out.map((m) => m.author), ["Jasur"]);
   const sent = calls.find((c) => c.url.pathname.endsWith("/messages"))!;
   assert.deepEqual([sent.url.pathname, JSON.parse(String(sent.init?.body))], [`/v27.0/${ig}/messages`, { recipient: { id: "c1" }, message: { text: "2 mln" } }]);
-  assert.equal(new Headers(sent.init?.headers).get("authorization"), "Bearer long");
+  assert.equal(new Headers(sent.init?.headers).get("authorization"), "Bearer client-token");
 
   sendResult = () => Response.json({ error: { message: "expired", code: 190 } }, { status: 401 });
   await assert.rejects(reply(store.id, id, "x", "O"), /qayta ulang/);
+  assert.equal((await inboxState(store.id)).account?.isBroken, true);
+  shared = [{ id: ig, username: "shop" }];
+  await connectAccount(store.id, "code", "u");
+  const again = await inboxState(store.id);
+  assert.deepEqual([again.account?.isBroken, again.threads.length], [false, 1], "connected again, conversations kept");
+  sendResult = () => Response.json({ error: { message: "off", code: 200 } }, { status: 403 });
+  await assert.rejects(reply(store.id, id, "x", "O"), /Allow access/);
 });
 
-test("a token is renewed before it runs out, and disconnecting forgets everything", async () => {
+test("disconnecting forgets everything, even when Meta does not answer", async () => {
   const { store, ig } = await connected();
   await deliver(ig, [event(ig, `${ig}-in`, "Salom")]);
-  const where = { storeId: store.id };
-  const now = Date.now();
-  await refreshInstagramTokens(now);
-  assert.equal(calls.filter((c) => c.url.pathname === "/refresh_access_token").length, 0, "too early");
-  await refreshInstagramTokens(now + 45 * 86_400_000);
-  const renewed = await prisma.instagramAccount.findUniqueOrThrow({ where });
-  assert.equal(openToken(renewed.token), "longer");
-  assert.ok(renewed.tokenExpiresAt.getTime() > now + 100 * 86_400_000);
   await disconnectAccount(store.id);
   assert.equal(await prisma.instagramMessage.count({ where: { id: `${ig}-in` } }), 0);
+  assert.equal((await inboxState(store.id)).account, null);
+  assert.deepEqual(calls.filter((c) => c.init?.method === "DELETE").map((c) => c.url.pathname), [`/v27.0/${ig}/subscribed_apps`]);
 });

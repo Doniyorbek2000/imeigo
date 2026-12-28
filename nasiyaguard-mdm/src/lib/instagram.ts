@@ -1,6 +1,7 @@
 /**
- * A store's Instagram Direct inside the panel (Instagram API with Instagram Login). Off until the platform's Meta app is
- * in the env: INSTAGRAM_APP_ID, INSTAGRAM_APP_SECRET, INSTAGRAM_VERIFY_TOKEN. PostgreSQL only, like the shop.
+ * A store's Instagram Direct inside the panel (Instagram API with Unified Login). Off until the platform's Meta app is
+ * in the env: INSTAGRAM_APP_ID and INSTAGRAM_APP_SECRET (the Meta app's own), INSTAGRAM_CONFIG_ID (its login
+ * configuration) and INSTAGRAM_VERIFY_TOKEN. PostgreSQL only, like the shop.
  */
 import crypto from "crypto";
 import { SignJWT, jwtVerify } from "jose";
@@ -8,13 +9,10 @@ import { notifyStoreOwners } from "./notices";
 import { prisma } from "./prisma";
 import { ShopError } from "./shop";
 
-const API = "https://graph.instagram.com";
 const VERSION = "v27.0";
-const SCOPES = "instagram_business_basic,instagram_business_manage_messages";
+const API = `https://graph.facebook.com/${VERSION}`;
 const TIMEOUT_MS = 10_000;
-const DAY_MS = 24 * 60 * 60 * 1000;
-const REPLY_WINDOW_MS = DAY_MS;
-const REFRESH_BEFORE_MS = 20 * DAY_MS;
+const REPLY_WINDOW_MS = 24 * 60 * 60 * 1000;
 const MAX_BYTES = 1000; // Instagram's limit for one message
 const MAX_THREADS = 200;
 const MAX_MESSAGES = 200;
@@ -22,12 +20,13 @@ const MAX_MESSAGES = 200;
 export interface InstagramConfig {
   appId: string;
   appSecret: string;
+  configId: string;
   verifyToken: string;
 }
 
 export function instagramConfig(): InstagramConfig | null {
-  const [appId, appSecret, verifyToken] = ["INSTAGRAM_APP_ID", "INSTAGRAM_APP_SECRET", "INSTAGRAM_VERIFY_TOKEN"].map((k) => process.env[k]?.trim() ?? "");
-  return appId && appSecret && verifyToken ? { appId, appSecret, verifyToken } : null;
+  const [appId, appSecret, configId, verifyToken] = ["APP_ID", "APP_SECRET", "CONFIG_ID", "VERIFY_TOKEN"].map((k) => process.env[`INSTAGRAM_${k}`]?.trim() ?? "");
+  return appId && appSecret && configId && verifyToken ? { appId, appSecret, configId, verifyToken } : null;
 }
 
 function requireConfig(): InstagramConfig {
@@ -62,15 +61,15 @@ class InstagramError extends Error {
   }
 }
 const TOKEN_ERROR = 190;
+const MESSAGES_OFF_ERROR = 200;
 
 async function call(url: string, init: RequestInit = {}): Promise<Record<string, unknown>> {
   const res = await fetch(url, { ...init, signal: AbortSignal.timeout(TIMEOUT_MS), cache: "no-store" });
   const json = (await res.json().catch(() => ({}))) as Record<string, unknown>;
   const error = json.error as { message?: string; code?: number } | undefined;
   // The URL may hold a token: only Instagram's own words go to the log.
-  if (!res.ok || error) throw new InstagramError(error?.message ?? String(json.error_message ?? `HTTP ${res.status}`), error?.code ?? null);
-  // Meta's docs show some answers wrapped as { data: [ {…} ] } and some not.
-  return Array.isArray(json.data) ? ((json.data[0] ?? {}) as Record<string, unknown>) : json;
+  if (!res.ok || error) throw new InstagramError(error?.message ?? `HTTP ${res.status}`, error?.code ?? null);
+  return json;
 }
 
 const get = (path: string, params: Record<string, string>) => call(`${API}/${path}?${new URLSearchParams(params)}`);
@@ -81,8 +80,10 @@ const stateKey = () => new TextEncoder().encode(`instagram-state:${requireConfig
 
 export async function authorizeUrl(who: { storeId: string; userId: string }, redirectUri: string): Promise<string> {
   const state = await new SignJWT(who).setProtectedHeader({ alg: "HS256" }).setExpirationTime("10m").sign(stateKey());
-  return `https://www.instagram.com/oauth/authorize?${new URLSearchParams({
-    client_id: requireConfig().appId, redirect_uri: redirectUri, response_type: "code", scope: SCOPES, state,
+  const { appId, configId } = requireConfig();
+  // prompt=login: without it a browser signed in to Facebook never offers the Instagram login.
+  return `https://www.facebook.com/dialog/oauth?${new URLSearchParams({
+    client_id: appId, config_id: configId, redirect_uri: redirectUri, response_type: "code", override_default_response_type: "true", prompt: "login", state,
   })}`;
 }
 
@@ -98,51 +99,42 @@ export async function isOwnState(state: string, who: { storeId: string; userId: 
 
 export async function connectAccount(storeId: string, code: string, redirectUri: string): Promise<void> {
   const { appId, appSecret } = requireConfig();
-  const short = await call("https://api.instagram.com/oauth/access_token", {
-    method: "POST",
-    body: new URLSearchParams({ client_id: appId, client_secret: appSecret, grant_type: "authorization_code", redirect_uri: redirectUri, code }),
-  });
-  const long = await get("access_token", { grant_type: "ig_exchange_token", client_secret: appSecret, access_token: String(short.access_token) });
-  const accessToken = String(long.access_token);
-  // `user_id` is the number webhooks use for this account; `id` is a different, app-scoped one.
-  const me = await get(`${VERSION}/me`, { fields: "user_id,username", access_token: accessToken });
-  const igUserId = String(me.user_id ?? "");
-  if (!igUserId) throw new Error("Instagram returned no user_id");
+  const granted = await get("oauth/access_token", { client_id: appId, client_secret: appSecret, redirect_uri: redirectUri, code });
+  const token = String(granted.access_token);
+  const shared = (await get("me/assigned_instagram_accounts", { fields: "id,username", access_token: token })).data as { id: string; username?: string }[] | undefined;
+  const mine = await prisma.instagramAccount.findUnique({ where: { storeId } });
+  // One token covers every account the person ticked; a store has one.
+  const chosen = shared?.find((a) => a.id === mine?.igUserId) ?? (shared?.length === 1 ? shared[0] : undefined);
+  if (!chosen) throw new ConnectError(shared?.length ? "many" : "none");
+  if (mine && mine.igUserId !== chosen.id) throw new ConnectError("taken");
+  const theirs = await prisma.instagramAccount.findUnique({ where: { igUserId: chosen.id } });
+  if (theirs && theirs.storeId !== storeId) throw new ConnectError("taken");
+  await call(`${API}/${chosen.id}/subscribed_apps`, { method: "POST", body: new URLSearchParams({ subscribed_fields: "messages", access_token: token }) });
+  const data = { username: chosen.username ?? "", token: sealToken(token), isBroken: false };
+  await prisma.instagramAccount.upsert({ where: { storeId }, create: { ...data, storeId, igUserId: chosen.id }, update: data });
+}
 
-  const [mine, theirs] = await Promise.all([
-    prisma.instagramAccount.findUnique({ where: { storeId } }),
-    prisma.instagramAccount.findUnique({ where: { igUserId } }),
-  ]);
-  if (theirs && theirs.storeId !== storeId) throw new ShopError("Bu Instagram akkaunt boshqa do'konga ulangan");
-  if (mine && mine.igUserId !== igUserId) throw new ShopError("Avval ulangan akkauntni uzing");
-  await call(`${API}/${VERSION}/${igUserId}/subscribed_apps?${new URLSearchParams({ subscribed_fields: "messages", access_token: accessToken })}`, { method: "POST" });
-  const data = { username: String(me.username ?? ""), token: sealToken(accessToken), tokenExpiresAt: new Date(Date.now() + Number(long.expires_in) * 1000), tokenCheckedAt: new Date() };
-  await prisma.instagramAccount.upsert({ where: { storeId }, create: { ...data, storeId, igUserId }, update: data });
+/** Why an account was not connected; the panel has a sentence for each. */
+export class ConnectError extends Error {
+  constructor(readonly reason: "none" | "many" | "taken") {
+    super(reason);
+  }
 }
 
 /** Forgets the account, its token and every stored conversation. */
 export async function disconnectAccount(storeId: string): Promise<void> {
-  await prisma.instagramAccount.deleteMany({ where: { storeId } });
+  const account = await prisma.instagramAccount.findUnique({ where: { storeId } });
+  if (!account) return;
+  await prisma.instagramAccount.delete({ where: { id: account.id } });
+  // Best effort: a token that no longer works cannot unsubscribe, and messages for an unknown account are ignored anyway.
+  await call(`${API}/${account.igUserId}/subscribed_apps?${new URLSearchParams({ access_token: openToken(account.token) })}`, { method: "DELETE" }).catch((err) =>
+    console.error("[instagram] unsubscribe", err instanceof Error ? err.message : err)
+  );
 }
 
-/** Timer job: a token lives 60 days and can only be renewed while it is still valid. Tried once a day for each account. */
-export async function refreshInstagramTokens(now = Date.now()): Promise<void> {
-  if (!instagramConfig()) return;
-  const due = await prisma.instagramAccount.findMany({
-    where: { tokenExpiresAt: { gt: new Date(now), lt: new Date(now + REFRESH_BEFORE_MS) }, tokenCheckedAt: { lt: new Date(now - DAY_MS) } },
-  });
-  for (const account of due) {
-    try {
-      const fresh = await get("refresh_access_token", { grant_type: "ig_refresh_token", access_token: openToken(account.token) });
-      await prisma.instagramAccount.updateMany({
-        where: { id: account.id },
-        data: { token: sealToken(String(fresh.access_token)), tokenExpiresAt: new Date(now + Number(fresh.expires_in) * 1000), tokenCheckedAt: new Date(now) },
-      });
-    } catch (err) {
-      console.error("[instagram] refresh", account.id, err instanceof Error ? err.message : err);
-      await prisma.instagramAccount.updateMany({ where: { id: account.id }, data: { tokenCheckedAt: new Date(now) } });
-    }
-  }
+/** The client removed the app or moved the account to another portfolio: only connecting again helps. */
+async function markBroken(accountId: string, err: unknown): Promise<void> {
+  if (err instanceof InstagramError && err.code === TOKEN_ERROR) await prisma.instagramAccount.updateMany({ where: { id: accountId }, data: { isBroken: true } });
 }
 
 // ─── Incoming messages ────────────────────────────────────────────────────────
@@ -200,7 +192,7 @@ async function receiveMessage(account: { id: string; storeId: string; token: str
     return { thread, isFirstUnread: !isOut && updated.unread === 1 };
   });
 
-  const name = thread.name ?? (await loadProfile(thread.id, peer, account.token));
+  const name = thread.name ?? (await loadProfile(thread.id, peer, account));
   if (isFirstUnread) {
     void notifyStoreOwners(account.storeId, `💬 Instagram: ${name ?? "yangi mijoz"}\n${text.slice(0, 300)}\n\nJavob: panelda "Mijozlar" sahifasi.`).catch((err) =>
       console.error("[instagram] notify", err)
@@ -209,15 +201,16 @@ async function receiveMessage(account: { id: string; storeId: string; token: str
 }
 
 /** Instagram tells who wrote only after they have written. A failure leaves the thread nameless until the next message. */
-async function loadProfile(threadId: string, igsid: string, token: string): Promise<string | null> {
+async function loadProfile(threadId: string, igsid: string, account: { id: string; token: string }): Promise<string | null> {
   try {
-    const p = await get(`${VERSION}/${igsid}`, { fields: "name,username", access_token: openToken(token) });
+    const p = await get(igsid, { fields: "name,username", access_token: openToken(account.token) });
     const username = p.username ? String(p.username) : null;
     const name = p.name ? String(p.name) : username;
     if (name) await prisma.instagramThread.updateMany({ where: { id: threadId }, data: { name, username } });
     return name;
   } catch (err) {
     console.error("[instagram] profile", err instanceof Error ? err.message : err);
+    await markBroken(account.id, err);
     return null;
   }
 }
@@ -229,7 +222,7 @@ export async function inboxState(storeId: string) {
   const account = await prisma.instagramAccount.findUnique({ where: { storeId }, include: { threads: { orderBy: { lastAt: "desc" }, take: MAX_THREADS } } });
   return {
     isConfigured: true,
-    account: account && { username: account.username, isExpired: account.tokenExpiresAt.getTime() < Date.now() },
+    account: account && { username: account.username, isBroken: account.isBroken },
     threads: (account?.threads ?? []).map((t) => ({ id: t.id, name: t.name ?? "Instagram mijozi", username: t.username, lastText: t.lastText, lastAt: t.lastAt.toISOString(), unread: t.unread })),
   };
 }
@@ -262,13 +255,17 @@ export async function reply(storeId: string, id: string, text: string, author: s
   }
   let sent: Record<string, unknown>;
   try {
-    sent = await call(`${API}/${VERSION}/${thread.account.igUserId}/messages`, {
+    sent = await call(`${API}/${thread.account.igUserId}/messages`, {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${openToken(thread.account.token)}` },
       body: JSON.stringify({ recipient: { id: thread.igsid }, message: { text } }),
     });
   } catch (err) {
     console.error("[instagram] send", err instanceof Error ? err.message : err);
+    await markBroken(thread.account.id, err);
+    if (err instanceof InstagramError && err.code === MESSAGES_OFF_ERROR) {
+      throw new ShopError("Instagram xabarlarga ruxsat bermadi. Instagram ilovasi sozlamalarida xabarlarga kirishni (Allow access to messages) yoqing");
+    }
     if (err instanceof InstagramError && err.code === TOKEN_ERROR) throw new ShopError("Instagram ulanishi uzilgan. Akkauntni qayta ulang");
     throw new ShopError("Instagram xabarni qabul qilmadi. Birozdan keyin qayta urinib ko'ring");
   }

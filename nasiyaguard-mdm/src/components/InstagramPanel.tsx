@@ -17,6 +17,8 @@ const RESULTS: Record<string, NonNullable<Notice>> = {
   ok: { tone: "ok", text: "Instagram ulandi. Yangi xabarlar shu yerda ko'rinadi." },
   denied: { tone: "error", text: "Instagram'da ruxsat berilmadi." },
   taken: { tone: "error", text: "Bu akkaunt boshqa do'konga ulangan yoki sizda boshqa akkaunt ulangan. Avval uni uzing." },
+  none: { tone: "error", text: "Instagram akkaunt tanlanmadi. Biznes yoki kreator akkauntingizni belgilang." },
+  many: { tone: "error", text: "Bir nechta akkaunt tanlandi. Qayta ulab, faqat bittasini belgilang." },
   off: { tone: "error", text: "Instagram hali yoqilmagan." },
   error: { tone: "error", text: "Instagram ulanmadi. Qayta urinib ko'ring." },
 };
@@ -78,9 +80,9 @@ export function InstagramPanel({ onNotice, onLead }: { onNotice: (notice: Notice
       id="instagram" title={account ? `Instagram: ${account.username}` : "Instagram"} icon={MessageCircle}
       action={isOwner && account && <button type="button" onClick={() => void disconnect()} className="btn-secondary px-3 text-xs">Uzish</button>}
     >
-      {!account || account.isExpired ? (
+      {!account || account.isBroken ? (
         <div className="flex flex-wrap items-center justify-between gap-3 p-5 text-sm leading-5 text-muted">
-          <p className="min-w-0 flex-1 basis-60">{account ? "Ulanish muddati tugagan." : "Mijozlar yozgan xabarlarga shu yerdan javob bering. Instagram akkauntingiz biznes yoki kreator turida bo'lsin."}</p>
+          <p className="min-w-0 flex-1 basis-60">{account ? "Instagram ulanishi uzilgan. Akkauntni qayta ulang, yozishmalar saqlanib qoladi." : "Mijozlar yozgan xabarlarga shu yerdan javob bering. Instagram akkauntingiz biznes yoki kreator turida bo'lsin."}</p>
           {isOwner ? <a href={`${BASE_PATH}/api/instagram/connect`} className="btn-primary">Instagram&apos;ni ulash</a> : <p>Uni do&apos;kon egasi ulaydi.</p>}
         </div>
       ) : threads.length === 0 ? (

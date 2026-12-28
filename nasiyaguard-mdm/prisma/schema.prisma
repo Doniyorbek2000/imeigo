@@ -402,9 +402,8 @@ model InstagramAccount {
   store          Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
   igUserId       String   @unique // what webhooks call `entry.id`
   username       String
-  token          String // encrypted, see sealToken
-  tokenExpiresAt DateTime
-  tokenCheckedAt DateTime
+  token          String // encrypted, see sealToken; it does not expire
+  isBroken       Boolean  @default(false) // Meta refused the token: connect again
   threads        InstagramThread[]
 }
 
