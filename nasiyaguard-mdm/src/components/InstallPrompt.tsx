@@ -75,7 +75,7 @@ export function InstallPrompt() {
   return (
     <aside
       aria-label="Panelni ilova sifatida o'rnatish"
-      className="fixed inset-x-3 bottom-3 z-40 rounded-3xl border border-line bg-surface p-4 shadow-2xl sm:hidden"
+      className="sticky bottom-3 z-40 mx-3 mt-3 rounded-3xl border border-line bg-surface p-4 shadow-2xl sm:hidden"
       style={{ marginBottom: "env(safe-area-inset-bottom)" }}
     >
       <div className="flex items-start gap-3">
