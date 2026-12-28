@@ -54,11 +54,14 @@ export function registerMdmHandlers(bot: Bot): void {
     if (!res) return void (await ctx.reply(UNAVAILABLE));
     if (res.debtors.length === 0) return void (await screen(ctx, "✅ Muddati o'tgan to'lov yo'q."));
     for (const d of res.debtors) {
-      const kb = new InlineKeyboard()
-        .text("🔔 Eslatma", `m:cmd:SEND_REMINDER:${d.id}`)
-        .text(d.status === "LOCKED" ? "🔓 Ochish" : "🔒 Bloklash", `m:cmd:${d.status === "LOCKED" ? "UNLOCK" : "LOCK"}:${d.id}`)
-        .row()
-        .text("💵 To'lov qabul qilindi", `m:pay:${d.id}`);
+      const kb = new InlineKeyboard();
+      // An iPhone takes no commands from the store.
+      if (d.platform !== "IOS") {
+        kb.text("🔔 Eslatma", `m:cmd:SEND_REMINDER:${d.id}`)
+          .text(d.status === "LOCKED" ? "🔓 Ochish" : "🔒 Bloklash", `m:cmd:${d.status === "LOCKED" ? "UNLOCK" : "LOCK"}:${d.id}`)
+          .row();
+      }
+      kb.text("💵 To'lov qabul qilindi", `m:pay:${d.id}`);
       await ctx.reply(
         [
           `👤 ${d.customerName} · 📞 ${d.customerPhone}`,

@@ -135,6 +135,7 @@ export async function listDebtors(storeId: string, now = Date.now()) {
         customerName: d.customerName,
         customerPhone: d.customerPhone,
         imei: d.imei,
+        platform: d.platform,
         status: d.status,
         debt: Math.max(0, d.totalDebt - d.paidAmount),
         overdue: late.reduce((sum, s) => sum + s.amount, 0),

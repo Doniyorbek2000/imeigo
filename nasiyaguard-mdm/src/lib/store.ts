@@ -636,6 +636,11 @@ function statusAfterCommand(
   return device.status;
 }
 
+/** Apple lets no store control an iPhone it sold, so only a leftover lock may still be lifted there. */
+export function canCommand(platform: DevicePlatform, command: MdmCommandType): boolean {
+  return platform !== "IOS" || command === "UNLOCK";
+}
+
 export async function issueCommand(data: {
   deviceId: string;
   command: MdmCommandType;
@@ -644,6 +649,7 @@ export async function issueCommand(data: {
 }): Promise<StoredCommandLog | null> {
   const device = await findDeviceById(data.deviceId);
   if (!device) return null;
+  if (!canCommand(device.platform, data.command)) return null;
   // A paid-off phone must never be locked (it would also show as overdue in the public registry).
   if (data.command === "LOCK" && device.status === "PAID_OFF") return null;
   // A store whose verification was withdrawn may no longer lock customers' phones (unlock always works).

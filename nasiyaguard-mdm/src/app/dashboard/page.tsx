@@ -471,7 +471,8 @@ export default function DashboardPage() {
             )}
             {enrollForm.platform === "IOS" && (
               <p className="rounded-2xl border border-warn/30 bg-warn-soft px-4 py-3 text-sm leading-5 text-warn-ink">
-                iPhone uchun to&apos;lov jadvali va onlayn to&apos;lov ishlaydi, masofadan bloklash esa hozircha ishlamaydi.
+                iPhone uchun shartnoma, to&apos;lov jadvali, onlayn to&apos;lov va IMEI bazasidagi belgi ishlaydi. Masofadan bloklash ishlamaydi: Apple nasiyaga sotilgan
+                telefonni boshqarishga ruxsat bermaydi. Boshlang&apos;ich to&apos;lovni kattaroq oling va kafil yozing.
               </p>
             )}
             {enrollError && <p role="alert" className="text-sm font-medium text-bad">{enrollError}</p>}

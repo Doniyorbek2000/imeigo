@@ -61,7 +61,7 @@ export function DevicesTable({ devices, schedules, busyId, canSell, canCommand, 
                   )}
                 </td>
                 <td data-label="Oxirgi aloqa" className={`whitespace-nowrap text-xs text-muted ${TD}`}>
-                  {d.lastSeen ? <time dateTime={d.lastSeen}>{timeAgo(d.lastSeen)}</time> : <span className="font-semibold text-warn-ink">Hali ulanmagan</span>}
+                  {d.platform === "IOS" ? <span>iPhone, ulanmaydi</span> : d.lastSeen ? <time dateTime={d.lastSeen}>{timeAgo(d.lastSeen)}</time> : <span className="font-semibold text-warn-ink">Hali ulanmagan</span>}
                 </td>
                 <td data-label="Status" className={`whitespace-nowrap ${TD}`}>
                   <StatusBadge status={d.status} />
@@ -77,7 +77,7 @@ export function DevicesTable({ devices, schedules, busyId, canSell, canCommand, 
                         QR
                       </button>
                     )}
-                    {canCommand && d.status !== "LOCKED" && d.status !== "PAID_OFF" && (
+                    {canCommand && d.platform !== "IOS" && d.status !== "LOCKED" && d.status !== "PAID_OFF" && (
                       <>
                         <button type="button" disabled={isBusy} onClick={() => onCommand(d, "SEND_REMINDER")} className={ACTION} title="To'lov eslatmasi yuborish" aria-label="To'lov eslatmasi yuborish">
                           <Bell aria-hidden className="h-4 w-4" />

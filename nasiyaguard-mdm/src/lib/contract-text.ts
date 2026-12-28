@@ -12,6 +12,8 @@ export interface ContractInput {
   schedule: { dueDate: string; amount: number }[];
   guarantor: { name: string; phone: string } | null;
   autoLockDays: number | null;
+  /** False for an iPhone: the contract must not promise a lock or an app that does not exist there. */
+  canLock: boolean;
 }
 
 const MONEY = new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 0 });
@@ -40,11 +42,17 @@ export function contractText(c: ContractInput): string {
     ...c.schedule.map((s, i) => `${i + 1}) ${day(Date.parse(s.dueDate))}: ${som(s.amount)}`),
     "2.1. Xaridor qarzni istalgan vaqtda, to'liq yoki qisman, qo'shimcha to'lovsiz muddatidan oldin to'lashi mumkin.",
     "",
-    "3. MULK HUQUQI VA TELEFONNI CHEKLASH",
+    c.canLock ? "3. MULK HUQUQI VA TELEFONNI CHEKLASH" : "3. MULK HUQUQI",
     "3.1. To'liq to'langunga qadar Telefon Sotuvchining mulki bo'lib qoladi. Xaridor uni sotishi, garovga qo'yishi yoki boshqa shaxsga berib yuborishi mumkin emas.",
-    `3.2. ${lockClause} Favqulodda qo'ng'iroqlar cheklanmaydi. To'lov tushgach cheklov olib tashlanadi.`,
-    "3.3. Xaridor Telefonga boshqaruv ilovasi o'rnatilishiga va Telefon IMEI raqami IMEGO bazasida \"nasiyada\" deb ko'rinishiga rozi. Ilova xabarlar, rasmlar va fayllarni o'qimaydi. Telefon joylashuvi faqat qarz undirish zarurati bo'lganda so'raladi.",
-    "3.4. Qarz to'liq to'langach, cheklovlar olib tashlanadi va Telefon Xaridorning mulkiga o'tadi.",
+    ...(c.canLock ? [
+      `3.2. ${lockClause} Favqulodda qo'ng'iroqlar cheklanmaydi. To'lov tushgach cheklov olib tashlanadi.`,
+      "3.3. Xaridor Telefonga boshqaruv ilovasi o'rnatilishiga va Telefon IMEI raqami IMEGO bazasida \"nasiyada\" deb ko'rinishiga rozi. Ilova xabarlar, rasmlar va fayllarni o'qimaydi. Telefon joylashuvi faqat qarz undirish zarurati bo'lganda so'raladi.",
+      "3.4. Qarz to'liq to'langach, cheklovlar olib tashlanadi va Telefon Xaridorning mulkiga o'tadi.",
+    ] : [
+      "3.2. To'lov kechiksa, Sotuvchi Xaridorni ogohlantiradi va qarzni qonunchilikda belgilangan tartibda undirishi mumkin.",
+      "3.3. Xaridor Telefon IMEI raqami IMEGO bazasida \"nasiyada\" deb ko'rinishiga rozi.",
+      "3.4. Qarz to'liq to'langach, Telefon Xaridorning mulkiga o'tadi.",
+    ]),
     "",
     "4. TARAFLAR MAJBURIYATLARI",
     "4.1. Sotuvchi ishlaydigan Telefonni va uning hujjatlarini topshiradi, har bir to'lovni qayd etadi.",

@@ -4,6 +4,7 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { autoLockAt, lockOverduePhones, phoneTerms } from "../src/lib/auto-lock";
+import { createContract } from "../src/lib/contract";
 import { getAgentRelease } from "../src/lib/agent-release";
 import { normalizeImei } from "../src/lib/imei";
 import { buildPlan } from "../src/lib/plan";
@@ -18,10 +19,10 @@ function nextImei(): string {
   return Array.from({ length: 10 }, (_, d) => first14 + d).find((i) => normalizeImei(i))!;
 }
 
-async function sell(dueInDays: number) {
+async function sell(dueInDays: number, platform: "ANDROID" | "IOS" = "ANDROID") {
   const day = at(Date.now() + dueInDays * DAY).slice(0, 10);
   const device = await enrollDevice({
-    imei: nextImei(), serialNumber: "", model: "Test", platform: "ANDROID", customerName: "Test",
+    imei: nextImei(), serialNumber: "", model: "Test", platform, customerName: "Test",
     customerPhone: "+998900000000", totalDebt: 300_000, storeId: "store-001", plan: buildPlan(300_000, 3, day)!,
   });
   assert.ok(device && device !== "NO_CREDITS");
@@ -71,6 +72,25 @@ test("overdue phones lock only when the store turned it on, and paying lifts it"
   const paid = (await findDeviceById(late.id))!;
   assert.equal(paid.status, "PAID_OFF");
   assert.deepEqual(await phoneTerms(paid), { lockAt: null, nextPayment: null });
+  await updateStore("store-001", { autoLockDays: null });
+});
+
+test("an iPhone is never shown as locked: nothing can lock it, by hand or by the timer", async () => {
+  const iphone = await sell(-40, "IOS");
+  await updateStore("store-001", { autoLockDays: 1 });
+  await lockOverduePhones();
+  for (const command of ["LOCK", "GET_LOCATION", "SEND_REMINDER"] as const) {
+    assert.equal(await issueCommand({ deviceId: iphone.id, command, issuedBy: "test" }), null);
+  }
+  assert.equal((await findDeviceById(iphone.id))?.status, "ACTIVE");
+  assert.equal((await phoneTerms(iphone)).lockAt, null);
+  assert.ok(await issueCommand({ deviceId: iphone.id, command: "UNLOCK", issuedBy: "test" }));
+  const contract = await createContract(iphone, { downPayment: 0, guarantor: null });
+  assert.ok(typeof contract === "object");
+  assert.doesNotMatch(contract.text, /cheklashi|ilova/);
+  const android = await createContract(await sell(5), { downPayment: 0, guarantor: null });
+  assert.ok(typeof android === "object");
+  assert.match(android.text, /masofadan vaqtincha cheklashi[^]*boshqaruv ilovasi/);
   await updateStore("store-001", { autoLockDays: null });
 });
 

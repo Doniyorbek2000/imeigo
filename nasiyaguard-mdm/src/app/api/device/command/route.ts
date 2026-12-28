@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireStore } from "@/lib/access";
-import { findDeviceById, getStoreById, issueCommand, MdmCommandType } from "@/lib/store";
+import { canCommand, findDeviceById, getStoreById, issueCommand, MdmCommandType } from "@/lib/store";
 import { pushCommand } from "@/lib/push";
 
 const VALID_COMMANDS: MdmCommandType[] = ["LOCK", "UNLOCK", "SEND_REMINDER", "GET_LOCATION"];
@@ -30,6 +30,9 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Qurilma topilmadi" }, { status: 404 });
     }
 
+    if (!canCommand(device.platform, command)) {
+      return NextResponse.json({ error: "iPhone masofadan boshqarilmaydi. Mijozga qo'ng'iroq qiling" }, { status: 409 });
+    }
     if (command === "LOCK" && device.status === "PAID_OFF") {
       return NextResponse.json({ error: "To'liq to'langan qurilmani bloklab bo'lmaydi" }, { status: 409 });
     }

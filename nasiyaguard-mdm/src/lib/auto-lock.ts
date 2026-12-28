@@ -6,7 +6,7 @@ import { prisma } from "./prisma";
 import { pushCommand } from "./push";
 import { DAY_MS, tashkentDayStart } from "./payment-due";
 import {
-  getStoreById, issueCommand, toStoredCommand, toStoredDevice, toStoredSchedule, withDb,
+  canCommand, getStoreById, issueCommand, toStoredCommand, toStoredDevice, toStoredSchedule, withDb,
   type StoredCommandLog, type StoredDevice, type StoredPaymentSchedule,
 } from "./store";
 
@@ -64,8 +64,8 @@ export async function phoneTerms(device: StoredDevice): Promise<PhoneTerms> {
           .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0] ?? null
     ),
   ]);
-  // A store whose verification was withdrawn may not lock phones, by hand or automatically.
-  const days = store?.isVerified ? (store.autoLockDays ?? null) : null;
+  // A store whose verification was withdrawn may not lock phones, by hand or automatically; an iPhone cannot be locked at all.
+  const days = store?.isVerified && canCommand(device.platform, "LOCK") ? (store.autoLockDays ?? null) : null;
   const lockAt = autoLockAt({ oldestDue: due?.dueDate ?? null, lastUnlockAt: unlock?.createdAt ?? null, days });
   return {
     lockAt: lockAt === null ? null : new Date(lockAt).toISOString(),

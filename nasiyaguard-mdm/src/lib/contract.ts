@@ -3,7 +3,7 @@ import type { Contract } from "@prisma/client";
 import { contractText } from "./contract-text";
 import { tashkentDay } from "./payment-due";
 import { prisma } from "./prisma";
-import { getStoreById, toStoredSchedule, withDb, writeDemoDb, type StoredContract, type StoredDevice, type StoredPaymentSchedule } from "./store";
+import { canCommand, getStoreById, toStoredSchedule, withDb, writeDemoDb, type StoredContract, type StoredDevice, type StoredPaymentSchedule } from "./store";
 
 export type SignerRole = "BUYER" | "GUARANTOR";
 
@@ -67,6 +67,7 @@ export async function createContract(
     schedule,
     guarantor: terms.guarantor,
     autoLockDays: store.autoLockDays ?? null,
+    canLock: canCommand(device.platform, "LOCK"),
   });
   const data = {
     deviceId: device.id,

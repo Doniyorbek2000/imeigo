@@ -19,6 +19,7 @@ export interface MdmDebtor {
   customerName: string;
   customerPhone: string;
   imei: string;
+  platform: "ANDROID" | "IOS";
   status: "ACTIVE" | "WARNING" | "LOCKED" | "PAID_OFF";
   debt: number;
   overdue: number;
