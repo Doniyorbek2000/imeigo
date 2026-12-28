@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Contact, Loader2, LogOut, ShoppingCart, Smartphone, TrendingUp, Users, type LucideIcon } from "lucide-react";
 import { AppHeader, BrandMark } from "@/components/ui";
-import { can, type Permission } from "@/lib/access-rules";
+import { can, loginLabel, type Permission } from "@/lib/access-rules";
 import { TelegramLinkButton } from "@/components/TelegramLinkButton";
 
 /** Teal-kit surface: white card, white edge, soft teal shadow (same as the main IMEGO app). */
@@ -39,6 +39,7 @@ export function PanelShell({ caption, title, subtitle, email, nav, actions, onLo
   children: React.ReactNode;
 }) {
   const path = usePathname();
+  const login = loginLabel(email);
   const pages = role ? PAGES.filter((p) => can(role, p.permission)) : [];
   return (
     <div className="min-h-screen lg:flex">
@@ -71,7 +72,7 @@ export function PanelShell({ caption, title, subtitle, email, nav, actions, onLo
           </nav>
         </div>
         <div className="flex flex-col gap-3 rounded-[1.25rem] bg-white/10 p-4 ring-1 ring-white/15">
-          <p className="truncate text-sm font-semibold" title={email}>{email}</p>
+          <p className="truncate text-sm font-semibold" title={login}>{login}</p>
           <button
             type="button"
             onClick={onLogout}
@@ -84,7 +85,7 @@ export function PanelShell({ caption, title, subtitle, email, nav, actions, onLo
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <AppHeader subtitle={caption} email={email} onLogout={onLogout} className="lg:hidden" />
+        <AppHeader subtitle={caption} email={login} onLogout={onLogout} className="lg:hidden" />
         {pages.length > 0 && (
           <nav aria-label="Sahifalar" className="flex gap-2 overflow-x-auto px-4 pt-4 lg:hidden">
             {pages.map(({ path: to, label, icon: Icon }) => (

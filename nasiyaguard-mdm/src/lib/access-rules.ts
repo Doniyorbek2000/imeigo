@@ -11,4 +11,7 @@ const PERMISSIONS: Record<UserRole, Permission[]> = {
   SUPER_ADMIN: [],
 };
 
+/** A web store account's login is "shop:998…": people see the phone number instead. */
+export const loginLabel = (login: string): string => login.replace(/^shop:(?=998\d{9}$)/, "+");
+
 export const can = (role: string, permission: Permission): boolean => PERMISSIONS[role as UserRole]?.includes(permission) ?? false;

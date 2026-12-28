@@ -1,7 +1,7 @@
 /** Who may do what in a store panel. Staff are checked in the DB on every call, so a dismissed one is out at once. */
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
-import { can, type Permission } from "./access-rules";
+import { can, loginLabel, type Permission } from "./access-rules";
 import { getMdmSession, type MdmSession } from "./auth";
 import { prisma } from "./prisma";
 import { withDb, type StoredUser, type UserRole } from "./store";
@@ -30,7 +30,7 @@ export async function storeAccess(session: MdmSession | null): Promise<StoreAcce
   if (!user || user.disabledAt || user.storeId !== session.storeId) return null;
   return {
     userId: session.userId, email: session.email, role: user.role, storeId: session.storeId,
-    author: user.name ?? session.email, branchId: user.branchId ?? null,
+    author: user.name ?? loginLabel(session.email), branchId: user.branchId ?? null,
   };
 }
 

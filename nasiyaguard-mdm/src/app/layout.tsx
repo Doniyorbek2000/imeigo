@@ -21,6 +21,8 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
+  // The page shrinks when the keyboard opens, so a dialog's button stays reachable.
+  interactiveWidget: "resizes-content",
   // Matches the navy sidebar / mobile top bar.
   themeColor: "#005f5e",
 };

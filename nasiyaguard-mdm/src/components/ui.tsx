@@ -34,7 +34,7 @@ export function NoticeBar({ notice, onClose }: { notice: Notice; onClose: () => 
   );
 }
 
-/** Accessible dialog: Escape and backdrop close it, focus moves in on open and back on close. */
+/** Accessible dialog: Escape and backdrop close it (not the backdrop of a form: a stray tap would lose what was typed), focus moves in on open and back on close. */
 export function Modal({ title, icon: Icon, onClose, children, size = "max-w-lg" }: {
   title: string;
   icon?: LucideIcon;
@@ -60,7 +60,7 @@ export function Modal({ title, icon: Icon, onClose, children, size = "max-w-lg" 
   }, []);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-navy/60 p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-navy/60 p-4" onMouseDown={(e) => e.target === e.currentTarget && !panelRef.current?.querySelector("form") && onClose()}>
       <div
         ref={panelRef}
         role="dialog"
@@ -225,7 +225,7 @@ export function AuthCardFrame({ title, subtitle, children, size = "max-w-sm" }: 
       <div className={`card w-full ${size} space-y-6 rounded-3xl p-6 shadow-xl sm:p-8`}>
         <div className="text-center">
           {/* eslint-disable-next-line @next/next/no-img-element -- static brand PNG under the /mdm base path */}
-          <img src={`${BASE_PATH}/brand/mdm-192.png`} alt="" width={96} height={96} className="mx-auto mb-3 h-24 w-24" />
+          <img src={`${BASE_PATH}/brand/mdm-192.png`} alt="" width={96} height={96} className="mx-auto mb-3 h-24 w-24 rounded-3xl shadow-sm" />
           <h1 className="font-display text-2xl font-extrabold tracking-tight text-ink">{title}</h1>
           <p className="mt-1 text-sm text-muted">{subtitle}</p>
         </div>
