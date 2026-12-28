@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { AlertCircle, CheckCircle2, Loader2, LogOut, X, type LucideIcon } from "lucide-react";
+import { loginLabel } from "@/lib/access-rules";
 import { BASE_PATH } from "@/lib/base-path";
 
 export type SessionUser = { userId: string; email: string; role: string; storeId: string | null };
@@ -158,7 +159,7 @@ export function WrongRole({ email, need, otherHref, otherLabel, onLogout }: {
         </span>
         <h1 className="text-xl font-bold text-ink">Bu panel siz uchun emas</h1>
         <p className="text-sm leading-5 text-muted">
-          <span className="font-semibold text-ink">{email}</span> hisobi bilan kirgansiz. Bu sahifa uchun {need} hisobi kerak.
+          <span className="font-semibold text-ink">{loginLabel(email)}</span> hisobi bilan kirgansiz. Bu sahifa uchun {need} hisobi kerak.
         </p>
         <div className="flex flex-col gap-2">
           <Link href={otherHref} className="btn-primary">{otherLabel}</Link>
