@@ -45,7 +45,7 @@ export function ScheduleTable({ schedules, devices, busyId, onMarkPaid }: {
                 </td>
                 <td data-label="Muddati" className={`whitespace-nowrap ${TD}`}>
                   <time dateTime={s.dueDate} className="text-xs text-ink">
-                    {new Date(s.dueDate).toLocaleDateString("uz-UZ", { year: "numeric", month: "short", day: "numeric" })}
+                    {new Date(s.dueDate).toLocaleDateString("ru-RU", { timeZone: "Asia/Tashkent" })}
                   </time>
                 </td>
                 <td data-label="Summa" className={`whitespace-nowrap font-mono text-[13px] font-semibold text-ink ${TD}`}>

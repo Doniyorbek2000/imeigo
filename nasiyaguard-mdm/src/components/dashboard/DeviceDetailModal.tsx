@@ -101,10 +101,10 @@ export function DeviceDetailModal({ device, payments, commands, isLoading, busyI
                     const status = paymentStatus(effectivePaymentStatus(p));
                     return (
                       <tr key={p.id}>
-                        <td className="px-3 py-2 text-ink">{new Date(p.dueDate).toLocaleDateString("uz-UZ")}</td>
+                        <td className="px-3 py-2 text-ink">{new Date(p.dueDate).toLocaleDateString("ru-RU", { timeZone: "Asia/Tashkent" })}</td>
                         <td className="whitespace-nowrap px-3 py-2 font-mono font-semibold text-ink">{formatMoney(p.amount)}</td>
                         <td className="px-3 py-2"><span className={status.cls}>{status.label}</span></td>
-                        <td className="px-3 py-2 text-muted">{p.paidAt ? new Date(p.paidAt).toLocaleDateString("uz-UZ") : "—"}</td>
+                        <td className="px-3 py-2 text-muted">{p.paidAt ? new Date(p.paidAt).toLocaleDateString("ru-RU", { timeZone: "Asia/Tashkent" }) : "—"}</td>
                         <td className="px-3 py-2 text-muted">{p.provider ?? "—"}</td>
                         <td className="px-3 py-1 text-right">
                           {p.status !== "PAID" && <MarkPaidButton busy={busyId === p.id} onClick={() => onMarkPaid(p)} />}

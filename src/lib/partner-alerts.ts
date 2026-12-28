@@ -154,7 +154,7 @@ export async function notifyStoreOfCheck(record: StoredImeiRecord): Promise<void
       `📱 ${[record.brand, record.model].filter(Boolean).join(" ") || "Telefon"}`,
       `IMEI: ${record.imei}`,
       record.contractNumber ? `📄 Shartnoma: ${record.contractNumber}` : null,
-      `🕒 ${new Date(now).toLocaleString("uz-UZ", { timeZone: "Asia/Tashkent" })}`,
+      `🕒 ${new Date(now).toLocaleString("ru-RU", { timeZone: "Asia/Tashkent" })}`,
       "",
       "Kimdir bu telefonni sotib olmoqchi yoki sotmoqchi bo'lishi mumkin. Mijoz bilan bog'laning.",
     ].filter((l): l is string => l !== null);
