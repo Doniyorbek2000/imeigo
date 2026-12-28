@@ -79,7 +79,9 @@ test("an account is connected through its own owner's browser only and its token
   shared = [{ id: "ig-owner", username: "shop" }];
   assert.match((await as(stranger.owner, callback, back)).headers.get("location")!, /instagram=error/);
   assert.equal(calls.length, 0);
-  assert.match((await as(owner, callback, back)).headers.get("location")!, /instagram=ok/);
+  const twice = await Promise.all([as(owner, callback, back), as(owner, callback, back)]);
+  for (const r of twice) assert.match(r.headers.get("location")!, /instagram=ok/);
+  assert.equal(calls.filter((c) => c.url.pathname.endsWith("/oauth/access_token")).length, 1, "Meta takes a code once");
   const saved = await prisma.instagramAccount.findUniqueOrThrow({ where: { storeId: store.id } });
   assert.equal(saved.igUserId, "ig-owner");
   assert.ok(!saved.token.includes("client-token"));
