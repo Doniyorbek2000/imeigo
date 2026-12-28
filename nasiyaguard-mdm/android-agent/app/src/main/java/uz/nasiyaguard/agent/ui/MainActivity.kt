@@ -3,17 +3,22 @@ package uz.nasiyaguard.agent.ui
 import android.app.admin.DevicePolicyManager
 import android.content.ComponentName
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
+import android.provider.Settings
 import android.view.View
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.lifecycleScope
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.snackbar.Snackbar
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.json.JSONException
 import org.json.JSONObject
 import uz.nasiyaguard.agent.R
@@ -23,6 +28,7 @@ import uz.nasiyaguard.agent.data.model.DeviceStatus
 import uz.nasiyaguard.agent.policy.AgentPolicy
 import uz.nasiyaguard.agent.receiver.MyDeviceAdminReceiver
 import uz.nasiyaguard.agent.service.HeartbeatService
+import uz.nasiyaguard.agent.service.StoreLogo
 import uz.nasiyaguard.agent.ui.viewmodel.EnrollViewModel
 import uz.nasiyaguard.agent.ui.viewmodel.EnrollViewModelFactory
 import uz.nasiyaguard.agent.util.ImeiUtil
@@ -178,12 +184,34 @@ class MainActivity : AppCompatActivity() {
         lifecycleScope.launch {
             viewModel.installment.collectLatest { binding.showInstallment(it) }
         }
+
+        val dataStore = AgentDataStore(applicationContext)
+        lifecycleScope.launch {
+            dataStore.storeLogoFlow.collectLatest {
+                val logo = withContext(Dispatchers.IO) { StoreLogo(applicationContext, dataStore).load() }
+                if (logo == null) binding.imgStoreLogo.setImageResource(R.drawable.mdm_logo) else binding.imgStoreLogo.setImageBitmap(logo)
+            }
+        }
     }
 
     /** Phones set up by hand never went through the setup wizard's consent screen. */
     private suspend fun askConsentOnce() {
         val asked = AgentDataStore(applicationContext).isLocationAsked()
-        if (!asked && AgentPolicy(this).isDeviceOwner) askLocationConsent {}
+        if (!AgentPolicy(this).isDeviceOwner) return askOverlayPermission()
+        if (!asked) askLocationConsent {}
+    }
+
+    /** Set up by hand (no Device Owner): without this permission Android does not let the lock screen come back. */
+    private fun askOverlayPermission() {
+        if (Settings.canDrawOverlays(this)) return
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.overlay_title)
+            .setMessage(R.string.overlay_message)
+            .setNegativeButton(R.string.cancel, null)
+            .setPositiveButton(R.string.settings) { _, _ ->
+                startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.fromParts("package", packageName, null)))
+            }
+            .show()
     }
 
     // ── Lock screen ───────────────────────────────────────────────────────────

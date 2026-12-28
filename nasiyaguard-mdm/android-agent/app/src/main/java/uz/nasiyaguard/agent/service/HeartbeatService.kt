@@ -91,6 +91,7 @@ class HeartbeatService : Service() {
     private lateinit var fusedLocation: FusedLocationProviderClient
     private lateinit var policy: AgentPolicy
     private lateinit var updater: AgentUpdater
+    private lateinit var storeLogo: StoreLogo
     private lateinit var connectivity: ConnectivityManager
     private val heartbeatLock = Mutex()
 
@@ -109,6 +110,7 @@ class HeartbeatService : Service() {
         fusedLocation  = LocationServices.getFusedLocationProviderClient(applicationContext)
         policy         = AgentPolicy(applicationContext)
         updater        = AgentUpdater(applicationContext)
+        storeLogo      = StoreLogo(applicationContext, dataStore)
         connectivity   = getSystemService(ConnectivityManager::class.java)
 
         NasiyaFcmService.createNotificationChannels(applicationContext)
@@ -237,6 +239,7 @@ class HeartbeatService : Service() {
             longitude      = location?.longitude
         ).onSuccess { response ->
             policy.enforce(dataStore)
+            storeLogo.sync(response.installment?.storeLogo)
             if (policy.isDeviceOwner) updater.updateIfNewer(response.agentVersion, dataStore.getServerUrl().orEmpty())
             processPendingCommands(code, response.pendingCommands)
             if (AgentPolicy.isReleaseDue(dataStore.getPaidOffSince(), System.currentTimeMillis())) releasePhone()
@@ -263,6 +266,7 @@ class HeartbeatService : Service() {
 
     private suspend fun releasePhone() {
         policy.release()
+        storeLogo.clear()
         dataStore.clear()
         stopSelf()
     }

@@ -36,6 +36,7 @@ fun Installment.nextPayment(): ScheduledPayment? =
 fun ActivityMainBinding.showInstallment(it: Installment?) {
     val visibility = if (it == null) View.GONE else View.VISIBLE
     cardInstallment.visibility = visibility
+    tvStoreName.text = it?.storeName?.ifBlank { null } ?: root.context.getString(R.string.app_name)
     cardSchedule.visibility = if (it == null || it.schedule.isEmpty()) View.GONE else View.VISIBLE
     btnCallStoreMain.visibility = if (it?.storePhone.isNullOrBlank()) View.GONE else View.VISIBLE
     if (it == null) return
@@ -61,7 +62,6 @@ fun ActivityMainBinding.showInstallment(it: Installment?) {
     listTerms.addRow(context.getString(R.string.installment_down_payment), formatSum(it.downPayment))
     listTerms.addRow(context.getString(R.string.installment_price), formatSum(it.price))
     listTerms.addRow(context.getString(R.string.installment_sold_at), formatDay(it.soldAt))
-    listTerms.addRow(context.getString(R.string.installment_store), it.storeName)
 
     listSchedule.removeAllViews()
     it.schedule.forEach { payment ->

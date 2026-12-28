@@ -14,7 +14,7 @@ class InstallmentScreenTest {
     private fun entry(due: String, amount: Long, status: String = "PENDING") = ScheduledPayment(due, amount, status, null)
 
     private fun installment(remaining: Long, vararg schedule: ScheduledPayment) =
-        Installment("Phone", "Store", "+998", "2026-12-28T07:00:00.000Z", 600, 100, 500, 500 - remaining, remaining, schedule.toList())
+        Installment("Phone", "Store", "+998", null, "2026-12-28T07:00:00.000Z", 600, 100, 500, 500 - remaining, remaining, schedule.toList())
 
     @Test
     fun `the next payment is the oldest unpaid one and never more than the debt`() {

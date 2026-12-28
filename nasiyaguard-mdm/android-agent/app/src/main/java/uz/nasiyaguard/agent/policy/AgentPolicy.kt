@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
+import android.media.AudioManager
 import android.os.Build
 import android.os.UserManager
 import android.provider.Settings
@@ -48,6 +49,10 @@ class AgentPolicy(context: Context) {
             Manifest.permission.CALL_PHONE,
             Manifest.permission.POST_NOTIFICATIONS.takeIf { Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU }
         )
+
+        /** Ringing or talking on the phone network. Calls stay possible on a locked phone. */
+        fun isInCall(context: Context): Boolean =
+            context.getSystemService(AudioManager::class.java).mode.let { it == AudioManager.MODE_RINGTONE || it == AudioManager.MODE_IN_CALL }
 
         fun isReleaseDue(paidOffSince: Long?, now: Long): Boolean =
             paidOffSince != null && now - paidOffSince >= RELEASE_GRACE_MS
@@ -97,7 +102,7 @@ class AgentPolicy(context: Context) {
             // The network settings are reachable from the lock screen; adb must not be a way out of it.
             if (!BuildConfig.DEBUG) dpm.addUserRestriction(admin, UserManager.DISALLOW_DEBUGGING_FEATURES)
         }
-        if (LockActivity.isShowing) return
+        if (LockActivity.isShowing || isInCall(app)) return // a call is never covered; the next heartbeat locks
         app.startActivity(
             Intent(app, LockActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)

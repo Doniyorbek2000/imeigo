@@ -19,11 +19,36 @@
             android:orientation="vertical"
             android:gravity="center_horizontal"
             android:paddingHorizontal="32dp"
-            android:paddingTop="80dp"
+            android:paddingTop="40dp"
             android:paddingBottom="60dp">
+
+            <!-- The store the phone was bought from -->
+            <ImageView
+                android:id="@+id/imgLockStore"
+                android:layout_width="88dp"
+                android:layout_height="88dp"
+                android:importantForAccessibility="no"
+                android:background="@drawable/bg_circle"
+                android:backgroundTint="@android:color/white"
+                android:padding="16dp"
+                android:layout_marginBottom="8dp"
+                android:visibility="gone"/>
+
+            <TextView
+                android:id="@+id/tvLockStore"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:gravity="center"
+                android:textSize="20sp"
+                android:textStyle="bold"
+                android:textColor="@color/lock_text"
+                android:layout_marginBottom="24dp"
+                android:visibility="gone"
+                tools:text="T Group"/>
 
             <!-- Lock icon -->
             <ImageView
+                android:id="@+id/imgLock"
                 android:layout_width="80dp"
                 android:layout_height="80dp"
                 android:src="@android:drawable/ic_lock_idle_lock"
@@ -150,6 +175,14 @@
                 android:layout_marginBottom="12dp"
                 android:accessibilityLiveRegion="polite"
                 android:visibility="gone"/>
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnDial"
+                style="@style/Widget.MaterialComponents.Button.TextButton"
+                android:layout_width="match_parent"
+                android:layout_height="48dp"
+                android:text="@string/lock_dial_button"
+                android:textColor="@color/lock_text"/>
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnNetwork"

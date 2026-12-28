@@ -158,6 +158,7 @@ export interface LocalDemoDb {
   collectionNotes?: StoredCollectionNote[];
   /** Per-store Payme/Click keys, kept apart from `stores` so they never travel with a store object. */
   storeGateways?: Record<string, import("./store-gateway").StoreGateway>;
+  storeLogos?: Record<string, { png: string; updatedAt: string }>;
 }
 
 // ─── PostgreSQL reachability probe ───────────────────────────────────────────

@@ -81,6 +81,15 @@ model Store {
   expenses  Expense[]
   leads     Lead[]
   instagram InstagramAccount?
+  logo      StoreLogo?
+}
+
+/// Shown on the buyers' phones. Its own table, so the image is not read with every store row.
+model StoreLogo {
+  storeId   String   @id
+  store     Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  png       Bytes
+  updatedAt DateTime @updatedAt
 }
 
 model User {

@@ -54,6 +54,9 @@ object PrefsKeys {
     /** The buyer's installment as the server sent it (JSON), so the screen also works offline */
     val INSTALLMENT = stringPreferencesKey("installment")
 
+    /** Server path of the store logo that is saved in the app's files */
+    val STORE_LOGO = stringPreferencesKey("store_logo")
+
     /** Epoch ms of the last answer from the server */
     val LAST_SYNC_AT = longPreferencesKey("last_sync_at")
 

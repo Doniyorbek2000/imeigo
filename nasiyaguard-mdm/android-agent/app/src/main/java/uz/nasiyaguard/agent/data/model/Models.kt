@@ -66,6 +66,8 @@ data class Installment(
     @SerializedName("model")       val model: String,
     @SerializedName("storeName")   val storeName: String,
     @SerializedName("storePhone")  val storePhone: String,
+    /** Path of the store's logo on the server; a new picture gets a new path. */
+    @SerializedName("storeLogo")   val storeLogo: String?,
     @SerializedName("soldAt")      val soldAt: String,
     @SerializedName("price")       val price: Long,
     @SerializedName("downPayment") val downPayment: Long,

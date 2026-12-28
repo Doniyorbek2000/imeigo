@@ -2,6 +2,7 @@ import { effectivePaymentStatus } from "./payment-due";
 import { prisma } from "./prisma";
 import { getStoreById, toStoredDevice, toStoredSchedule, withDb, type StoredDevice, type StoredPaymentSchedule } from "./store";
 import { getStoreGateway, payLinks } from "./store-gateway";
+import { storeLogoPath } from "./store-logo";
 
 /** What was bought, for how much, and what has been paid when. `price` is the down payment plus the debt. */
 export interface InstallmentTerms {
@@ -54,8 +55,8 @@ function termsOf(d: StoredDevice, plans: StoredPaymentSchedule[], now: number): 
 
 /** The same terms for the agent on the phone itself: only this phone's, without the buyer's name or number. */
 export async function phoneInstallment(device: StoredDevice, now = Date.now()) {
-  const [store, plans] = await Promise.all([getStoreById(device.storeId), plansOf([device.id])]);
-  return { model: device.model, storeName: store?.name ?? "", storePhone: store?.phone ?? "", ...termsOf(device, plans, now) };
+  const [store, plans, storeLogo] = await Promise.all([getStoreById(device.storeId), plansOf([device.id]), storeLogoPath(device.storeId)]);
+  return { model: device.model, storeName: store?.name ?? "", storePhone: store?.phone ?? "", storeLogo, ...termsOf(device, plans, now) };
 }
 
 /** `phone` is "+998XXXXXXXXX", the number the IMEI app checked by SMS; devices are stored in that form. */

@@ -12,6 +12,7 @@
     <string name="enrollment_instructions">Do\'kon xodimi tomonidan taqdim etilgan QR kodni skanerlang yoki ro\'yxatdan o\'tkazish kodini kiriting.</string>
     
     <!-- Enrolled screen: the buyer's installment -->
+    <string name="protected_by">NasiyaGuard himoyasida</string>
     <string name="status_line">Holat: %s</string>
     <string name="last_sync">Oxirgi yangilanish: %s</string>
     <string name="enrolled_note">Ma\'lumotlar do\'kon bazasidan olinadi va o\'zi yangilanadi.</string>
@@ -24,7 +25,6 @@
     <string name="installment_down_payment">Boshlang\'ich to\'lov</string>
     <string name="installment_price">Telefon narxi (jami)</string>
     <string name="installment_sold_at">Olingan sana</string>
-    <string name="installment_store">Do\'kon</string>
     <string name="schedule_title">To\'lov jadvali</string>
     <string name="schedule_paid">To\'langan</string>
     <string name="schedule_paid_on">To\'langan: %s</string>
@@ -38,6 +38,7 @@
     <string name="lock_payment_button">To\'ladim, tekshirish</string>
     <string name="lock_amount_due">To\'lash kerak: %s</string>
     <string name="lock_check_hint">Serverdan tekshirilmoqda. To\'lov tushgan bo\'lsa, telefon ochiladi.</string>
+    <string name="lock_dial_button">Qo\'ng\'iroq qilish</string>
     <string name="lock_network_button">Internet sozlamalari</string>
     <string name="lock_emergency_button">Favqulodda qo\'ng\'iroq (112)</string>
     <string name="lock_cannot_exit">Xavfsizlik: Bu ekrandan chiqib bo\'lmaydi</string>
@@ -91,6 +92,10 @@
     <string name="consent_message">Bu telefon nasiyaga olingan. Qarz to\'liq to\'languncha do\'kon:\n\n• to\'lov kechiksa telefonni bloklay oladi (internet bo\'lmasa ham)\n• zavod holatiga qaytarish va sanani o\'zgartirishni cheklaydi\n• NasiyaGuard ilovasini yangilaydi\n• batareya va oxirgi aloqa vaqtini ko\'radi\n\nQarz to\'langach, cheklovlar bir sutkadan keyin butunlay olib tashlanadi.\n\nTelefon joylashuvini ham do\'konga ko\'rsatishga rozimisiz? Rozi bo\'lmasangiz ham telefon ishlayveradi.</string>
     <string name="consent_agree">Roziman</string>
     <string name="consent_decline">Joylashuvsiz davom etish</string>
+
+    <!-- Permission for phones set up by hand -->
+    <string name="overlay_title">Himoyani yoqing</string>
+    <string name="overlay_message">\"Boshqa ilovalar ustida ko\'rsatish\" ruxsatini bering. Usiz to\'lov kechikkanda qulf ekrani to\'liq ishlamaydi.</string>
 
     <!-- General -->
     <string name="ok">OK</string>

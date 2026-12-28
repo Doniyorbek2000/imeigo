@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback, useRef } from "react";
-import { Bell, Calendar, ClipboardList, Clock, CreditCard, KeyRound, Loader2, Lock, PhoneCall, Plus, QrCode, RefreshCw, Smartphone } from "lucide-react";
+import { Bell, Calendar, ClipboardList, Clock, CreditCard, Image as ImageIcon, KeyRound, Loader2, Lock, PhoneCall, Plus, QrCode, RefreshCw, Smartphone } from "lucide-react";
 import { BASE_PATH } from "@/lib/base-path";
 import { can } from "@/lib/access-rules";
 import { effectivePaymentStatus } from "@/lib/payment-due";
@@ -20,6 +20,7 @@ import { AutoLockSettings } from "@/components/dashboard/AutoLockSettings";
 import { CollectionsPanel } from "@/components/dashboard/CollectionsPanel";
 import { NoticeSettings } from "@/components/dashboard/NoticeSettings";
 import { GatewaySettings } from "@/components/dashboard/GatewaySettings";
+import { LogoSettings } from "@/components/dashboard/LogoSettings";
 import {
   formatMoney, type CommandLog, type DashboardData, type Device, type DeviceCommand, type PaymentSchedule,
 } from "@/components/dashboard/model";
@@ -610,6 +611,10 @@ export default function DashboardPage() {
 
       <PanelSection id="notices" title="Avtomatik xabarlar" icon={Bell}>
         <div className="p-5">{data?.store && <NoticeSettings enabled={data.store.autoNotices !== false} onSaved={loadData} />}</div>
+      </PanelSection>
+
+      <PanelSection id="logo" title="Do'kon logosi" icon={ImageIcon}>
+        <div className="p-5">{data?.store && <LogoSettings storeName={data.store.name} />}</div>
       </PanelSection>
 
       <PanelSection id="payments" title="Onlayn to'lov (Payme / Click)" icon={CreditCard}>

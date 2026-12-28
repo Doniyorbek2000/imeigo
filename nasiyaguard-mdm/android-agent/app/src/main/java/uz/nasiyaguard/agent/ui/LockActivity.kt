@@ -2,8 +2,11 @@ package uz.nasiyaguard.agent.ui
 
 import android.app.ActivityManager
 import android.app.admin.DevicePolicyManager
+import android.app.KeyguardManager
 import android.content.Intent
 import android.os.Bundle
+import android.os.PowerManager
+import android.os.SystemClock
 import android.provider.Settings
 import android.util.Log
 import android.view.View
@@ -11,13 +14,18 @@ import android.view.WindowManager
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import uz.nasiyaguard.agent.R
 import uz.nasiyaguard.agent.data.local.AgentDataStore
 import uz.nasiyaguard.agent.databinding.ActivityLockBinding
 import uz.nasiyaguard.agent.policy.AgentPolicy
 import uz.nasiyaguard.agent.service.HeartbeatService
+import uz.nasiyaguard.agent.service.StoreLogo
 import uz.nasiyaguard.agent.util.formatSum
 
 /**
@@ -31,6 +39,11 @@ class LockActivity : AppCompatActivity() {
 
     companion object {
         private const val TAG = "LockActivity"
+        private const val ECHO_MS = 1_000L
+        private const val RETURN_RETRY_MS = 3_000L
+
+        /** Time to dial a number or to join a Wi-Fi network before the lock screen comes back. */
+        private const val OUTSIDE_MS = 120_000L
         private const val EMERGENCY_NUMBER = "112"
 
         /** True while the lock screen is in front, so a heartbeat does not restart it. */
@@ -44,6 +57,8 @@ class LockActivity : AppCompatActivity() {
 
     /** The customer opened a call or network settings from here: do not cover it. */
     private var isLeavingOnPurpose = false
+    private var returnJob: Job? = null
+    private var returnedAt = -ECHO_MS
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -66,20 +81,35 @@ class LockActivity : AppCompatActivity() {
         super.onResume()
         isShowing = true
         isLeavingOnPurpose = false
+        returnJob?.cancel()
         enterLockTask()
     }
 
     override fun onPause() {
         super.onPause()
         isShowing = false
-        if (isLeavingOnPurpose || isFinishing || isLockTaskPermitted()) return
-        lifecycleScope.launch {
-            if (dataStore.isLocked()) {
+        if (isFinishing || isLockTaskPermitted()) return
+        returnJob?.cancel()
+        val isEcho = SystemClock.elapsedRealtime() - returnedAt < ECHO_MS
+        returnJob = lifecycleScope.launch { returnToFront(if (isLeavingOnPurpose) OUTSIDE_MS else if (isEcho) ECHO_MS else 0) }
+    }
+
+    /**
+     * Without lock task mode Home and Recents work, so the lock screen comes back by itself: at once, while Android
+     * still lets the app open a screen. Opening it again pauses it for a moment (over the phone's PIN screen always);
+     * answering that echo at once made an endless loop in which no button worked.
+     */
+    private suspend fun returnToFront(after: Long) {
+        delay(after)
+        while (dataStore.isLocked()) {
+            if (getSystemService(PowerManager::class.java).isInteractive && !AgentPolicy.isInCall(this)) {
+                returnedAt = SystemClock.elapsedRealtime()
                 startActivity(
-                    Intent(this@LockActivity, LockActivity::class.java)
+                    Intent(this, LockActivity::class.java)
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
                 )
             }
+            delay(RETURN_RETRY_MS)
         }
     }
 
@@ -106,6 +136,20 @@ class LockActivity : AppCompatActivity() {
             }
         }
         lifecycleScope.launch {
+            dataStore.installmentFlow.collectLatest { installment ->
+                binding.tvLockStore.text = installment?.storeName
+                binding.tvLockStore.visibility = if (installment?.storeName.isNullOrBlank()) View.GONE else View.VISIBLE
+            }
+        }
+        lifecycleScope.launch {
+            dataStore.storeLogoFlow.collectLatest {
+                val logo = withContext(Dispatchers.IO) { StoreLogo(applicationContext, dataStore).load() }
+                binding.imgLockStore.setImageBitmap(logo)
+                binding.imgLockStore.visibility = if (logo == null) View.GONE else View.VISIBLE
+                binding.imgLock.visibility = if (logo == null) View.VISIBLE else View.GONE // the buttons stay higher up
+            }
+        }
+        lifecycleScope.launch {
             val storePhone = dataStore.getStorePhone()
             if (!storePhone.isNullOrBlank()) {
                 binding.layoutStorePhone.visibility = View.VISIBLE
@@ -129,10 +173,23 @@ class LockActivity : AppCompatActivity() {
             binding.tvCheckHint.visibility = View.VISIBLE
         }
         binding.btnNetwork.setOnClickListener { openOutside(Intent(Settings.ACTION_WIRELESS_SETTINGS)) }
+        binding.btnDial.setOnClickListener { openOutside(Intent(Intent.ACTION_DIAL)) }
         binding.btnEmergency.setOnClickListener { openOutside(dialIntent(EMERGENCY_NUMBER)) }
     }
 
     private fun openOutside(intent: Intent) {
+        isLeavingOnPurpose = true
+        val keyguard = getSystemService(KeyguardManager::class.java)
+        if (!keyguard.isKeyguardLocked) return startOutside(intent)
+        // Over the phone's own PIN screen nothing else can open until the PIN is entered.
+        keyguard.requestDismissKeyguard(this, object : KeyguardManager.KeyguardDismissCallback() {
+            override fun onDismissSucceeded() = startOutside(intent)
+            override fun onDismissCancelled() { isLeavingOnPurpose = false }
+            override fun onDismissError() { isLeavingOnPurpose = false }
+        })
+    }
+
+    private fun startOutside(intent: Intent) {
         isLeavingOnPurpose = true
         try {
             startActivity(intent)

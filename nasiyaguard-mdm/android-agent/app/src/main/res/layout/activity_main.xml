@@ -192,22 +192,35 @@
             android:padding="20dp">
 
             <ImageView
-                android:layout_width="64dp"
-                android:layout_height="64dp"
+                android:id="@+id/imgStoreLogo"
+                android:layout_width="88dp"
+                android:layout_height="88dp"
                 android:src="@drawable/mdm_logo"
                 android:importantForAccessibility="no"
                 android:backgroundTint="@android:color/white"
                 android:background="@drawable/bg_circle"
-                android:padding="10dp"
+                android:padding="16dp"
                 android:layout_marginBottom="8dp"/>
+
+            <TextView
+                android:id="@+id/tvStoreName"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:gravity="center"
+                android:accessibilityHeading="true"
+                android:text="@string/app_name"
+                android:textSize="24sp"
+                android:textStyle="bold"
+                android:textColor="@color/md_theme_primary"
+                tools:text="T Group"/>
 
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="@string/app_name"
-                android:textSize="22sp"
-                android:textStyle="bold"
-                android:textColor="@color/md_theme_primary"/>
+                android:text="@string/protected_by"
+                android:textSize="13sp"
+                android:textColor="@color/md_theme_onSurfaceVariant"
+                android:layout_marginBottom="8dp"/>
 
             <TextView
                 android:id="@+id/tvEnrolledStatus"

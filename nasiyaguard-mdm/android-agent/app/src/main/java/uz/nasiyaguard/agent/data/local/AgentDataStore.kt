@@ -74,6 +74,14 @@ class AgentDataStore(private val context: Context) {
             }
         }
 
+    val storeLogoFlow: Flow<String?> = context.agentDataStore.data
+        .map { it[PrefsKeys.STORE_LOGO] }
+        .distinctUntilChanged()
+
+    suspend fun setStoreLogo(path: String?) {
+        context.agentDataStore.edit { it.setOrRemove(PrefsKeys.STORE_LOGO, path) }
+    }
+
     val lastSyncFlow: Flow<Long?> = context.agentDataStore.data
         .map { it[PrefsKeys.LAST_SYNC_AT] }
 
