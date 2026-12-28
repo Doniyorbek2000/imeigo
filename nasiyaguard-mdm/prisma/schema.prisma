@@ -80,6 +80,7 @@ model Store {
   cashMoves CashMove[]
   expenses  Expense[]
   leads     Lead[]
+  instagram InstagramAccount?
 }
 
 model User {
@@ -391,4 +392,47 @@ model Lead {
   updatedAt DateTime @updatedAt
 
   @@index([storeId, stage])
+}
+
+// ─── Instagram Direct (lib/instagram.ts) ──────────────────────────────────────
+
+model InstagramAccount {
+  id             String   @id @default(cuid())
+  storeId        String   @unique
+  store          Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  igUserId       String   @unique // what webhooks call `entry.id`
+  username       String
+  token          String // encrypted, see sealToken
+  tokenExpiresAt DateTime
+  tokenCheckedAt DateTime
+  threads        InstagramThread[]
+}
+
+model InstagramThread {
+  id        String    @id @default(cuid())
+  accountId String
+  account   InstagramAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  igsid     String // the customer, as this account sees them
+  name      String?
+  username  String?
+  lastText  String    @default("")
+  lastAt    DateTime
+  lastInAt  DateTime? // replies are allowed for 24 hours after it
+  unread    Int       @default(0)
+  messages  InstagramMessage[]
+
+  @@unique([accountId, igsid])
+  @@index([accountId, lastAt])
+}
+
+model InstagramMessage {
+  id        String   @id // Instagram's message id
+  threadId  String
+  thread    InstagramThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  isOut     Boolean
+  text      String
+  author    String? // who answered from the panel
+  createdAt DateTime
+
+  @@index([threadId, createdAt])
 }

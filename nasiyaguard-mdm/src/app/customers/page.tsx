@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Copy, Inbox, NotebookPen, Phone, Plus, Users } from "lucide-react";
 import { errorText, FullScreenLoader, logout, NoticeBar, type Notice } from "@/components/ui";
 import { PanelSection, PanelShell, SectionMessage, TBODY, TD, TH, THEAD_ROW } from "@/components/PanelShell";
+import { InstagramPanel } from "@/components/InstagramPanel";
 import { StoreAuthCard } from "@/components/StoreAuthCard";
 import { formatMoney, telHref, timeAgo } from "@/components/dashboard/model";
 import { FormDialog } from "@/components/shop/FormDialog";
@@ -43,7 +44,8 @@ export default function CustomersPage() {
   const [notice, setNotice] = useState<Notice>(null);
   const [stage, setStage] = useState<LeadStage>("NEW");
   const [segment, setSegment] = useState<CustomerRow["segment"]>("GOOD");
-  const [isAdding, setIsAdding] = useState(false);
+  /** Open "write a lead" form with the name to start from; null = closed. */
+  const [newLead, setNewLead] = useState<{ name: string; source: string } | null>(null);
   const [editing, setEditing] = useState<LeadRow | null>(null);
 
   const load = useCallback(async () => {
@@ -89,11 +91,13 @@ export default function CustomersPage() {
     <PanelShell
       caption="Mijozlar" title="Mijozlar" subtitle={data?.storeName ?? ""} email={data?.email ?? ""} role={data?.role} nav={[]}
       onLogout={() => void logout().then(() => setStatus("signed-out"))}
-      actions={data && <button type="button" onClick={() => setIsAdding(true)} className="btn-primary"><Plus aria-hidden className="h-4 w-4" />Murojaat yozish</button>}
+      actions={data && <button type="button" onClick={() => setNewLead({ name: "", source: SOURCES[0][0] })} className="btn-primary"><Plus aria-hidden className="h-4 w-4" />Murojaat yozish</button>}
     >
       <NoticeBar notice={notice} onClose={() => setNotice(null)} />
       {data && (
         <>
+          <InstagramPanel onNotice={setNotice} onLead={(name) => setNewLead({ name, source: "INSTAGRAM" })} />
+
           <PanelSection id="leads" title="Murojaatlar" icon={Inbox}>
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-4 text-sm">
               <p className="min-w-0 leading-5 text-muted">Ariza havolasi: <span className="break-all font-mono text-xs text-ink">{`${window.location.origin}${BASE_PATH}/lead/${data.storeId}`}</span></p>
@@ -143,12 +147,12 @@ export default function CustomersPage() {
           </PanelSection>
         </>
       )}
-      {isAdding && (
-        <FormDialog title="Murojaat yozish" icon={Inbox} submit="Saqlash" onClose={() => setIsAdding(false)}
-          fields={[{ key: "name", label: "Ismi" }, { key: "phone", label: "Telefoni", kind: "tel" }, { key: "source", label: "Qayerdan", options: SOURCES }, { key: "note", label: "Nima so'radi", optional: true }]}
+      {newLead && (
+        <FormDialog title="Murojaat yozish" icon={Inbox} submit="Saqlash" onClose={() => setNewLead(null)}
+          fields={[{ key: "name", label: "Ismi", initial: newLead.name }, { key: "phone", label: "Telefoni", kind: "tel" }, { key: "source", label: "Qayerdan", options: SOURCES, initial: newLead.source }, { key: "note", label: "Nima so'radi", optional: true }]}
           onSubmit={async (v) => {
             const failed = await send({ action: "add", ...v });
-            if (!failed) setIsAdding(false);
+            if (!failed) setNewLead(null);
             return failed;
           }} />
       )}

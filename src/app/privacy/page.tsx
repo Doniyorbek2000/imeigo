@@ -4,7 +4,7 @@ import { SITE_NAME } from "@/lib/seo";
 
 // Linked from the Play Store / App Store listings; keep it in step with what the app really collects.
 const CONTACT_EMAIL = "victorucbot@gmail.com";
-const UPDATED = "2026-12-14";
+const UPDATED = "2026-12-28";
 const OPERATOR_UZ = `"TGROUP" MChJ (STIR 312 963 267), Namangan viloyati, Chust tumani, Bofanda MFY, Xamid Olimjon ko'chasi, 115-uy`;
 const OPERATOR_EN = `TGROUP LLC (tax ID 312 963 267, D-U-N-S 319879785), 115 Xamid Olimjon street, Bofanda, Chust, Namangan region, Uzbekistan`;
 
@@ -28,6 +28,10 @@ const UZ: Section[] = [
       "\"Mening telefonlarim\" akkaunti: telefon raqamingiz, ismingiz, parolingiz (faqat xesh ko'rinishida), ixtiyoriy email va siz saqlagan telefonlarning IMEI/seriya raqamlari.",
       "O'g'irlik/yo'qotish xabari: IMEI, holat tavsifi va bog'lanish uchun telefon raqami. Raqamingizni faqat admin ko'radi.",
       "Nasiya do'konlari: do'kon nomi, manzil, telefon, STIR/JSHSHIR, shartnoma raqami va telefon IMEI'lari.",
+      "Do'kon panelidagi yozuvlar: xaridor va kafilning ismi, telefoni, to'lov jadvali va shartnomasi. Shartnomani ilovada imzolasangiz, imzo vaqti, IP manzil va qurilma turi dalil sifatida saqlanadi. Bu yozuvlarni o'sha do'kon ko'radi.",
+      "Do'konga ariza havolasi: siz yozgan ism, telefon raqami va izoh. Ular faqat o'sha do'konga ko'rinadi.",
+      "Do'kon xodimlari: ism, telefon, ish vaqti va oylik hisobi. Ish boshlanganda joylashuv bir marta do'kon joyi bilan solishtiriladi va saqlanmaydi.",
+      "Instagram ulangan do'konlar: do'konga yozgan mijozning Instagram ismi, foydalanuvchi nomi va xabarlari. Ular faqat o'sha do'kon javob berishi uchun ko'rsatiladi, reklama uchun ishlatilmaydi va sotilmaydi.",
       "Telefonga biriktirilgan raqamlar: egasining va ixtiyoriy ikkinchi SIM raqami. Ular faqat telefon yo'qolganda SMS-kod yuborish uchun ishlatiladi.",
       "Topilgan telefon xabari: topgan kishining ismi, telefon raqami va xabari. Ular telefon egasiga va adminga ko'rsatiladi.",
       "Hamyon: balans va to'ldirish/yechish tarixi. Payme yoki Click orqali to'lovda karta ma'lumotlari Payme yoki Click'da qoladi, biz ularni ko'rmaymiz va saqlamaymiz.",
@@ -63,6 +67,13 @@ const UZ: Section[] = [
     ],
   },
   {
+    title: "Instagram ma'lumotlarini o'chirish",
+    items: [
+      "Do'kon egasi: panelda \"Mijozlar\" → \"Instagram\" → \"Uzish\". Ulanish kaliti va paneldagi barcha yozishmalar darhol o'chiriladi.",
+      `Do'konga Instagram'da yozgan mijoz: ${CONTACT_EMAIL} manziliga Instagram foydalanuvchi nomingizni va do'kon nomini yozing. Yozishmangizni 30 kun ichida o'chiramiz.`,
+    ],
+  },
+  {
     title: "Bolalar",
     items: ["Xizmat 18 yoshdan kattalar uchun mo'ljallangan va bolalardan ataylab ma'lumot to'plamaydi."],
   },
@@ -80,6 +91,10 @@ const EN: Section[] = [
       "\"My phones\" account: phone number, name, password (stored only as a hash), optional email, and the IMEI/serial numbers of phones you save.",
       "Theft/loss reports: IMEI, a description and a contact phone number, visible only to our administrators.",
       "Installment stores: store name, address, phone, tax ID, contract number and device IMEIs.",
+      "Store panel records: the buyer's and guarantor's name, phone, payment schedule and contract. If you sign a contract in the app, the time, IP address and device type are kept as proof. Only that store sees these records.",
+      "Store request form: the name, phone number and note you enter. Only that store sees them.",
+      "Store staff: name, phone, working hours and pay. When work starts, the location is compared once with the shop's place and is not stored.",
+      "Stores that connect Instagram: the Instagram name, username and messages of customers who write to the store. They are shown only to that store so it can reply, and are never sold or used for advertising.",
       "Numbers linked to a phone: the holder's and an optional second SIM number, used only to send an SMS code when the phone is lost.",
       "Found-phone messages: the finder's name, phone number and message, shown to the phone's owner and our administrators.",
       "Wallet: balance and top-up/charge history. When paying with Payme or Click, card details stay with Payme or Click; we never see or store them.",
@@ -112,6 +127,13 @@ const EN: Section[] = [
       "In the app or on the website: \"My phones\" → \"Delete account\" → enter your password. Your account, saved phones and sign-in data are deleted immediately and permanently.",
       "Published theft reports remain without your name so buyers are still warned.",
       `If you cannot sign in, email ${CONTACT_EMAIL} with your phone number and we will delete the account within 30 days.`,
+    ],
+  },
+  {
+    title: "Deleting Instagram data",
+    items: [
+      "Store owner: in the panel open \"Mijozlar\" → \"Instagram\" → \"Uzish\" (disconnect). The access token and every stored conversation are deleted at once.",
+      `Customer who wrote to a store on Instagram: email your Instagram username and the store's name to ${CONTACT_EMAIL}. We delete the conversation within 30 days.`,
     ],
   },
   {
