@@ -110,6 +110,9 @@ function InstallmentCard({ it }: { it: BuyerInstallment }) {
         >
           <div className="h-full rounded-full bg-gradient-to-r from-teal-600 to-emerald-400" style={{ width: `${percent}%` }} />
         </div>
+        <p className="mt-1.5 text-xs tabular-nums text-slate-600 dark:text-slate-400">
+          {m.paid}: {som(it.paidAmount)} / {som(it.totalDebt)}
+        </p>
       </div>
 
       {it.status === "LOCKED" && (
