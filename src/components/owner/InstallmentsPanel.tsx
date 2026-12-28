@@ -178,7 +178,7 @@ function InstallmentCard({ it }: { it: BuyerInstallment }) {
           </summary>
           <ol className="divide-y divide-slate-100 dark:divide-slate-800">
             {it.schedule.map((s, i) => (
-              <li key={i} className="grid grid-cols-[1fr_auto_6.5rem] items-center gap-3 py-1.5">
+              <li key={i} className="grid grid-cols-[1fr_auto_6rem] items-center gap-2 py-1.5">
                 <span className="tabular-nums">{day(s.dueDate)}</span>
                 <span className="whitespace-nowrap text-right tabular-nums">{som(s.amount)}</span>
                 <span
