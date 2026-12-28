@@ -7,7 +7,6 @@
     <string name="enrollment_title">Qurilmani Ro\'yxatdan O\'tkazish</string>
     <string name="enrollment_subtitle">Nasiya to\'lovini ta\'minlash uchun bu telefon xavfsizligi ta\'minlanmoqda</string>
     <string name="enrollment_code_label">Ro\'yxatdan o\'tkazish kodi</string>
-    <string name="enrollment_code_hint">ENC-XXXXXXXXXXXX</string>
     <string name="enrollment_button_activate">Faollashtirish</string>
     <string name="enrollment_button_scan_qr">QR Kod Skanerlash</string>
     <string name="enrollment_instructions">Do\'kon xodimi tomonidan taqdim etilgan QR kodni skanerlang yoki ro\'yxatdan o\'tkazish kodini kiriting.</string>

@@ -114,7 +114,6 @@
                     android:id="@+id/etEnrollmentCode"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:hint="@string/enrollment_code_hint"
                     android:inputType="textNoSuggestions|textVisiblePassword"
                     android:maxLines="1"
                     android:imeOptions="actionDone"
