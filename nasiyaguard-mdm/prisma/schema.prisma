@@ -73,6 +73,7 @@ model Store {
   sales     Sale[]
   shifts    Shift[]
   cashMoves CashMove[]
+  expenses  Expense[]
 }
 
 model User {
@@ -263,6 +264,7 @@ model Sale {
   kind          String // CASH | INSTALLMENT
   model         String
   imei          String?
+  deviceId      String? // Device.id of an installment sale; not a relation, the sale outlives a deleted device
   qty           Int
   price         Int // one piece
   cost          Int // one piece, at the time of the sale
@@ -308,4 +310,19 @@ model CashMove {
 
   @@index([shiftId])
   @@index([storeId, createdAt])
+}
+
+model Expense {
+  id         String   @id @default(cuid())
+  storeId    String
+  store      Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  category   String // lib/expense-categories.ts
+  amount     Int
+  note       String
+  author     String
+  spentOn    DateTime
+  isFromTill Boolean  @default(false) // booked together with a till OUT, so it is not deletable on its own
+  createdAt  DateTime @default(now())
+
+  @@index([storeId, spentOn])
 }

@@ -127,6 +127,7 @@ async function reportText(store: StoredStore, now: number): Promise<string> {
     `📊 ${store.name}: kunlik hisobot, ${dayText(new Date(now).toISOString())}`,
     "",
     `🗂 Yangi nasiya: ${r.newSales.count} ta, ${money(r.newSales.sum)}`,
+    ...(r.cashSales.count > 0 ? [`🛒 Naqd savdo: ${r.cashSales.count} ta, ${money(r.cashSales.sum)}`] : []),
     `💰 To'lovlar: ${r.payments.count} ta, ${money(r.payments.sum)}`,
     `⚠️ Muddati o'tgan: ${r.overdue.count} ta mijoz, ${money(r.overdue.sum)}`,
     `📅 Ertaga kutilmoqda: ${r.tomorrow.count} ta, ${money(r.tomorrow.sum)}`,

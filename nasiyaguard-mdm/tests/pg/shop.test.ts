@@ -77,7 +77,7 @@ test("an installment sale takes the phone from stock and the down payment into t
   const { main } = await newStore();
   await openShift(main, 0, "Ali");
   await addStock(main, phone("356938035643809"));
-  await bookInstallmentSale(main, { imei: "356938035643809", model: "Phone", debt: 1_400_000, downPayment: 300_000, seller: "Ali" });
+  await bookInstallmentSale(main, { deviceId: "d1", imei: "356938035643809", model: "Phone", debt: 1_400_000, downPayment: 300_000, seller: "Ali" });
   const state = await shopState(main, true);
   assert.deepEqual([state.stock.length, state.shift?.cash, state.sales[0].kind, state.sales[0].profit], [0, 300_000, "INSTALLMENT", 700_000]);
 });

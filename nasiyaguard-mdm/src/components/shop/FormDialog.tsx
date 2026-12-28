@@ -8,7 +8,7 @@ export interface Field {
   key: string;
   label: string;
   /** "money" and "count" send whole numbers. */
-  kind?: "text" | "money" | "count" | "tel" | "imei";
+  kind?: "text" | "money" | "count" | "tel" | "imei" | "date";
   options?: [value: string, label: string][];
   initial?: string;
   optional?: boolean;
@@ -62,7 +62,7 @@ export function FormDialog({ title, icon, submit, fields, hint, onSubmit, onClos
               ) : f.kind === "imei" ? (
                 <input {...common} inputMode="numeric" pattern="\d{15}" maxLength={15} title="15 ta raqam" />
               ) : (
-                <input {...common} type={f.kind === "tel" ? "tel" : "text"} maxLength={200} autoComplete="off" />
+                <input {...common} type={f.kind === "tel" || f.kind === "date" ? f.kind : "text"} maxLength={200} autoComplete="off" />
               )}
             </div>
           );

@@ -138,7 +138,7 @@ export async function returnSale(storeId: string, saleId: string, author: string
 /** An installment sale: takes the phone off the shelf (when it was in stock) and the down payment into the open till. */
 export async function bookInstallmentSale(
   place: Place,
-  sale: { imei: string; model: string; debt: number; downPayment: number; seller: string }
+  sale: { deviceId: string; imei: string; model: string; debt: number; downPayment: number; seller: string }
 ): Promise<void> {
   await prisma.$transaction(async (tx) => {
     if (sale.downPayment > 0) {
@@ -150,7 +150,7 @@ export async function bookInstallmentSale(
     await tx.sale.create({
       data: {
         storeId: place.storeId, branchId: item.branchId, itemId: item.id, kind: "INSTALLMENT", model: item.model, imei: item.imei,
-        qty: 1, price: sale.debt + sale.downPayment, cost: item.cost, seller: sale.seller,
+        deviceId: sale.deviceId, qty: 1, price: sale.debt + sale.downPayment, cost: item.cost, seller: sale.seller,
       },
     });
   });
@@ -173,10 +173,15 @@ export async function openShift(place: Place, openingCash: number, openedBy: str
   }
 }
 
-/** `amount` above zero puts cash in, below zero takes it out. */
-export async function moveCash(place: Place, amount: number, note: string, author: string): Promise<void> {
+/** `amount` above zero puts cash in, below zero takes it out. With `category` the money taken is also an expense. */
+export async function moveCash(place: Place, amount: number, note: string, author: string, category: string | null = null): Promise<void> {
   const move = { kind: amount > 0 ? "IN" : "OUT", method: "CASH", amount, note, author };
-  if (!(await prisma.$transaction((tx) => addMove(tx, place, move)))) throw new ShopError(NO_SHIFT);
+  await prisma.$transaction(async (tx) => {
+    if (!(await addMove(tx, place, move))) throw new ShopError(NO_SHIFT);
+    if (category && amount < 0) {
+      await tx.expense.create({ data: { storeId: place.storeId, category, amount: -amount, note, author, spentOn: new Date(), isFromTill: true } });
+    }
+  });
 }
 
 export async function closeShift(place: Place, countedCash: number, closedBy: string): Promise<{ expected: number; counted: number }> {

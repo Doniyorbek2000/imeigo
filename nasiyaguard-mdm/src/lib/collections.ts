@@ -103,6 +103,8 @@ export interface DailyReport {
   overdue: { count: number; sum: number };
   tomorrow: { count: number; sum: number };
   promises: { total: number; kept: number };
+  /** Paid at once in the shop today; empty for stores that do not use it. */
+  cashSales: { count: number; sum: number };
 }
 
 export async function dailyReport(storeId: string, now = Date.now()): Promise<DailyReport> {
@@ -112,7 +114,13 @@ export async function dailyReport(storeId: string, now = Date.now()): Promise<Da
   const isOpen = new Set(devices.filter((d) => d.status !== "PAID_OFF").map((d) => d.id));
   const promised = (await listCollectionNotes(devices.map((d) => d.id))).filter((n) => n.promiseDate && tashkentDay(Date.parse(n.promiseDate)) === today);
   const kept = promised.filter((n) => promiseState(n, schedules.filter((s) => s.deviceId === n.deviceId), now) === "KEPT");
+  const start = tashkentDayStart(now);
+  const sales = await withDb(
+    () => prisma.sale.findMany({ where: { storeId, kind: "CASH", returnedAt: null, createdAt: { gte: new Date(start), lt: new Date(start + DAY_MS) } }, select: { price: true, qty: true } }),
+    () => []
+  );
   return {
+    cashSales: total(sales.map((s) => s.price * s.qty)),
     newSales: total(devices.filter((d) => tashkentDay(Date.parse(d.createdAt)) === today).map((d) => d.totalDebt)),
     payments: total(schedules.filter((s) => s.status === "PAID" && s.paidAt && tashkentDay(Date.parse(s.paidAt)) === today).map((s) => s.amount)),
     overdue: total((await collectionRows(storeId, now)).filter((r) => r.daysLate > 0).map((r) => r.overdue)),

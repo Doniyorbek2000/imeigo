@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireStore, type StoreAccess } from "@/lib/access";
 import { can } from "@/lib/access-rules";
+import { EXPENSE_CATEGORIES } from "@/lib/expense-categories";
 import { normalizeImei } from "@/lib/imei";
 import {
   addBranch, addStock, closeShift, isOwnBranch, moveCash, moveStock, openShift, PAY_METHODS, removeStock, returnSale,
@@ -81,7 +82,10 @@ async function run(action: string, access: StoreAccess, body: Record<string, unk
     case "cash": {
       const amount = whole(body.amount, "Summa", -MAX_SUM);
       if (amount === 0) throw new ShopError("Summa kiriting");
-      return moveCash(place, amount, need(body.note, "Izoh"), author);
+      // "" = not an expense: handed to the owner or the bank, paid to a supplier.
+      const category = text(body.category);
+      if (category && !Object.hasOwn(EXPENSE_CATEGORIES, category)) throw new ShopError("Chiqim turini tanlang");
+      return moveCash(place, amount, need(body.note, "Izoh"), author, category || null);
     }
     case "sell": {
       const method = body.method as PayMethod;
