@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
 import { Download, X } from "lucide-react";
 
 // Not in TS's DOM lib: Chromium-only event that lets the page trigger the install dialog.
@@ -24,6 +25,7 @@ function isIosSafari(): boolean {
 
 /** Mobile-only banner offering to install the store panel as an app (Android prompt, iOS instructions). */
 export function InstallPrompt() {
+  const pathname = usePathname();
   const [installEvent, setInstallEvent] = useState<InstallEvent | null>(null);
   const [showIosHint, setShowIosHint] = useState(false);
   const [isDismissed, setIsDismissed] = useState(true);
@@ -67,7 +69,8 @@ export function InstallPrompt() {
     if (outcome === "accepted") setIsDismissed(true);
   };
 
-  if (isDismissed || (!installEvent && !showIosHint)) return null;
+  // A shop's customer has no use for the panel, and the banner covered the request form's button.
+  if (/^\/(lead|contract)\//.test(pathname) || isDismissed || (!installEvent && !showIosHint)) return null;
 
   return (
     <aside
