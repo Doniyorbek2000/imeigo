@@ -117,6 +117,8 @@ class MainActivity : AppCompatActivity() {
             }
             binding.tilEnrollmentCode.error = null
             AgentPolicy(this).applyManaged() // grants the permission the IMEI needs
+            // Asked before the phone is bound: afterwards nobody at the counter would come back to it.
+            if (askOverlayPermission()) return@setOnClickListener
             val imei = ImeiUtil.getImei(this)
             requestDeviceAdminIfNeeded {
                 viewModel.enroll(code, imei)
@@ -196,14 +198,17 @@ class MainActivity : AppCompatActivity() {
 
     /** Phones set up by hand never went through the setup wizard's consent screen. */
     private suspend fun askConsentOnce() {
-        val asked = AgentDataStore(applicationContext).isLocationAsked()
-        if (!AgentPolicy(this).isDeviceOwner) return askOverlayPermission()
-        if (!asked) askLocationConsent {}
+        val dataStore = AgentDataStore(applicationContext)
+        if (AgentPolicy(this).isDeviceOwner) {
+            if (!dataStore.isLocationAsked()) askLocationConsent {}
+        } else if (dataStore.getDeviceStatus() != DeviceStatus.PAID_OFF && !askOverlayPermission()) {
+            requestDeviceAdminIfNeeded {} // switched off in the settings: ask for it again
+        }
     }
 
-    /** Set up by hand (no Device Owner): without this permission Android does not let the lock screen come back. */
-    private fun askOverlayPermission() {
-        if (Settings.canDrawOverlays(this)) return
+    /** Set up by hand (no Device Owner): without this permission Android does not let the lock screen come back. True when it had to ask. */
+    private fun askOverlayPermission(): Boolean {
+        if (AgentPolicy(this).isDeviceOwner || Settings.canDrawOverlays(this)) return false
         MaterialAlertDialogBuilder(this)
             .setTitle(R.string.overlay_title)
             .setMessage(R.string.overlay_message)
@@ -212,6 +217,7 @@ class MainActivity : AppCompatActivity() {
                 startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.fromParts("package", packageName, null)))
             }
             .show()
+        return true
     }
 
     // ── Lock screen ───────────────────────────────────────────────────────────

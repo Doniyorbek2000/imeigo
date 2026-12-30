@@ -236,7 +236,8 @@ class HeartbeatService : Service() {
             enrollmentCode = code,
             batteryPercent = getBatteryPercent(),
             latitude       = location?.latitude,
-            longitude      = location?.longitude
+            longitude      = location?.longitude,
+            isProtected    = policy.isProtected
         ).onSuccess { response ->
             policy.enforce(dataStore)
             storeLogo.sync(response.installment?.storeLogo)

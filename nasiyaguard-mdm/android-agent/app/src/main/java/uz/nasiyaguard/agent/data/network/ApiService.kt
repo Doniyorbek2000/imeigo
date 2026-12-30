@@ -36,7 +36,9 @@ interface ApiService {
         @Query("code")    code: String,
         @Query("battery") battery: Int,
         @Query("lat")     latitude: Double? = null,
-        @Query("lon")     longitude: Double? = null
+        @Query("lon")     longitude: Double? = null,
+        /** 1 when the lock screen can hold, 0 when the customer can leave it. */
+        @Query("protected") isProtected: Int
     ): Response<DeviceStatusResponse>
 
     /**

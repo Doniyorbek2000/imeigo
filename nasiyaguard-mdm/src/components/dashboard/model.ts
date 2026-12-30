@@ -19,6 +19,7 @@ export interface Device {
   latitude: number | null;
   longitude: number | null;
   lockMessage: string | null;
+  isProtected?: boolean | null;
   storeId: string;
 }
 

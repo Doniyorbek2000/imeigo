@@ -6,6 +6,7 @@ import type { AddressInfo } from "node:net";
 import { NextRequest } from "next/server";
 import { MDM_SESSION_COOKIE, signMdmJwt } from "../../src/lib/auth";
 import { prisma } from "../../src/lib/prisma";
+import { retryRefunds } from "../../src/lib/imego";
 import { openShift, returnSale, sellForCash, shopState } from "../../src/lib/shop";
 import { GET as shopGet, POST as shopPost } from "../../src/app/api/shop/route";
 import { POST as installment } from "../../src/app/api/dashboard/route";
@@ -14,7 +15,8 @@ process.env.ENABLE_DEMO_FALLBACK = "false";
 process.env.MDM_BOT_SECRET = "pg-test-secret";
 
 /** Stands in for the IMEGO web app: one wallet, charged and refunded by ref. */
-const web = { balance: 0, paid: new Map<string, number>(), isDown: false, calls: [] as Record<string, unknown>[] };
+const web = { balance: 0, paid: new Map<string, number>(), isDown: false, isSlow: false, calls: [] as Record<string, unknown>[] };
+let late = () => {};
 const server = createServer((req, res) => {
   let raw = "";
   req.on("data", (d) => (raw += d));
@@ -38,6 +40,14 @@ const server = createServer((req, res) => {
     }
     if (body.action === "handover-confirm" && body.code !== "1234") return send(409, { error: "INVALID_CODE" });
     if (web.balance < 2000) return send(409, { error: "INSUFFICIENT_FUNDS", price: 2000, balance: web.balance });
+    if (web.isSlow) {
+      // The answer is lost, the refund finds nothing yet, and only then does the charge go through.
+      late = () => {
+        web.balance -= 2000;
+        web.paid.set(body.ref, 2000);
+      };
+      return send(500, {});
+    }
     web.balance -= 2000;
     web.paid.set(body.ref, 2000);
     return send(200, { charged: 2000, buyer: "B*** K***, +998 ** *** ** 67" });
@@ -47,7 +57,8 @@ server.listen(0, "127.0.0.1");
 beforeEach(async () => {
   if (!server.listening) await new Promise((resolve) => server.once("listening", resolve));
   process.env.WEB_INTERNAL_URL = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-  Object.assign(web, { balance: 10_000, paid: new Map(), isDown: false, calls: [] });
+  Object.assign(web, { balance: 10_000, paid: new Map(), isDown: false, isSlow: false, calls: [] });
+  await prisma.pendingRefund.deleteMany();
 });
 after(async () => {
   server.closeAllConnections();
@@ -132,6 +143,47 @@ test("removing a phone is paid, accessories are free", async () => {
   assert.equal(web.balance, 10_000);
   assert.equal((await post({ action: "remove-stock", itemId: (await itemOf(A)).id })).status, 200);
   assert.equal(web.balance, 8000);
+});
+
+test("a phone sold and brought back can be taken out of the stock; its sale stays in the history", async () => {
+  const { main, scan, itemOf, post } = await newStore();
+  await scan(A);
+  const { id } = await itemOf(A);
+  await post(sell(id));
+  await returnSale(main.storeId, (await shopState(main, true)).sales[0].id, "O");
+  assert.equal((await post({ action: "remove-stock", itemId: id })).status, 200);
+  assert.equal(web.balance, 8000);
+  const state = await shopState(main, true);
+  assert.deepEqual([state.stock.length, state.sales.length], [0, 1]);
+  assert.equal((await post({ action: "remove-stock", itemId: id })).status, 409, "already gone");
+  assert.equal(web.balance, 8000);
+  assert.equal((await scan(A)).data.added, 1, "the same phone can come in again");
+});
+
+test("a refund IMEGO did not hear is repeated until it is given back, once", async () => {
+  const { main, scan, itemOf, post } = await newStore();
+  const soon = () => Date.now() + 120_000;
+  await scan(A);
+  const { id } = await itemOf(A);
+  await post(sell(id));
+  web.isDown = true;
+  await returnSale(main.storeId, (await shopState(main, true)).sales[0].id, "O");
+  await assert.rejects(retryRefunds(soon()));
+  assert.equal(await prisma.pendingRefund.count(), 1, "kept while IMEGO is down");
+  web.isDown = false;
+  await retryRefunds();
+  assert.equal(web.balance, 8000, "a fresh one waits its minute");
+  await retryRefunds(soon());
+  await retryRefunds(soon());
+  assert.equal(web.balance, 10_000);
+  assert.equal(await prisma.pendingRefund.count(), 0);
+
+  web.isSlow = true;
+  assert.equal((await post(sell(id))).status, 409);
+  late();
+  assert.equal(web.balance, 8000);
+  await retryRefunds(soon());
+  assert.equal(web.balance, 10_000, "charged after the refund had passed");
 });
 
 test("a phone registered to its buyer: one fee, no IMEI shown, and it comes back with their code", async () => {

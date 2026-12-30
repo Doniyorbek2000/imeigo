@@ -71,13 +71,15 @@ class AgentRepository(private val dataStore: AgentDataStore) {
         enrollmentCode: String,
         batteryPercent: Int,
         latitude: Double?,
-        longitude: Double?
+        longitude: Double?,
+        isProtected: Boolean
     ): Result<DeviceStatusResponse> = runCatching {
         val response = ApiClient.service.getStatus(
             code      = enrollmentCode,
             battery   = batteryPercent,
             latitude  = latitude,
-            longitude = longitude
+            longitude = longitude,
+            isProtected = if (isProtected) 1 else 0
         )
         val body = response.body()
             ?: releasedByStore(response)

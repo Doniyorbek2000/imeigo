@@ -78,6 +78,8 @@ export interface StoredDevice {
   latitude: number | null;
   longitude: number | null;
   lockMessage: string | null;
+  /** Whether the agent can hold its lock screen; null when it never said. */
+  isProtected?: boolean | null;
   storeId: string;
   createdAt: string;
 }
@@ -581,6 +583,7 @@ export async function updateDeviceHeartbeat(raw: {
   batteryPercent?: number;
   latitude?: number;
   longitude?: number;
+  isProtected?: boolean;
 }): Promise<StoredDevice | null> {
   // Agent input: battery is an Int column (a fraction would throw), coordinates must be real ones.
   const inRange = (v: number | undefined, max: number) => (v !== undefined && Math.abs(v) <= max ? v : undefined);
@@ -591,6 +594,7 @@ export async function updateDeviceHeartbeat(raw: {
       raw.batteryPercent === undefined ? undefined : Math.min(100, Math.max(0, Math.round(raw.batteryPercent))),
     latitude: hasFix ? raw.latitude : undefined,
     longitude: hasFix ? raw.longitude : undefined,
+    isProtected: raw.isProtected,
   };
   return withDb(
     async () => {
@@ -605,6 +609,7 @@ export async function updateDeviceHeartbeat(raw: {
           batteryPercent: data.batteryPercent,
           latitude: data.latitude,
           longitude: data.longitude,
+          isProtected: data.isProtected,
         },
       });
       return toStoredDevice(d);
@@ -618,6 +623,7 @@ export async function updateDeviceHeartbeat(raw: {
         batteryPercent: data.batteryPercent ?? db.devices[idx].batteryPercent,
         latitude: data.latitude ?? db.devices[idx].latitude,
         longitude: data.longitude ?? db.devices[idx].longitude,
+        isProtected: data.isProtected ?? db.devices[idx].isProtected,
       };
       writeDemoDb(db);
       return db.devices[idx];
@@ -1262,6 +1268,7 @@ export function toStoredDevice(d: {
   latitude: number | null;
   longitude: number | null;
   lockMessage: string | null;
+  isProtected?: boolean | null;
   imei2?: string | null;
   registrySynced?: boolean;
   storeId: string;
@@ -1288,6 +1295,7 @@ export function toStoredDevice(d: {
     latitude: d.latitude,
     longitude: d.longitude,
     lockMessage: d.lockMessage,
+    isProtected: d.isProtected ?? null,
     storeId: d.storeId,
     createdAt: d.createdAt.toISOString(),
   };

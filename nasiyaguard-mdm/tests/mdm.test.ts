@@ -349,6 +349,25 @@ test("a phone the store deleted is told explicitly that it is released", async (
   assert.equal((await res.json()).released, true);
 });
 
+test("the panel learns whether the phone can hold its lock screen; an older agent changes nothing", async () => {
+  const { GET } = await import("../src/app/api/device/status/route");
+  const { NextRequest } = await import("next/server");
+  const { findDeviceById } = await import("../src/lib/store");
+  const device = await enrollDevice({
+    imei: randomImei(), serialNumber: "SN-PROT", model: "Test Phone", platform: "ANDROID",
+    customerName: "Test", customerPhone: "+998900000000", totalDebt: 100_000, storeId: "store-001",
+  });
+  assert.ok(device && device !== "NO_CREDITS");
+  const beat = async (extra: string) => {
+    await GET(new NextRequest(`http://x/api/device/status?code=${device.enrollmentCode}&battery=50${extra}`));
+    return (await findDeviceById(device.id))?.isProtected ?? null;
+  };
+  assert.equal(await beat(""), null);
+  assert.equal(await beat("&protected=0"), false);
+  assert.equal(await beat(""), false);
+  assert.equal(await beat("&protected=1"), true);
+});
+
 test("the provisioning QR carries what the Android setup wizard needs", async () => {
   const { generateProvisioningQr } = await import("../src/lib/provisioning");
   const { json } = await generateProvisioningQr({

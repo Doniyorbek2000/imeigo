@@ -142,6 +142,7 @@ model Device {
   latitude       Float?
   longitude      Float?
   lockMessage    String?
+  isProtected    Boolean? // the agent can hold its lock screen; null until an agent that reports it connects
   registrySynced Boolean        @default(true) // false = last push to the IMEI registry failed; retried in the background
   storeId        String
   store          Store          @relation(fields: [storeId], references: [id], onDelete: Cascade)
@@ -302,6 +303,13 @@ model Sale {
   createdAt     DateTime  @default(now())
 
   @@index([storeId, createdAt])
+}
+
+// An IMEGO fee that must go back but may not have yet; repeated from the server's timer (see lib/imego.ts).
+model PendingRefund {
+  ref       String   @id
+  webUserId String
+  createdAt DateTime @default(now())
 }
 
 model Shift {

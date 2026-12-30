@@ -16,7 +16,7 @@ function optionalNumber(v: string | null): number | undefined {
 }
 
 /**
- * GET /api/device/status?code=ENC-...&battery=72&lat=41.3&lon=69.2
+ * GET /api/device/status?code=ENC-...&battery=72&lat=41.3&lon=69.2&protected=1
  * Agent heartbeat (every 5 min). Returns device status, the buyer's installment and pending commands.
  */
 export async function GET(req: NextRequest) {
@@ -26,6 +26,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "code param required" }, { status: 400 });
   }
 
+  const isProtected = params.get("protected"); // agents before 1.0.3 do not send it
   const battery = optionalNumber(params.get("battery"));
   if (battery !== undefined) {
     await updateDeviceHeartbeat({
@@ -33,6 +34,7 @@ export async function GET(req: NextRequest) {
       batteryPercent: battery,
       latitude: optionalNumber(params.get("lat")),
       longitude: optionalNumber(params.get("lon")),
+      isProtected: isProtected === null ? undefined : isProtected === "1",
     });
   }
 

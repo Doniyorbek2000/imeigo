@@ -12,6 +12,9 @@ const TIMEOUT_MS = 8000;
 const SMS_TIMEOUT_MS = 15_000;
 /** The page must not wait long for a balance it can show without. */
 const BALANCE_TIMEOUT_MS = 2500;
+/** Longer than any charge can still be under way. */
+const REFUND_RETRY_AFTER_MS = 60_000;
+const REFUND_BATCH = 100;
 /** Room for one web call inside a transaction, plus other sellers waiting for the same till. */
 export const PAID_TX = { maxWait: 10_000, timeout: 20_000 };
 
@@ -82,9 +85,31 @@ async function payerOf(storeId: string): Promise<string | null> {
   return owner?.webUserId ?? null;
 }
 
+/** Gives the fee back now, or leaves it to retryRefunds(). Never throws. */
 async function refund(webUserId: string, ref: string): Promise<void> {
-  // Logged with its ref, so an admin can give the money back by hand if the web app is down.
-  await post({ action: "refund", webUserId, ref }).catch(() => console.error("[imego] refund failed", ref));
+  try {
+    const done = await post({ action: "refund", webUserId, ref });
+    if (!done || Number(done.refunded) > 0) return;
+  } catch {
+    console.error("[imego] refund postponed", ref);
+  }
+  // Nothing given back also means: ask once more, a charge whose answer was lost may still be on its way.
+  await prisma.pendingRefund
+    .upsert({ where: { ref }, create: { ref, webUserId }, update: {} })
+    .catch((err) => console.error("[imego] refund lost", ref, err));
+}
+
+/** Repeats the postponed refunds. IMEGO gives a ref back only once, so asking again is safe. */
+export async function retryRefunds(now = Date.now()): Promise<void> {
+  const before = new Date(now - REFUND_RETRY_AFTER_MS);
+  const rows = await withDb(
+    () => prisma.pendingRefund.findMany({ where: { createdAt: { lt: before } }, orderBy: { createdAt: "asc" }, take: REFUND_BATCH }),
+    () => []
+  );
+  for (const { ref, webUserId } of rows) {
+    if (!(await post({ action: "refund", webUserId, ref }))) return;
+    await prisma.pendingRefund.delete({ where: { ref } });
+  }
 }
 
 export interface Payment {

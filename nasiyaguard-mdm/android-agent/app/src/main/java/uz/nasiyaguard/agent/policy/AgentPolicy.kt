@@ -64,6 +64,9 @@ class AgentPolicy(context: Context) {
 
     val isDeviceOwner: Boolean get() = dpm.isDeviceOwnerApp(app.packageName)
 
+    /** Whether the lock screen can hold: set up by hand it needs the overlay permission, and the admin keeps the agent installed. */
+    val isProtected: Boolean get() = isDeviceOwner || (Settings.canDrawOverlays(app) && dpm.isAdminActive(admin))
+
     /** Safe to repeat: called at provisioning and again whenever the service starts. */
     fun applyManaged() {
         if (!isDeviceOwner) return

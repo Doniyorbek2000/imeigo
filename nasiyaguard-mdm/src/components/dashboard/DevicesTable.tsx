@@ -65,6 +65,11 @@ export function DevicesTable({ devices, schedules, busyId, canSell, canCommand, 
                 </td>
                 <td data-label="Status" className={`whitespace-nowrap ${TD}`}>
                   <StatusBadge status={d.status} />
+                  {d.isProtected === false && d.status !== "PAID_OFF" && (
+                    <p className="mt-1 max-w-48 whitespace-normal text-xs font-semibold text-warn-ink">
+                      Himoya to&apos;liq emas: telefonda NasiyaGuard&apos;ni oching va so&apos;ralgan ruxsatni bering
+                    </p>
+                  )}
                 </td>
                 <td data-full className={TD}>
                   <div className="flex flex-wrap items-center gap-2">

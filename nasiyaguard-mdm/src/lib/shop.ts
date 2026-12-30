@@ -117,13 +117,15 @@ export async function moveStock(storeId: string, itemId: string, branchId: strin
   if (count === 0) throw new ShopError("Tovar topilmadi");
 }
 
-/** Goods that were ever sold stay for the history. A phone taken out this way is paid like a sold one. */
+/** Goods with a sale behind them only leave the shelf, so the history stays. A phone taken out this way is paid like a sold one. */
 export async function removeStock(storeId: string, itemId: string): Promise<void> {
   await withFee(storeId, `stock-del:${randomUUID()}`, (pay) =>
     prisma.$transaction(async (tx) => {
       const item = await tx.stockItem.findFirst({ where: { id: itemId, storeId } });
-      const { count } = await tx.stockItem.deleteMany({ where: { id: itemId, storeId, sales: { none: {} } } });
-      if (!item || count === 0) throw new ShopError("Bu tovar sotilgan, uni o'chirib bo'lmaydi");
+      const onShelf = { id: itemId, storeId, qty: { gt: 0 } };
+      const deleted = await tx.stockItem.deleteMany({ where: { ...onShelf, sales: { none: {} } } });
+      const { count } = deleted.count > 0 ? deleted : await tx.stockItem.updateMany({ where: onShelf, data: { qty: 0, stockKey: null } });
+      if (!item || count === 0) throw new ShopError("Bu tovar omborda yo'q");
       if (item.imei) await pay.charge(`Ombordan o'chirildi: ${item.model}`);
     }, PAID_TX)
   );
