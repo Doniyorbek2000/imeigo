@@ -19,6 +19,7 @@ import {
   LockKeyhole,
   ArrowRight,
   Wallet,
+  ScanBarcode,
   ShieldAlert,
   ChevronRight,
   ListChecks,
@@ -357,6 +358,28 @@ export default function PartnerDashboardPage() {
           className={`inline-flex min-h-12 shrink-0 items-center justify-center gap-1.5 rounded-2xl px-5 text-sm font-bold transition-transform active:scale-[0.98] ${CTA}`}
         >
           {p.mdmCardBtn}
+          <ArrowRight aria-hidden className="h-4 w-4" />
+        </a>
+      </section>
+
+      <section
+        aria-labelledby="stock-card-title"
+        className={`mt-4 flex flex-col gap-3 p-4 sm:mt-6 sm:flex-row sm:items-center sm:justify-between sm:p-5 ${SURFACE}`}
+      >
+        <div className="flex items-start gap-3">
+          <span aria-hidden className={`${TILE} ${TONE.indigo}`}>
+            <ScanBarcode className="h-5 w-5" />
+          </span>
+          <div>
+            <h2 id="stock-card-title" className="font-display text-base font-extrabold text-slate-900 dark:text-white">{p.stockCardTitle}</h2>
+            <p className="mt-0.5 text-sm leading-relaxed text-slate-600 dark:text-slate-400">{p.stockCardText}</p>
+          </div>
+        </div>
+        <a
+          href="/api/auth/mdm-sso?to=shop"
+          className={`inline-flex min-h-12 shrink-0 items-center justify-center gap-1.5 rounded-2xl px-5 text-sm font-bold transition-transform active:scale-[0.98] ${CTA}`}
+        >
+          {p.stockCardBtn}
           <ArrowRight aria-hidden className="h-4 w-4" />
         </a>
       </section>

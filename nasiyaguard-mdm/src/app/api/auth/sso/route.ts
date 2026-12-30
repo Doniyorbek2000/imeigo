@@ -12,7 +12,7 @@ function redirectTo(path: string): NextResponse {
   return new NextResponse(null, { status: 303, headers: { Location: `${BASE_PATH}${path}`, "Cache-Control": "no-store" } });
 }
 
-/** GET /api/auth/sso?t=<token> — entry from the IMEI web store cabinet ("Nasiya savdo"). */
+/** GET /api/auth/sso?t=<token>[&to=shop] — entry from the IMEI web store cabinet ("Nasiya savdo", "Ombor"). */
 export async function GET(req: NextRequest) {
   const limited = rateLimit(req, "mdm-sso", SSO_LIMIT, SSO_WINDOW_MS);
   if (limited) return limited;
@@ -25,7 +25,7 @@ export async function GET(req: NextRequest) {
   try {
     const result = await signInFromWeb(payload, await getMdmSession(req));
     if (!result.ok) return redirectTo(`/dashboard?sso=${result.code === "LOGIN_TO_LINK" ? "link" : "denied"}`);
-    return setMdmSessionCookie(redirectTo("/dashboard"), result.session);
+    return setMdmSessionCookie(redirectTo(req.nextUrl.searchParams.get("to") === "shop" ? "/shop" : "/dashboard"), result.session);
   } catch (err) {
     console.error("[auth/sso]", err);
     return redirectTo("/dashboard?sso=error");

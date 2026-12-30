@@ -275,9 +275,12 @@ model WalletTxn {
   kind      String // TOPUP | CHARGE | REFUND
   note      String?
   createdBy String? // admin name, "payme", or null for automatic charges
+  // What a stock fee was paid for ("sale:<id>", src/lib/stock-fee.ts): charged once and given back once per ref.
+  ref       String?
   createdAt DateTime @default(now())
 
   @@index([userId, createdAt])
+  @@index([ref])
 }
 
 // Payme Merchant API transactions for wallet top-ups (account.wallet = user id).

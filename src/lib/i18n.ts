@@ -245,6 +245,9 @@ export interface Dictionary {
     mdmCardTitle: string;
     mdmCardText: string;
     mdmCardBtn: string;
+    stockCardTitle: string;
+    stockCardText: string;
+    stockCardBtn: string;
     walletCardTitle: string;
     walletCardText: string;
     lostCardTitle: string;
@@ -908,6 +911,9 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
       mdmCardTitle: "Nasiya savdo",
       mdmCardText: "Telefonni nasiyaga bering: to'lov jadvali, eslatma va kechiksa masofadan bloklash (NasiyaGuard). Shu hisob bilan, qayta parolsiz.",
       mdmCardBtn: "Nasiya panelini ochish",
+      stockCardTitle: "Ombor va kassa",
+      stockCardText: "Do'kondagi telefonlarni IMEI'sini skanerlab omborga bepul kiriting, keyin shu yerdan soting.",
+      stockCardBtn: "Omborni ochish",
       walletCardTitle: "Hamyon: {balance} so'm",
       walletCardText: "Har bir yozuv hamyondan to'lanadi. Balans va tarixni ko'rish.",
       lostCardTitle: "Mijoz telefoni holati (SMS-kod)",
@@ -1628,6 +1634,9 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
       mdmCardTitle: "Рассрочка",
       mdmCardText: "Продавайте в рассрочку: график платежей, напоминания и удалённая блокировка при просрочке (NasiyaGuard). Тот же аккаунт, без повторного пароля.",
       mdmCardBtn: "Открыть панель рассрочки",
+      stockCardTitle: "Склад и касса",
+      stockCardText: "Заносите телефоны магазина на склад бесплатно, сканируя IMEI, и продавайте их отсюда.",
+      stockCardBtn: "Открыть склад",
       walletCardTitle: "Кошелёк: {balance} сум",
       walletCardText: "Каждая запись оплачивается из кошелька. Баланс и история.",
       lostCardTitle: "Статус телефона клиента (SMS-код)",
@@ -2348,6 +2357,9 @@ const BASE_DICTIONARIES: Record<Exclude<Locale, "uz-Cyrl">, Dictionary> = {
       mdmCardTitle: "Installment sales",
       mdmCardText: "Sell on installment: payment schedule, reminders and remote locking when a payment is late (NasiyaGuard). Same account, no second password.",
       mdmCardBtn: "Open installment panel",
+      stockCardTitle: "Stock and till",
+      stockCardText: "Add your shop's phones to the stock for free by scanning the IMEI, then sell them from here.",
+      stockCardBtn: "Open stock",
       walletCardTitle: "Wallet: {balance} so'm",
       walletCardText: "Each record is paid from the wallet. See balance and history.",
       lostCardTitle: "Customer's phone status (SMS code)",

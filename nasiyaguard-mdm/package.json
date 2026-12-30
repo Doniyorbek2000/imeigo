@@ -3,7 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "predev": "node scripts/copy-zxing-wasm.mjs",
     "dev": "next dev -p 3001",
+    "prebuild": "node scripts/copy-zxing-wasm.mjs",
     "build": "next build",
     "start": "next start -p 3001",
     "lint": "next lint",
@@ -16,6 +18,7 @@
   },
   "dependencies": {
     "@prisma/client": "^6.8.2",
+    "barcode-detector": "^3.2.6",
     "bcryptjs": "^2.4.3",
     "firebase-admin": "^13.1.0",
     "jose": "^6.0.10",

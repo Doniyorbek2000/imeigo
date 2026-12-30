@@ -4,7 +4,8 @@ import { getStoreById, getStoreDevices, enrollDevice } from "@/lib/store";
 import { normalizeImei } from "@/lib/imei";
 import { normalizeUzPhone } from "@/lib/new-store";
 import { effectivePaymentStatus } from "@/lib/payment-due";
-import { bookInstallmentSale } from "@/lib/shop";
+import { payInstallmentFee } from "@/lib/imego";
+import { bookInstallmentSale, ShopError } from "@/lib/shop";
 import { buildPlan, MAX_MONTHS } from "@/lib/plan";
 
 export async function GET(req: NextRequest) {
@@ -90,6 +91,8 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Birinchi to'lov sanasi o'tib ketgan" }, { status: 400 });
     }
 
+    // Paid before the phone is registered: a phone in the public registry cannot be taken back quietly.
+    const refund = await payInstallmentFee(session.storeId, imei2 ? [imei, imei2] : [imei]);
     const device = await enrollDevice({
       imei,
       imei2,
@@ -100,7 +103,11 @@ export async function POST(req: NextRequest) {
       totalDebt,
       downPayment,
       storeId: session.storeId,
+    }).catch(async (err) => {
+      await refund();
+      throw err;
     });
+    if (!device || device === "NO_CREDITS") await refund();
     if (device === "NO_CREDITS") {
       return NextResponse.json(
         { error: "Litsenziya krediti tugagan. Kredit olish uchun administrator bilan bog'laning." },
@@ -114,10 +121,11 @@ export async function POST(req: NextRequest) {
     // The phone is sold either way; a stock or till entry that failed is reported, not rolled back.
     const isBooked = await bookInstallmentSale(
       { storeId: session.storeId, branchId: session.branchId },
-      { deviceId: device.id, imei, model: device.model, debt: totalDebt, downPayment, seller: session.author, sellerId: session.userId }
+      { deviceId: device.id, imei, imei2, model: device.model, debt: totalDebt, downPayment, seller: session.author, sellerId: session.userId }
     ).then(() => true, (err) => (console.error("[dashboard POST] shop booking", err), false));
     return NextResponse.json({ ok: true, device, isBooked }, { status: 201 });
   } catch (err) {
+    if (err instanceof ShopError) return NextResponse.json({ error: err.message }, { status: 409 });
     console.error("[dashboard POST]", err);
     return NextResponse.json({ error: "Server xatosi" }, { status: 500 });
   }

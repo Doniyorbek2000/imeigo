@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { getCurrentSession } from "@/lib/auth";
 import { MDM_SSO_TTL_S, signMdmSsoToken } from "@/lib/mdm-sso";
 import { getPartnerStore } from "@/lib/store";
@@ -9,16 +9,17 @@ function redirectTo(location: string): NextResponse {
 }
 
 /**
- * GET /api/auth/mdm-sso — the store cabinet's "Nasiya savdo" button. One store account serves both
+ * GET /api/auth/mdm-sso[?to=shop] — the store cabinet's "Nasiya savdo" and "Ombor" buttons. One store account serves both
  * apps: this signs a 60-second token for the NasiyaGuard panel (/mdm), which signs the store in there.
  */
-export async function GET() {
+export async function GET(req: NextRequest) {
+  const isShop = req.nextUrl.searchParams.get("to") === "shop";
   const session = await getCurrentSession();
   if (!session || session.role !== "PARTNER" || !session.partnerStoreId) return redirectTo("/partner");
 
   const secret = process.env.MDM_BOT_SECRET;
   // Without the shared secret the panel still works with its own login.
-  if (!secret) return redirectTo("/mdm/dashboard");
+  if (!secret) return redirectTo(isShop ? "/mdm/shop" : "/mdm/dashboard");
 
   const store = await getPartnerStore(session.partnerStoreId);
   if (!store) return redirectTo("/partner");
@@ -36,5 +37,5 @@ export async function GET() {
     },
     secret,
   );
-  return redirectTo(`/mdm/api/auth/sso?t=${encodeURIComponent(token)}`);
+  return redirectTo(`/mdm/api/auth/sso?t=${encodeURIComponent(token)}${isShop ? "&to=shop" : ""}`);
 }

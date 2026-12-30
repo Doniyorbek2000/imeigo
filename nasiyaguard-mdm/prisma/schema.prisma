@@ -296,6 +296,8 @@ model Sale {
   method        String? // CASH | CARD | TRANSFER, how a CASH sale was paid
   seller        String
   sellerId      String? // User.id
+  // Masked name and number, set when the phone was registered to its buyer in IMEGO; the IMEI is then no longer shown.
+  buyer         String?
   returnedAt    DateTime?
   createdAt     DateTime  @default(now())
 

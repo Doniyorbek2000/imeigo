@@ -6,7 +6,8 @@ const IS_DEV = process.env.NODE_ENV !== "production";
 function buildCsp(nonce: string): string {
   return [
     "default-src 'self'",
-    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${IS_DEV ? " 'unsafe-eval'" : ""}`,
+    // 'wasm-unsafe-eval' lets the barcode scanner compile zxing_reader.wasm (iOS, Firefox); it does not allow JS eval.
+    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' 'wasm-unsafe-eval'${IS_DEV ? " 'unsafe-eval'" : ""}`,
     "style-src 'self' 'unsafe-inline'",
     // QR codes are rendered as data: URLs.
     "img-src 'self' data: blob:",
@@ -34,7 +35,7 @@ export const config = {
   matcher: [
     "/",
     {
-      source: "/((?!api/|_next/static|_next/image|favicon.ico|icon|apple-icon|brand/|manifest.webmanifest).*)",
+      source: "/((?!api/|_next/static|_next/image|favicon.ico|icon|apple-icon|brand/|zxing_reader.wasm|manifest.webmanifest).*)",
       missing: [
         { type: "header", key: "next-router-prefetch" },
         { type: "header", key: "purpose", value: "prefetch" },

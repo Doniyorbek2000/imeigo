@@ -18,6 +18,7 @@ export interface StoredWalletTxn {
   kind: WalletKind;
   note: string | null;
   createdBy: string | null;
+  ref?: string | null;
   createdAt: string;
 }
 
@@ -86,6 +87,7 @@ export interface LedgerLine {
   kind: WalletKind;
   note: string | null;
   createdBy: string | null;
+  ref?: string | null;
 }
 
 /** Thrown when a debit would overdraw (or the account is gone); inside a DB transaction it rolls everything back. */

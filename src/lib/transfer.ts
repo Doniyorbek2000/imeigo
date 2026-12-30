@@ -233,7 +233,9 @@ export async function confirmHandover(
   sender: { userId: string; role: Role; name: string },
   input: { imei: string; phone12: string; name: string },
   code: string,
-  now = Date.now()
+  now = Date.now(),
+  /** Set for a sale from the store's stock, so its return can give the fee back (src/lib/stock-fee.ts). */
+  ref: string | null = null
 ): Promise<HandoverResult> {
   const plan = await planHandover(sender.userId, input.imei, input.phone12);
   if ("error" in plan) return plan;
@@ -271,7 +273,7 @@ export async function confirmHandover(
             if ((await tx.ownedPhone.count({ where: { OR: [{ imei: input.imei }, { imei2: input.imei }] } })) > 0) throw new Error(HANDOVER_RACE);
             phoneId = (await tx.ownedPhone.create({ data: { userId: recipientId, ...fresh } })).id;
           }
-          if (price > 0) await ledgerMoveTx(tx, { userId: sender.userId, amount: -price, kind: "CHARGE", note, createdBy: null });
+          if (price > 0) await ledgerMoveTx(tx, { userId: sender.userId, amount: -price, kind: "CHARGE", note, createdBy: null, ref });
           await tx.phoneTransfer.create({
             data: { phoneId, imei: input.imei, fromUserId: sender.userId, fromName: sender.name, toUserId: recipientId, price },
           });
@@ -287,7 +289,7 @@ export async function confirmHandover(
           recipientId = makeId("user");
           db.users.push({ id: recipientId, ...newUser, ownerEmail: null, createdAt: new Date(now).toISOString() });
         }
-        if (price > 0) ledgerMoveDemo(db, { userId: sender.userId, amount: -price, kind: "CHARGE", note, createdBy: null });
+        if (price > 0) ledgerMoveDemo(db, { userId: sender.userId, amount: -price, kind: "CHARGE", note, createdBy: null, ref });
         const phoneId = plan.held?.id ?? makeId("own");
         db.ownedPhones = plan.held
           ? (db.ownedPhones ?? []).map((p) => (p.id === phoneId ? { ...p, userId: recipientId!, ...CLEARED } : p))
@@ -307,6 +309,67 @@ export async function confirmHandover(
     }
     throw err;
   }
+}
+
+/*
+ * Release: a customer brings a phone back to the store that registered it to them. The customer's SMS code takes the
+ * phone off their account, so the store can sell it again.
+ */
+
+const releaseContext = (phoneId: string, storeUserId: string) => `back:${phoneId}:${storeUserId}`;
+
+/** The phone while it is still with the customer this seller registered it to; null when they no longer hold it. */
+async function phoneStillWithCustomer(storeUserId: string, imei: string): Promise<{ phone: StoredOwnedPhone; phone12: string | null } | null> {
+  const { data } = await withDb<{ phone: StoredOwnedPhone; phone12: string | null } | null>(
+    async () => {
+      const sale = await prisma.phoneTransfer.findFirst({ where: { imei, fromUserId: storeUserId }, orderBy: { createdAt: "desc" } });
+      const row = sale && (await prisma.ownedPhone.findFirst({ where: { id: sale.phoneId, userId: sale.toUserId }, include: { user: true } }));
+      if (!row) return null;
+      const { user, ...phone } = row;
+      return { phone: toStoredOwnedPhone(phone), phone12: accountNumber(user) };
+    },
+    (db) => {
+      const sale = (db.phoneTransfers ?? [])
+        .filter((t) => t.imei === imei && t.fromUserId === storeUserId)
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+      const phone = sale && (db.ownedPhones ?? []).find((p) => p.id === sale.phoneId && p.userId === sale.toUserId);
+      const user = phone && db.users.find((u) => u.id === phone.userId);
+      return { result: phone && user ? { phone, phone12: accountNumber(user) } : null };
+    }
+  );
+  return data;
+}
+
+/** Issues the SMS code for the customer who brings the phone back; the caller sends it. */
+export async function startRelease(
+  storeUserId: string,
+  imei: string,
+  now = Date.now()
+): Promise<{ code: string; phone12: string } | { error: "NOT_OWNED" | "REPORT_OPEN" | "OWNER_UNREACHABLE" | "CODE_COOLDOWN" | "CODE_LIMIT" }> {
+  const held = await phoneStillWithCustomer(storeUserId, imei);
+  if (!held) return { error: "NOT_OWNED" };
+  if (await isReportOpen(held.phone.reportRecordId)) return { error: "REPORT_OPEN" };
+  if (!held.phone12) return { error: "OWNER_UNREACHABLE" };
+  const issued = await issueOtp(held.phone12, "TRANSFER", now, releaseContext(held.phone.id, storeUserId));
+  return "error" in issued ? issued : { code: issued.code, phone12: held.phone12 };
+}
+
+/** "FREE": the phone is off the customer's account. "HELD": it is still there, because no code was given. */
+export async function releasePhone(storeUserId: string, imei: string, code: string, now = Date.now()): Promise<"FREE" | "HELD" | { error: "INVALID_CODE" | "REPORT_OPEN" }> {
+  const held = await phoneStillWithCustomer(storeUserId, imei);
+  if (!held) return "FREE";
+  if (!code) return "HELD";
+  if (await isReportOpen(held.phone.reportRecordId)) return { error: "REPORT_OPEN" };
+  if (!held.phone12 || !(await verifyOtp(held.phone12, "TRANSFER", code, now, releaseContext(held.phone.id, storeUserId)))) return { error: "INVALID_CODE" };
+  const { id, userId } = held.phone;
+  await withDb(
+    async () => (await prisma.ownedPhone.deleteMany({ where: { id, userId } })).count,
+    (db) => {
+      db.ownedPhones = (db.ownedPhones ?? []).filter((p) => p.id !== id || p.userId !== userId);
+      return { result: 1, dirty: true };
+    }
+  );
+  return "FREE";
 }
 
 /** What the seller sees of a past sale: when, the price, and the customer masked. Never the IMEI or full contact. */

@@ -1,20 +1,25 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { ArrowRight, Banknote, Boxes, Pencil, Plus, Receipt, RefreshCw, Search, ShoppingCart, Store, Trash2, Truck, Users } from "lucide-react";
+import { ArrowRight, Banknote, Boxes, Pencil, Plus, Receipt, RefreshCw, Search, ShoppingCart, Smartphone, Store, Trash2, Truck, Undo2, Users } from "lucide-react";
 import { errorText, FullScreenLoader, logout, NoticeBar, type Notice } from "@/components/ui";
 import { PanelSection, PanelShell, SectionMessage, StatTiles, TBODY, TD, TH, THEAD_ROW } from "@/components/PanelShell";
 import { StoreAuthCard } from "@/components/StoreAuthCard";
 import { formatMoney } from "@/components/dashboard/model";
 import { FormDialog } from "@/components/shop/FormDialog";
+import { ImeiScanner } from "@/components/shop/ImeiScanner";
+import { PhonesDialog } from "@/components/shop/PhonesDialog";
+import { OFFLINE, postShop, type ShopResult } from "@/components/shop/post";
+import { SendCode } from "@/components/shop/SendCode";
 import { StaffPanel } from "@/components/shop/StaffPanel";
 import { BASE_PATH } from "@/lib/base-path";
 import { EXPENSE_CATEGORIES } from "@/lib/expense-categories";
 import type { ShopState } from "@/lib/shop";
 
-type State = ShopState & { branchId: string | null; isOwner: boolean; role: string; email: string; storeName: string };
+type State = ShopState & { branchId: string | null; isOwner: boolean; role: string; email: string; storeName: string; fee: number; balance: number | null; hasImego: boolean };
 type Item = State["stock"][number];
-type Dialog = { kind: "open" | "close" | "in" | "out" | "stock" | "branch" } | { kind: "sell" | "price" | "move"; item: Item } | null;
+type Sale = State["sales"][number];
+type Dialog = { kind: "open" | "close" | "in" | "out" | "stock" | "phones" | "branch" } | { kind: "return"; sale: Sale } | { kind: "sell" | "price" | "move"; item: Item } | null;
 
 const METHODS: [string, string][] = [["CASH", "Naqd"], ["CARD", "Karta"], ["TRANSFER", "O'tkazma"]];
 const METHOD: Record<string, string> = Object.fromEntries(METHODS);
@@ -22,9 +27,11 @@ const OUT_KINDS: [string, string][] = [...Object.entries(EXPENSE_CATEGORIES), ["
 const MOVES: Record<string, string> = {
   SALE: "Sotuv", RETURN: "Qaytarish", DOWN_PAYMENT: "Boshlang'ich to'lov", INSTALLMENT: "Nasiya to'lovi", IN: "Kirim", OUT: "Chiqim",
 };
-const OFFLINE = "Server bilan aloqa yo'q. Qayta urinib ko'ring.";
 const BTN = "btn-secondary px-3 text-xs";
 const when = (iso: string) => new Date(iso).toLocaleString("ru-RU", { timeZone: "Asia/Tashkent", dateStyle: "short", timeStyle: "short" });
+
+/** The App Store build shows no way to top up (Apple rule 3.1.1); same check as the IMEGO web app. */
+const canTopUp = () => !/IMEIUZApp/.test(navigator.userAgent) || /Android|IMEGOIAP/.test(navigator.userAgent);
 
 /** Picked up by the sale form on /dashboard (the IMEI key is shared with the IMEGO web app). */
 function startInstallment(item: Item) {
@@ -55,22 +62,16 @@ export default function ShopPage() {
   }, [branchId]);
   useEffect(() => void load(), [load]);
 
-  async function run(body: Record<string, unknown>): Promise<{ error: string } | Record<string, unknown>> {
-    try {
-      const res = await fetch(`${BASE_PATH}/api/shop`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ branchId, ...body }) });
-      if (!res.ok) return { error: await errorText(res) };
-      const result = (await res.json()) as Record<string, unknown>;
-      await load();
-      return result;
-    } catch {
-      return { error: OFFLINE };
-    }
+  async function run(body: Record<string, unknown>): Promise<ShopResult> {
+    const result = await postShop({ branchId, ...body });
+    if (!result.error) await load();
+    return result;
   }
 
   /** For the dialogs: an error stays in the dialog, success closes it. */
   async function submit(body: Record<string, unknown>, done: string | ((result: Record<string, unknown>) => string)): Promise<string | null> {
     const result = await run(body);
-    if (typeof result.error === "string") return result.error;
+    if (result.error) return result.error;
     setDialog(null);
     setNotice({ tone: "ok", text: typeof done === "string" ? done : done(result) });
     return null;
@@ -90,8 +91,18 @@ export default function ShopPage() {
   const branches: [string, string][] = [["", "Asosiy do'kon"], ...(state?.branches ?? []).map((b): [string, string] => [b.id, b.name])];
   const shift = state?.shift;
   const isOwner = state?.isOwner ?? false;
+  const fee = state?.fee ?? 0;
+  const paidNote = fee > 0 ? ` Do'kon hamyonidan ${formatMoney(fee)} yechiladi.` : "";
   const needle = query.trim().toLowerCase();
   const stock = (state?.stock ?? []).filter((i) => !needle || [i.model, i.imei, i.imei2, i.supplier].some((v) => v?.toLowerCase().includes(needle)));
+
+  /** A scanned phone opens its sale; one that is not here stays in the search box. */
+  function findScanned(imeis: string[]) {
+    const item = state?.stock.find((i) => imeis.some((imei) => imei === i.imei || imei === i.imei2));
+    if (item) return setDialog({ kind: "sell", item });
+    setQuery(imeis[0]);
+    setNotice({ tone: "error", text: `${imeis[0]} bu filial omborida yo'q.` });
+  }
 
   return (
     <PanelShell
@@ -191,11 +202,27 @@ export default function ShopPage() {
 
           <PanelSection
             id="stock" title="Ombor" icon={Boxes}
-            action={isOwner && <button type="button" onClick={() => setDialog({ kind: "stock" })} className="btn-primary"><Plus aria-hidden className="h-4 w-4" />Tovar kiritish</button>}
+            action={isOwner && (
+              <div className="flex flex-wrap gap-2">
+                <button type="button" onClick={() => setDialog({ kind: "phones" })} className="btn-primary"><Smartphone aria-hidden className="h-4 w-4" />Telefon kiritish</button>
+                <button type="button" onClick={() => setDialog({ kind: "stock" })} className="btn-secondary"><Plus aria-hidden className="h-4 w-4" />Aksessuar</button>
+              </div>
+            )}
           >
-            <div className="relative p-4">
-              <Search aria-hidden className="pointer-events-none absolute left-7 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
-              <input type="search" aria-label="Ombordan qidirish" placeholder="Nomi yoki IMEI" className="input-field pl-10" value={query} onChange={(e) => setQuery(e.target.value)} />
+            {fee > 0 && (
+              <p className="border-b border-line px-5 py-3 text-sm leading-6 text-muted">
+                Telefon kiritish bepul. Ombordan chiqqan har bir telefon uchun (sotuv, nasiya, o&apos;chirish) do&apos;kon hamyonidan <span className="whitespace-nowrap font-semibold text-ink">{formatMoney(fee)}</span> yechiladi.
+                {state.balance !== null && canTopUp() && (
+                  <> Hamyonda: <span className={`whitespace-nowrap font-semibold ${state.balance < fee ? "text-bad" : "text-ink"}`}>{formatMoney(state.balance)}</span>. <a href="/wallet" className="font-semibold text-ink underline underline-offset-4">To&apos;ldirish</a></>
+                )}
+              </p>
+            )}
+            <div className="flex flex-wrap gap-2 p-4">
+              <div className="relative min-w-48 flex-1">
+                <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
+                <input type="search" aria-label="Ombordan qidirish" placeholder="Nomi yoki IMEI" className="input-field pl-10" value={query} onChange={(e) => setQuery(e.target.value)} />
+              </div>
+              <ImeiScanner label="Skanerlab sotish" onDetected={findScanned} />
             </div>
             {stock.length === 0 ? (
               <SectionMessage>{needle ? "Topilmadi." : "Ombor bo'sh."}</SectionMessage>
@@ -221,7 +248,7 @@ export default function ShopPage() {
                             <>
                               <button type="button" onClick={() => setDialog({ kind: "price", item: i })} className={BTN} aria-label={`${i.model}: narxni o'zgartirish`} title="Narxni o'zgartirish"><Pencil aria-hidden className="h-4 w-4" /></button>
                               {branches.length > 1 && <button type="button" onClick={() => setDialog({ kind: "move", item: i })} className={BTN} aria-label={`${i.model}: boshqa filialga ko'chirish`} title="Boshqa filialga ko'chirish"><Truck aria-hidden className="h-4 w-4" /></button>}
-                              <button type="button" disabled={isBusy} onClick={() => void click({ action: "remove-stock", itemId: i.id }, `${i.model} ombordan o'chirilsinmi?`, "Tovar o'chirildi.")} className={BTN} aria-label={`${i.model}: o'chirish`} title="O'chirish"><Trash2 aria-hidden className="h-4 w-4 text-bad" /></button>
+                              <button type="button" disabled={isBusy} onClick={() => void click({ action: "remove-stock", itemId: i.id }, `${i.model} ombordan o'chirilsinmi?${i.imei ? paidNote : ""}`, "Tovar o'chirildi.")} className={BTN} aria-label={`${i.model}: o'chirish`} title="O'chirish"><Trash2 aria-hidden className="h-4 w-4 text-bad" /></button>
                             </>
                           )}
                         </div>
@@ -242,14 +269,14 @@ export default function ShopPage() {
                 <tbody className={TBODY}>
                   {state.sales.map((s) => (
                     <tr key={s.id} className={s.isReturned ? "opacity-60" : ""}>
-                      <td className={TD} data-full><p className="font-semibold text-ink">{s.model}{s.qty > 1 && ` × ${s.qty}`}</p>{s.imei && <p className="font-mono text-xs text-muted">{s.imei}</p>}</td>
+                      <td className={TD} data-full><p className="font-semibold text-ink">{s.model}{s.qty > 1 && ` × ${s.qty}`}</p>{s.imei && <p className="font-mono text-xs text-muted">{s.imei}</p>}{s.buyer && <p className="text-xs text-muted">Xaridor: {s.buyer}</p>}</td>
                       <td className={TD} data-label="Vaqt">{when(s.createdAt)}<span className="block text-xs text-muted">{s.seller}</span></td>
                       <td className={`${TD} whitespace-nowrap font-mono font-semibold`} data-label="Summa">{formatMoney(s.price * s.qty)}</td>
                       {s.profit !== null && <td className={`${TD} whitespace-nowrap font-mono`} data-label="Foyda">{s.isReturned ? "—" : formatMoney(s.profit)}</td>}
                       <td className={TD} data-label="Turi">{s.kind === "INSTALLMENT" ? "Nasiya" : METHOD[s.method ?? "CASH"]}</td>
                       <td className={TD} data-full>
                         {s.isReturned ? <span className="badge-locked">Qaytarilgan</span> : isOwner && s.kind === "CASH" && (
-                          <button type="button" disabled={isBusy} onClick={() => void click({ action: "return", saleId: s.id }, `${s.model}: ${formatMoney(s.price * s.qty)} mijozga qaytarilsinmi? Pul kassadan chiqadi.`, "Sotuv qaytarildi.")} className={BTN}>Qaytarish</button>
+                          <button type="button" onClick={() => setDialog({ kind: "return", sale: s })} className={BTN}>Qaytarish</button>
                         )}
                       </td>
                     </tr>
@@ -286,18 +313,38 @@ export default function ShopPage() {
           fields={[{ key: "name", label: "Filial nomi" }]} onSubmit={(v) => submit({ action: "add-branch", ...v }, "Filial qo'shildi.")} />
       )}
       {dialog?.kind === "stock" && (
-        <FormDialog title="Tovar kiritish" icon={Boxes} submit="Omborga qo'shish" onClose={() => setDialog(null)}
+        <FormDialog title="Aksessuar kiritish" icon={Boxes} submit="Omborga qo'shish" onClose={() => setDialog(null)}
           fields={[
-            { key: "type", label: "Turi", options: [["phone", "Telefon (IMEI bilan)"], ["goods", "Aksessuar yoki boshqa tovar"]] },
             { key: "model", label: "Nomi" },
-            { key: "imei", label: "IMEI", kind: "imei", isHidden: (v) => v.type !== "phone" },
-            { key: "imei2", label: "IMEI 2", kind: "imei", optional: true, isHidden: (v) => v.type !== "phone" },
-            { key: "qty", label: "Soni", kind: "count", min: 1, max: 10_000, initial: "1", isHidden: (v) => v.type === "phone" },
+            { key: "qty", label: "Soni", kind: "count", min: 1, max: 10_000, initial: "1" },
             { key: "cost", label: "Tannarxi, bir dona (so'm)", kind: "money" },
             { key: "price", label: "Sotish narxi, bir dona (so'm)", kind: "money", min: 1 },
             { key: "supplier", label: "Ta'minotchi", optional: true },
           ]}
           onSubmit={(v) => submit({ action: "add-stock", ...v }, `${v.model} omborga qo'shildi.`)} />
+      )}
+      {dialog?.kind === "phones" && (
+        <PhonesDialog branchId={branchId} onClose={() => setDialog(null)} onAdded={(count, isDone) => {
+          void load();
+          if (count > 0) setNotice({ tone: "ok", text: `${count} ta telefon omborga qo'shildi.` });
+          if (isDone) setDialog(null);
+        }} />
+      )}
+      {dialog?.kind === "return" && (
+        <FormDialog title="Sotuvni qaytarish" icon={Undo2} submit="Qaytarish" onClose={() => setDialog(null)}
+          fields={dialog.sale.buyer ? [{ key: "code", label: "Xaridorga kelgan SMS kod", kind: "code", optional: true }] : []}
+          hint={() => (
+            <>
+              <p className="rounded-2xl bg-surface-2 px-4 py-3 text-sm text-ink">{dialog.sale.model}: {formatMoney(dialog.sale.price * dialog.sale.qty)} mijozga qaytariladi va kassadan chiqadi.</p>
+              {dialog.sale.buyer && (
+                <>
+                  <SendCode body={{ action: "return-code", saleId: dialog.sale.id }} />
+                  <p className="text-sm text-muted">Telefon xaridor nomida: {dialog.sale.buyer}. Kod kiritilsa, telefon uning hisobidan chiqadi va to&apos;lov hamyonga qaytadi. Kodsiz qaytarsangiz, telefon xaridor nomida qoladi va to&apos;lov qaytmaydi.</p>
+                </>
+              )}
+            </>
+          )}
+          onSubmit={(v) => submit({ action: "return", saleId: dialog.sale.id, ...v }, (r) => (r.isFree ? "Sotuv qaytarildi." : "Sotuv qaytarildi, lekin telefon IMEGO'da xaridor nomida qoldi."))} />
       )}
       {dialog?.kind === "sell" && (
         <FormDialog title={dialog.item.model} icon={ShoppingCart} submit="Sotish" onClose={() => setDialog(null)}
@@ -305,8 +352,18 @@ export default function ShopPage() {
             ...(dialog.item.imei ? [] : [{ key: "qty", label: `Soni (omborda ${dialog.item.qty})`, kind: "count" as const, min: 1, max: dialog.item.qty, initial: "1" }]),
             { key: "price", label: "Bir dona narxi (so'm)", kind: "money", min: isOwner ? 1 : dialog.item.price, initial: String(dialog.item.price) },
             { key: "method", label: "To'lov turi", options: METHODS },
+            ...(dialog.item.imei && state?.hasImego ? [
+              { key: "buyerPhone", label: "Xaridor raqami, nomiga yozish uchun", kind: "tel" as const, optional: true },
+              { key: "buyerName", label: "Xaridor ismi", isHidden: (v: Record<string, string>) => !v.buyerPhone.trim() },
+              { key: "code", label: "Xaridorga kelgan SMS kod", kind: "code" as const, isHidden: (v: Record<string, string>) => !v.buyerPhone.trim() },
+            ] : []),
           ]}
-          hint={(v) => <p className="rounded-2xl bg-surface-2 px-4 py-3 text-sm text-ink">Jami: <span className="font-mono font-semibold">{formatMoney(Number(v.price) * Number(v.qty ?? 1))}</span></p>}
+          hint={(v) => (
+            <>
+              {v.buyerPhone?.trim() && <SendCode body={{ action: "buyer-code", branchId, itemId: dialog.item.id, buyerPhone: v.buyerPhone, buyerName: v.buyerName }} />}
+              <p className="rounded-2xl bg-surface-2 px-4 py-3 text-sm text-ink">Jami: <span className="font-mono font-semibold">{formatMoney(Number(v.price) * Number(v.qty ?? 1))}</span>{dialog.item.imei && paidNote && <span className="block text-muted">{paidNote.trim()}</span>}</p>
+            </>
+          )}
           onSubmit={(v) => submit({ action: "sell", qty: 1, ...v, itemId: dialog.item.id }, `${dialog.item.model} sotildi.`)} />
       )}
       {dialog?.kind === "price" && (

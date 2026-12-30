@@ -3,15 +3,17 @@
  * Rows a sale depends on are changed conditionally or under a row lock, so two sellers cannot sell the same phone
  * and a payment cannot slip into a shift that is being closed.
  */
+import { randomUUID } from "node:crypto";
 import type { CashMove, Prisma } from "@prisma/client";
+import { inStock, PAID_TX, refundFee, releasePhone, withFee, type Buyer } from "./imego";
 import { prisma } from "./prisma";
 import { tashkentDayStart } from "./payment-due";
+import { ShopError } from "./shop-error";
 
 export type PayMethod = "CASH" | "CARD" | "TRANSFER";
 export const PAY_METHODS: PayMethod[] = ["CASH", "CARD", "TRANSFER"];
 
-/** A refusal the person at the counter should read. */
-export class ShopError extends Error {}
+export { ShopError };
 
 type Tx = Prisma.TransactionClient;
 interface Place {
@@ -64,12 +66,43 @@ export interface NewStock {
 }
 
 export async function addStock(place: Place, item: NewStock): Promise<void> {
+  const imeis = [item.imei, item.imei2].filter((v) => v !== null);
+  // The unique key covers the first IMEI only; this also catches the same phone entered by its second one.
+  if (imeis.length > 0 && (await prisma.stockItem.count({ where: { storeId: place.storeId, ...inStock(imeis) } })) > 0) {
+    throw new ShopError("Bu IMEI omborda bor");
+  }
   try {
     await prisma.stockItem.create({ data: { ...item, ...place, stockKey: stockKey(place.storeId, item.imei) } });
   } catch (err) {
     if (isDuplicate(err)) throw new ShopError("Bu IMEI omborda bor");
     throw err;
   }
+}
+
+/** Scanned phones, one row each. A phone that is refused does not stop the others. */
+export async function addPhones(place: Place, phones: NewStock[]): Promise<{ added: number; failed: { imei: string; error: string }[] }> {
+  const failed: { imei: string; error: string }[] = [];
+  for (const phone of phones) {
+    try {
+      await addStock(place, phone);
+    } catch (err) {
+      if (!(err instanceof ShopError)) throw err;
+      failed.push({ imei: phone.imei ?? "", error: err.message });
+    }
+  }
+  return { added: phones.length - failed.length, failed };
+}
+
+/** Which of these IMEIs are already on this store's shelves, in any branch. */
+export async function stockedImeis(storeId: string, imeis: string[]): Promise<string[]> {
+  const rows = await prisma.stockItem.findMany({ where: { storeId, ...inStock(imeis) }, select: { imei: true, imei2: true } });
+  return rows.flatMap((r) => [r.imei, r.imei2]).filter((v) => v !== null);
+}
+
+export async function stockImei(place: Place, itemId: string): Promise<string> {
+  const item = await prisma.stockItem.findFirst({ where: { id: itemId, ...place, qty: { gt: 0 } } });
+  if (!item?.imei) throw new ShopError("Tovar bu filial omborida yo'q");
+  return item.imei;
 }
 
 export async function setStockPrice(storeId: string, itemId: string, price: number): Promise<void> {
@@ -84,10 +117,16 @@ export async function moveStock(storeId: string, itemId: string, branchId: strin
   if (count === 0) throw new ShopError("Tovar topilmadi");
 }
 
-/** A row entered by mistake; goods that were ever sold stay for the history. */
+/** Goods that were ever sold stay for the history. A phone taken out this way is paid like a sold one. */
 export async function removeStock(storeId: string, itemId: string): Promise<void> {
-  const { count } = await prisma.stockItem.deleteMany({ where: { id: itemId, storeId, sales: { none: {} } } });
-  if (count === 0) throw new ShopError("Bu tovar sotilgan, uni o'chirib bo'lmaydi");
+  await withFee(storeId, `stock-del:${randomUUID()}`, (pay) =>
+    prisma.$transaction(async (tx) => {
+      const item = await tx.stockItem.findFirst({ where: { id: itemId, storeId } });
+      const { count } = await tx.stockItem.deleteMany({ where: { id: itemId, storeId, sales: { none: {} } } });
+      if (!item || count === 0) throw new ShopError("Bu tovar sotilgan, uni o'chirib bo'lmaydi");
+      if (item.imei) await pay.charge(`Ombordan o'chirildi: ${item.model}`);
+    }, PAID_TX)
+  );
 }
 
 // ─── Sales ────────────────────────────────────────────────────────────────────
@@ -99,11 +138,15 @@ async function takeStock(tx: Tx, storeId: string, itemId: string, qty: number): 
   await tx.stockItem.updateMany({ where: { id: itemId, qty: 0 }, data: { stockKey: null } });
 }
 
+export const saleRef = (saleId: string) => `sale:${saleId}`;
+
+/** With `buyer` the phone is also registered to them in IMEGO, for the same one fee. */
 export async function sellForCash(
   place: Place,
-  sale: { itemId: string; qty: number; price: number; method: PayMethod; seller: string; sellerId?: string; canDiscount: boolean }
+  sale: { itemId: string; qty: number; price: number; method: PayMethod; seller: string; sellerId?: string; canDiscount: boolean; buyer?: Buyer }
 ): Promise<void> {
-  await prisma.$transaction(async (tx) => {
+  const id = randomUUID();
+  await withFee(place.storeId, saleRef(id), (pay) => prisma.$transaction(async (tx) => {
     const item = await tx.stockItem.findFirst({ where: { id: sale.itemId, storeId: place.storeId, branchId: place.branchId } });
     if (!item) throw new ShopError("Tovar bu filial omborida yo'q");
     if (!sale.canDiscount && sale.price < item.price) throw new ShopError("Belgilangan narxdan arzon sotishga faqat do'kon egasi ruxsat beradi");
@@ -112,15 +155,33 @@ export async function sellForCash(
     if (!(await addMove(tx, place, { kind: "SALE", method: sale.method, amount: total, note, author: sale.seller }))) throw new ShopError(NO_SHIFT);
     await takeStock(tx, place.storeId, item.id, sale.qty);
     await tx.sale.create({
-      data: { ...place, itemId: item.id, kind: "CASH", model: item.model, imei: item.imei, qty: sale.qty, price: sale.price, cost: item.cost, method: sale.method, seller: sale.seller, sellerId: sale.sellerId },
+      data: { id, ...place, itemId: item.id, kind: "CASH", model: item.model, imei: item.imei, qty: sale.qty, price: sale.price, cost: item.cost, method: sale.method, seller: sale.seller, sellerId: sale.sellerId },
     });
-  });
+    // Paid last: whatever fails before this has cost nothing.
+    if (sale.buyer) {
+      if (!item.imei) throw new ShopError("IMEI'siz tovar xaridorga rasmiylashtirilmaydi");
+      await tx.sale.update({ where: { id }, data: { buyer: await pay.handover(item.imei, sale.buyer) } });
+    } else if (item.imei) {
+      await pay.charge(`Ombordan sotildi: ${item.model}`);
+    }
+  }, PAID_TX));
 }
 
-/** Gives the money back from the shop's open shift and puts the goods back on the shelf. */
-export async function returnSale(storeId: string, saleId: string, author: string): Promise<void> {
+/** The IMEI of a sale that was registered to its buyer and is not returned yet. */
+export async function registeredSaleImei(storeId: string, saleId: string): Promise<string> {
+  const sale = await prisma.sale.findFirst({ where: { id: saleId, storeId, returnedAt: null, buyer: { not: null } } });
+  if (!sale?.imei) throw new ShopError("Sotuv topilmadi");
+  return sale.imei;
+}
+
+/**
+ * Gives the money back from the shop's open shift, puts the goods back on the shelf and returns the IMEGO fee.
+ * A phone registered to its buyer leaves their account only with their SMS `code`; without it the phone stays theirs
+ * and so does the fee (`isFree` false).
+ */
+export async function returnSale(storeId: string, saleId: string, author: string, code = ""): Promise<{ isFree: boolean }> {
   try {
-    await prisma.$transaction(async (tx) => {
+    const { isPaid, isFree } = await prisma.$transaction(async (tx) => {
       const sale = await tx.sale.findFirst({ where: { id: saleId, storeId, kind: "CASH" } });
       if (!sale) throw new ShopError("Sotuv topilmadi");
       const { count } = await tx.sale.updateMany({ where: { id: sale.id, returnedAt: null }, data: { returnedAt: new Date() } });
@@ -128,7 +189,11 @@ export async function returnSale(storeId: string, saleId: string, author: string
       const move = { kind: "RETURN", method: sale.method ?? "CASH", amount: -sale.price * sale.qty, note: `Qaytarildi: ${sale.model}`, author };
       if (!(await addMove(tx, { storeId, branchId: sale.branchId }, move))) throw new ShopError(NO_SHIFT);
       await tx.stockItem.update({ where: { id: sale.itemId }, data: { qty: { increment: sale.qty }, stockKey: stockKey(storeId, sale.imei) } });
-    });
+      if (!sale.buyer || !sale.imei) return { isPaid: sale.imei !== null, isFree: true };
+      return { isPaid: false, isFree: await releasePhone(storeId, sale.imei, saleRef(sale.id), code) };
+    }, PAID_TX);
+    if (isPaid) await refundFee(storeId, saleRef(saleId));
+    return { isFree };
   } catch (err) {
     if (isDuplicate(err)) throw new ShopError("Bu IMEI omborda bor");
     throw err;
@@ -138,13 +203,13 @@ export async function returnSale(storeId: string, saleId: string, author: string
 /** An installment sale: takes the phone off the shelf (when it was in stock) and the down payment into the open till. */
 export async function bookInstallmentSale(
   place: Place,
-  sale: { deviceId: string; imei: string; model: string; debt: number; downPayment: number; seller: string; sellerId?: string }
+  sale: { deviceId: string; imei: string; imei2?: string | null; model: string; debt: number; downPayment: number; seller: string; sellerId?: string }
 ): Promise<void> {
   await prisma.$transaction(async (tx) => {
     if (sale.downPayment > 0) {
       await addMove(tx, place, { kind: "DOWN_PAYMENT", method: "CASH", amount: sale.downPayment, note: sale.model, author: sale.seller });
     }
-    const item = await tx.stockItem.findFirst({ where: { storeId: place.storeId, qty: { gt: 0 }, OR: [{ imei: sale.imei }, { imei2: sale.imei }] } });
+    const item = await tx.stockItem.findFirst({ where: { storeId: place.storeId, ...inStock([sale.imei, ...(sale.imei2 ? [sale.imei2] : [])]) } });
     if (!item) return;
     await takeStock(tx, place.storeId, item.id, 1);
     await tx.sale.create({
@@ -216,7 +281,7 @@ export async function shopState(place: Place, isOwner: boolean, now = Date.now()
       id: i.id, model: i.model, imei: i.imei, imei2: i.imei2, price: i.price, qty: i.qty, supplier: isOwner ? i.supplier : null, cost: isOwner ? i.cost : null,
     })),
     sales: sales.map((s) => ({
-      id: s.id, kind: s.kind, model: s.model, imei: s.imei, qty: s.qty, price: s.price, method: s.method, seller: s.seller,
+      id: s.id, kind: s.kind, model: s.model, imei: s.buyer && !s.returnedAt ? null : s.imei, buyer: s.buyer, qty: s.qty, price: s.price, method: s.method, seller: s.seller,
       isReturned: s.returnedAt !== null, createdAt: s.createdAt.toISOString(), profit: isOwner ? (s.price - s.cost) * s.qty : null,
     })),
     today: { count: today.length, sum: today.reduce((sum, s) => sum + s.price * s.qty, 0) },
