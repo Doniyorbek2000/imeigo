@@ -95,7 +95,7 @@
 
     <!-- Permission for phones set up by hand -->
     <string name="overlay_title">Himoyani yoqing</string>
-    <string name="overlay_message">\"Boshqa ilovalar ustida ko\'rsatish\" ruxsatini bering. Usiz to\'lov kechikkanda qulf ekrani to\'liq ishlamaydi.</string>
+    <string name="overlay_message">\"Boshqa ilovalar ustida ko\'rsatish\" ruxsatini bering: ochilgan ro\'yxatdan NasiyaGuard\'ni toping va yoqing. Usiz to\'lov kechikkanda qulf ekrani to\'liq ishlamaydi.</string>
 
     <!-- General -->
     <string name="ok">OK</string>
